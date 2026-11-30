@@ -798,6 +798,8 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > **27/11 (triagem):** migration `0065` (testada em Postgres local) e Worker `ecco-triagem`
 > (`apps/triagem`, só leitura da instância "Gestão Vila-2"; 5,6 KiB). Quem recebe fica em
 > `triage_recipient` (infantil, fund1, fund2em, direcao). Agenda Edu entra depois como outra fonte.
+> Modo de teste (`0066`, ligado por padrão): avisos e resumos saem marcados "[TESTE DA TRIAGEM]";
+> desliga com `update triage_setting set test_mode = false`.
 
 ### Banco
 
