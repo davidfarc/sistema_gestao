@@ -800,6 +800,9 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > `triage_recipient` (infantil, fund1, fund2em, direcao). Agenda Edu entra depois como outra fonte.
 > Modo de teste (`0066`, ligado por padrão): avisos e resumos saem marcados "[TESTE DA TRIAGEM]";
 > desliga com `update triage_setting set test_mode = false`.
+> Relatório sob pedido pelo Luix (`0067`, `relatorio_triagem`): quem recebe a triagem pede "os
+> últimos 15 dias" (1 a 90); direção vê tudo, coordenação o seu segmento; sem texto das mensagens.
+> Consulta avulsa fica no banco (SQL Editor); não há tela no site, por decisão do David.
 
 ### Banco
 

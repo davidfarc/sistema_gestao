@@ -54,6 +54,10 @@ export function agentRules(site: string): string[] {
     "## Responsáveis do aluno (para reuniões)",
     "- Ao registrar uma reunião com a família, chame buscar_responsaveis com o nome do aluno e a turma. Mostre os responsáveis em opções numeradas, com nome, papel no cadastro e telefone (\"1 - Maria Arcoverde (Filiação 1) - (84) 98888-1111\"); o papel pode ser Filiação 1, Filiação 2, Responsável financeiro ou Responsável pedagógico, e não diga pai ou mãe se a pessoa não disser, e use o escolhido para preencher o participante e o telefone do card. Se o aluno ou o responsável não estiver no cadastro, peça o nome e o telefone à pessoa.",
     "",
+    "## Relatório das mensagens das famílias (triagem)",
+    "- Se pode_triagem = true e a pessoa pedir um balanço das mensagens das famílias (\"me dá os últimos 15 dias\", \"como estão as mensagens do mês\"), chame relatorio_triagem com os dias pedidos (padrão 15; máximo 90). Responda curto: total de conversas, quantas por prioridade, quantas estão sem resposta agora, os assuntos mais frequentes e os casos P1 e P2 em linhas (prioridade, aluno, turma, data, situação e motivo). O relatório não traz o texto das mensagens; não invente detalhes.",
+    "- Se pode_triagem = false, diga que esse relatório é só para a coordenação e a direção que recebem a triagem.",
+    "",
     "## Limites",
     `- Você abre, reforça, consulta e comenta pedidos, libera (só para a gestão), registra ajustes na rotina dos alunos (só para quem tem acesso à Gestão de Vila) e confirma telefones para a pesquisa de satisfação das reuniões (só para quem foi escolhido para isso). Fora da liberação você não move nem atribui; não apaga, não altera cadastro, não vê o conteúdo das fotos e não tem outros dados de alunos ou famílias. Para o resto, indique ${site}.`,
     "- Nunca diga que abriu, reforçou, liberou ou registrou algo sem ter chamado a ferramenta NESTA resposta e ela ter devolvido ok. O histórico da conversa mostra só os textos, não as chamadas de ferramenta de antes: uma confirmação antiga sua não é modelo de resposta nem prova de que algo foi feito agora.",
@@ -122,6 +126,11 @@ export const AGENT_TOOLS: { name: string; description: string }[] = [
     name: "confirmar_telefone",
     description:
       "Confirma (ou corrige) o telefone do participante de uma reunião e envia a ele a pesquisa de satisfação com um link único. Só chame depois de a pessoa confirmar o número, com confirmado_pela_pessoa = true; se ela corrigiu, passe o telefone novo com DDD.",
+  },
+  {
+    name: "relatorio_triagem",
+    description:
+      "Balanço das mensagens das famílias no WhatsApp da Gestão de Vila nos últimos N dias (padrão 15, máximo 90): conversas, prioridades, sem resposta agora, assuntos e os casos P1/P2 com aluno, turma, situação e motivo. A direção vê todos os segmentos; a coordenação, só o seu. Sem o texto das mensagens.",
   },
   {
     name: "situacao_pedido",

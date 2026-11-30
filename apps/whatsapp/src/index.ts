@@ -156,6 +156,8 @@ type Out = Record<string, unknown> | null;
 const ROUTINE_TOOLS = new Set(["buscar_aluno", "registrar_rotina"]);
 /** Ferramentas da pesquisa de satisfação das reuniões (migration 0062). */
 const SURVEY_TOOLS = new Set(["pesquisas_pendentes", "confirmar_telefone", "buscar_responsaveis"]);
+/** Relatório da triagem das mensagens das famílias (migration 0067). */
+const TRIAGE_TOOLS = new Set(["relatorio_triagem"]);
 
 /**
  * Porta do agente para o banco. Pedidos vão para `whatsapp_agent`; a rotina
@@ -165,16 +167,24 @@ const SURVEY_TOOLS = new Set(["pesquisas_pendentes", "confirmar_telefone", "busc
 async function agentDb(env: Env, userId: string, tool: string, args: Record<string, unknown>): Promise<Out> {
   const call = (fn: string, t: string, a: unknown) => rpc(env, fn, { p_user: userId, p_tool: t, p_args: a }) as Promise<Out>;
   if (tool === "contexto") {
-    const [ctx, routine, survey] = await Promise.all([
+    const [ctx, routine, survey, triage] = await Promise.all([
       call("whatsapp_agent", "contexto", {}),
       call("whatsapp_routine", "rotina_contexto", {}),
       call("whatsapp_survey", "pesquisas_pendentes", {}),
+      call("whatsapp_triage", "triagem_contexto", {}),
     ]);
     if (!ctx) return null;
     const pending = survey && Array.isArray(survey.pendentes) ? { pesquisas_a_confirmar: survey.pendentes } : {};
-    return { ...ctx, ...(routine && typeof routine.erro !== "string" ? routine : {}), ...pending };
+    const tri = triage && typeof triage.erro !== "string" ? triage : {};
+    return { ...ctx, ...(routine && typeof routine.erro !== "string" ? routine : {}), ...pending, ...tri };
   }
-  const fn = ROUTINE_TOOLS.has(tool) ? "whatsapp_routine" : SURVEY_TOOLS.has(tool) ? "whatsapp_survey" : "whatsapp_agent";
+  const fn = ROUTINE_TOOLS.has(tool)
+    ? "whatsapp_routine"
+    : SURVEY_TOOLS.has(tool)
+      ? "whatsapp_survey"
+      : TRIAGE_TOOLS.has(tool)
+        ? "whatsapp_triage"
+        : "whatsapp_agent";
   return call(fn, tool, args);
 }
 

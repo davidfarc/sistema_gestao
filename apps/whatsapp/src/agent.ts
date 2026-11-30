@@ -43,6 +43,9 @@ export interface AgentContext {
   pode_rotina?: boolean;
   /** Data de hoje em São Paulo, AAAA-MM-DD. */
   hoje_iso?: string;
+  /** Pode pedir o relatório da triagem das mensagens das famílias (migration 0067)? */
+  pode_triagem?: boolean;
+  triagem_segmentos?: string | null;
   /** Pesquisas de reunião esperando esta pessoa confirmar o telefone (migration 0062). */
   pesquisas_a_confirmar?: unknown[];
 }
@@ -205,6 +208,12 @@ export const TOOLS: ChatTool[] = [
     ["numero", "telefone", "confirmado_pela_pessoa"],
   ),
   tool(
+    "relatorio_triagem",
+    describe("relatorio_triagem"),
+    { dias: { type: "string", description: "Quantos dias para trás (1 a 90). Ex.: '15'. Padrão 15." } },
+    ["dias"],
+  ),
+  tool(
     "situacao_pedido",
     describe("situacao_pedido"),
     { numero: text },
@@ -223,6 +232,7 @@ export function systemPrompt(ctx: AgentContext, appUrl: string): string {
     `Quem escreve agora: ${ctx.pessoa}. Data e hora em São Paulo: ${ctx.hoje}.`,
     `Fotos que esta pessoa enviou há pouco e ainda não foram para nenhum pedido: ${ctx.imagens_pendentes ?? 0}.`,
     `Ajuste na rotina de aluno disponível para esta pessoa (pode_rotina): ${ctx.pode_rotina ? "sim" : "não"}. Data de hoje (AAAA-MM-DD): ${ctx.hoje_iso ?? "desconhecida"}.`,
+    `Relatório da triagem das mensagens das famílias (pode_triagem): ${ctx.pode_triagem ? `sim, segmentos: ${ctx.triagem_segmentos ?? "-"}` : "não"}.`,
     `Pesquisas de reunião esperando esta pessoa confirmar o telefone: ${ctx.pesquisas_a_confirmar?.length ? JSON.stringify(ctx.pesquisas_a_confirmar) : "nenhuma"}.`,
     "",
     "## Pipelines que você atende para esta pessoa",
