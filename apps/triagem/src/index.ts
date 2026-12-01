@@ -1,6 +1,6 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
-import { aeConfigured, aeDiagnose, aePost, aeToken, shape, type AeEnv } from "./agendaedu.ts";
+import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -140,11 +140,13 @@ export async function runTick(
 /**
  * Rotas do Agenda Edu, todas atrás da mesma senha do webhook:
  *   GET  /agendaedu/<senha>/diagnostico      estrutura dos dados (sem valores)
- *   GET  /agendaedu/<senha>/registrar        cadastra o webhook no Agenda Edu
- *   POST /agendaedu/<senha>                  avisos do Agenda Edu (por enquanto, só a estrutura no log)
+ *   POST /agendaedu/<senha>                  avisos do Agenda Edu (não cadastrado: só a estrutura no log)
+ *
+ * Decisão do David (02/12): o Agenda Edu NÃO tem aviso em tempo real. A leitura
+ * é feita antes do resumo matinal e entra só no resumo das 7h30.
  */
 async function agendaEdu(request: Request, env: Env, url: URL): Promise<Response | null> {
-  const m = /^\/agendaedu\/([^/]+)(?:\/(diagnostico|registrar))?\/?$/.exec(url.pathname);
+  const m = /^\/agendaedu\/([^/]+)(?:\/(diagnostico))?\/?$/.exec(url.pathname);
   if (!m) return null;
   const secret = env.WEBHOOK_SECRET ?? "";
   if (secret.length < 24 || !safeEqual(decodeURIComponent(m[1] ?? ""), secret)) return text("não autorizado", 401);
@@ -152,23 +154,6 @@ async function agendaEdu(request: Request, env: Env, url: URL): Promise<Response
     new Response(JSON.stringify(v, null, 2), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
   if (request.method === "GET" && m[2] === "diagnostico") return json(await aeDiagnose(env));
-
-  if (request.method === "GET" && m[2] === "registrar") {
-    if (!aeConfigured(env)) return json({ erro: "Faltam os segredos do Agenda Edu." }, 400);
-    const token = await aeToken(env);
-    if (!token) return json({ erro: "O Agenda Edu recusou as credenciais." }, 400);
-    const target = `${url.origin}/agendaedu/${encodeURIComponent(secret)}`;
-    const r = await aePost(env, token, "/v2/web_hooks", {
-      web_hook: {
-        target_url: target,
-        content_type: "application/json",
-        auth_token: secret,
-        web_hook_events_attributes: [{ name: "message_sent_by_responsible" }, { name: "message_sent_by_school_user" }],
-      },
-    });
-    // A resposta repete a senha (auth_token) e o endereço: só a estrutura sai daqui.
-    return json({ status: r.status, estrutura: shape(r.body) }, r.status < 300 ? 200 : 502);
-  }
 
   if (request.method === "POST" && !m[2]) {
     let payload: unknown = null;

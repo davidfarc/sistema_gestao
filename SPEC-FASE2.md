@@ -834,8 +834,9 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 
 > **02/12 (Agenda Edu, fase 1):** credenciais como segredos do `ecco-triagem`; rotas atrás da senha do
 > webhook: `/agendaedu/<senha>/diagnostico` (estrutura dos canais, conversas, mensagens e atendimentos,
-> sem valores), `/agendaedu/<senha>/registrar` (cadastra o webhook no Agenda Edu) e o recebimento dos
-> avisos, por enquanto só registrando a estrutura. Com o formato real, a leitura entra na triagem.
+> sem valores) e o recebimento de avisos (não cadastrado). **Decisão do David:** o Agenda Edu não tem
+> aviso em tempo real nem aviso na hora à coordenação; a leitura é feita antes das 7h30 e entra só no
+> resumo matinal. O WhatsApp da Gestão de Vila segue com os avisos em horário útil.
 
 ### Banco
 
