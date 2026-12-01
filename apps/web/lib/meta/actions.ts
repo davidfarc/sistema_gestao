@@ -361,3 +361,17 @@ export async function sendEnrollmentLink(
     sentBy: actor.userId as string,
   });
 }
+
+/**
+ * Apaga o template do sistema (e o tira dos envios que o usavam). Na Meta ele
+ * continua existindo: a conta é do parceiro, apagar lá é pelo Gerenciador do WhatsApp.
+ */
+export async function deleteTemplate(templateId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireActor("board:configure");
+  const { error } = await createAdminClient()
+    .from("wa_template" as never)
+    .delete()
+    .eq("id", templateId)
+    .eq("organization_id", actor.organizationId as string);
+  return error ? { ok: false, error: "Não foi possível apagar." } : { ok: true };
+}

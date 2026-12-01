@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2, Clock3, RefreshCw, Send, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, RefreshCw, Send, Trash2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
   createTemplate,
+  deleteTemplate,
   loadOfficial,
   setUse,
   syncTemplates,
@@ -159,7 +160,7 @@ export function OfficialWhatsapp() {
         ) : (
           <ul className="grid gap-2">
             {data.templates.map((t) => (
-              <TemplateItem key={t.id} t={t} />
+              <TemplateItem key={t.id} t={t} onDeleted={reload} />
             ))}
           </ul>
         )}
@@ -174,7 +175,15 @@ export function OfficialWhatsapp() {
   );
 }
 
-function TemplateItem({ t }: { t: TemplateRow }) {
+function TemplateItem({ t, onDeleted }: { t: TemplateRow; onDeleted: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  async function remove() {
+    if (!window.confirm(`Apagar o template "${t.name}" do sistema? Se algum envio usa ele, o envio fica sem template. Na Meta ele continua existindo.`)) return;
+    setErr(null);
+    const r = await deleteTemplate(t.id).catch(() => ({ ok: false as const, error: "falha" }));
+    if (r.ok) onDeleted();
+    else setErr(r.error);
+  }
   const st = STATUS[t.status] ?? {
     label: t.status === "RASCUNHO" ? "Rascunho" : t.status,
     cls: "text-secondary",
@@ -186,14 +195,25 @@ function TemplateItem({ t }: { t: TemplateRow }) {
         <span className="font-mono text-sm font-semibold text-primary">
           {t.name}
         </span>
-        <span
-          className={
-            "inline-flex items-center gap-1 text-sm font-medium " + st.cls
-          }
-        >
-          <st.Icon className="h-4 w-4" aria-hidden="true" /> {st.label}
+        <span className="inline-flex items-center gap-2">
+          <span
+            className={
+              "inline-flex items-center gap-1 text-sm font-medium " + st.cls
+            }
+          >
+            <st.Icon className="h-4 w-4" aria-hidden="true" /> {st.label}
+          </span>
+          <button
+            type="button"
+            onClick={remove}
+            aria-label={`Apagar o template ${t.name}`}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-red-50 hover:text-red-700"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Apagar
+          </button>
         </span>
       </div>
+      {err && <p className="text-sm text-red-700">{err}</p>}
       <p className="whitespace-pre-line text-sm text-neutral-800">{t.body}</p>
       <p className="text-xs text-secondary">
         {t.category === "MARKETING" ? "Marketing" : "Utilidade"} · {t.language}
