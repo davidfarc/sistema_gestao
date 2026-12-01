@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { loadSalasState, salasWrite } from "@/lib/salas/actions";
-import { toArray } from "@/lib/salas/logic";
+import { schoolHour, toArray, todayISO, weekdayFromISO } from "@/lib/salas/logic";
 import type {
   Adult,
   BuscaAtivaLog,
@@ -116,8 +116,9 @@ export function SalasProvider({
   canEdit?: boolean;
 }) {
   const [vila, setVila] = useState<Vila>("vila1");
-  const [day, setDay] = useState<Day>("segunda");
-  const [shift, setShift] = useState<Shift>("morning");
+  // Abre no dia e no turno de agora, no horário da escola (fim de semana: segunda).
+  const [day, setDay] = useState<Day>(() => weekdayFromISO(todayISO()) ?? "segunda");
+  const [shift, setShift] = useState<Shift>(() => (schoolHour() >= 12 ? "afternoon" : "morning"));
   const [scenario, setScenarioState] = useState<Scenario>("real");
   // null = o ano corrente (o padrão); outro valor = matrículas de outro ano letivo.
   const [pickedYear, setYear] = useState<string | null>(null);

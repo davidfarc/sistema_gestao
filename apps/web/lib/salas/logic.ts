@@ -42,7 +42,7 @@ export function checkStaffAssignment(
 }
 
 /** Afastamento em vigor hoje (licença, férias…), ou null. */
-export function adultLeave(a: Adult, today = new Date().toISOString().slice(0, 10)): Leave | null {
+export function adultLeave(a: Adult, today = todayISO()): Leave | null {
   const l = a.leave;
   if (!l || !l.from || l.from > today) return null;
   // `until` é o dia do retorno: nesse dia a pessoa já está de volta.
@@ -135,7 +135,16 @@ export function translateType(staffTypes: StaffType[], typeId?: string): string 
   return t?.label || typeId || "—";
 }
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+/** Fuso da escola (Recife). O servidor e o banco trabalham em UTC: 21h em Recife já é o dia seguinte lá. */
+export const SCHOOL_TZ = "America/Recife";
+
+/** Data de hoje na escola, "YYYY-MM-DD". */
+export const todayISO = (now: Date = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: SCHOOL_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+/** Hora de agora na escola (0–23). */
+export const schoolHour = (now: Date = new Date()) =>
+  Number(new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TZ, hour: "2-digit", hourCycle: "h23" }).format(now));
 
 // Dia da semana letivo a partir de uma data ISO ("YYYY-MM-DD"). null em fim de semana.
 const WEEKDAY: Record<number, Day> = { 1: "segunda", 2: "terca", 3: "quarta", 4: "quinta", 5: "sexta" };
