@@ -161,3 +161,71 @@ export async function loadSigaStudents(base: string, token: string, askedYear?: 
   }
   return { year, currentYear, students, rooms: roomById.size };
 }
+
+// ── Responsáveis (migration 0063) ───────────────────────────────────────────
+
+export interface SigaGuardian {
+  studentId: string;
+  slot: 1 | 2 | 3 | 4;
+  name: string;
+  /** "Filiação 1", "Filiação 2", "Responsável financeiro" ou "Responsável pedagógico". */
+  relation: string;
+  /** "+55…" só com dígitos, ou "" se o cadastro não tiver um celular válido. */
+  phone: string;
+  email: string;
+}
+
+/** Celular do ActiveSoft em "+55DDDNÚMERO". Cinco máscaras convivem na base. */
+export function normalizeSigaPhone(raw: unknown): string {
+  const d = str(raw).replace(/\D/g, "");
+  if (d.length === 10 || d.length === 11) return `+55${d}`;
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return `+${d}`;
+  return "";
+}
+
+/**
+ * Responsáveis de cada aluno, na ordem do relatório do ActiveSoft: filiação 1,
+ * filiação 2 e, só quando forem outras pessoas, o responsável financeiro
+ * (`responsavel_id`) e o pedagógico (`responsavel_secundario_id`). A ligação
+ * mora no aluno (`/lista_alunos/`); o celular, em `/lista_responsaveis/`. Só
+ * para os alunos informados (os atuais): a lista de responsáveis tem muitos
+ * ex-alunos.
+ */
+export async function loadSigaGuardians(base: string, token: string, studentIds: Set<string>): Promise<SigaGuardian[]> {
+  const root = base.replace(/\/+$/, "");
+  const [alunos, responsaveis] = await Promise.all([
+    getAll(root, token, "/lista_alunos/"),
+    getAll(root, token, "/lista_responsaveis/"),
+  ]);
+  const byId = new Map(responsaveis.map((r) => [str(r.id), r]));
+  const out: SigaGuardian[] = [];
+  for (const a of alunos) {
+    const studentId = str(a.id);
+    if (!studentIds.has(studentId)) continue;
+    const links: [unknown, string][] = [
+      [a.filiacao_1_id, "Filiação 1"],
+      [a.filiacao_2_id, "Filiação 2"],
+      [a.responsavel_id, "Responsável financeiro"],
+      [a.responsavel_secundario_id, "Responsável pedagógico"],
+    ];
+    const seen = new Set<string>();
+    let slot = 0;
+    for (const [rawId, relation] of links) {
+      const id = str(rawId);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const r = byId.get(id);
+      if (!r || !str(r.nome)) continue;
+      slot++;
+      out.push({
+        studentId,
+        slot: slot as 1 | 2 | 3 | 4,
+        name: str(r.nome),
+        relation,
+        phone: normalizeSigaPhone(r.celular),
+        email: str(r.email).includes("@") ? str(r.email) : "",
+      });
+    }
+  }
+  return out;
+}

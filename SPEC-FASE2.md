@@ -685,6 +685,57 @@ O visual novo mexe em todas as telas e deve partir de uma base já validada.
 
 ---
 
+## F. Triagem das mensagens das famílias (planejado em 27/11/2026)
+
+Agente que lê as mensagens das famílias, classifica e avisa quem precisa agir. Só lê: nunca
+responde às famílias. Os avisos saem pelo Luix (número da equipe).
+
+**Fontes**
+- **Agenda Edu** (API oficial): webhook `message_sent_by_responsible` e varredura das conversas
+  com `answered = false`. Prazo de resposta: o do canal (2 dias úteis; Ouvidoria, 5).
+- **WhatsApp da Gestão de Vila** (número institucional, sem grupos): segunda instância da
+  Evolution, só leitura. Respondida = a equipe mandou mensagem depois, pelo celular. Prazo:
+  **4 horas úteis**. Só conversas individuais; começa do zero (sem histórico).
+
+**Classificação** (modelo, prompt `PROMPT-CLASSIFICADOR` v3): assunto (multi), ação, gravidade,
+risco de escalar, queixa formal, confiança, motivo para a direção. O modelo não decide o segmento.
+
+**Prioridade** (regra fixa, sem modelo)
+| Prioridade | Regra | Quem | Quando |
+|---|---|---|---|
+| P1 Grave | gravidade alta, risco alto ou queixa formal | coordenação do segmento **na hora**; direção **só no resumo das 7h30** | na hora / resumo |
+| P2 Coordenação | **sem resposta** e: passou do prazo, risco médio ou exige escalonamento | coordenação do segmento | na hora + resumo diário |
+| P3 Acompanhar | atenção, ou convivência, saúde e socioemocional | coordenação do segmento | resumo semanal (segunda) |
+
+Horário útil: segunda a sexta, **7h às 17h**. Resumos às **7h30** dos dias úteis (diário para
+coordenação e direção; semanal, na segunda, para a coordenação).
+
+**Segmento** pela turma do aluno (telefone ou aluno → cadastro de responsáveis/ActiveSoft):
+Little Kids, Kids e **Junior 1** → Infantil (coordenação da Vila 1, também o pipeline do Infantil);
+Junior 2–5 → Fundamental 1; Junior 6–12 → Fundamental 2 e Médio.
+Exceções: Ouvidoria também para a direção; Psicologia para a psicóloga do segmento; Financeiro e
+Secretaria para a secretaria.
+
+**Revisão humana**: só confiança baixa, ou "nenhuma" com sinal forte no texto; no máximo 10 por
+dia. Reincidência, conflito entre alunos e doença não mandam para revisão.
+
+**Janela**: o resumo olha 30 dias; o resto é histórico para calibrar.
+
+**Fechamento**: cada P1/P2 avisado traz "1 - Abrir card na coordenação; 2 - Já resolvido;
+3 - Classificação errada". As correções formam o conjunto-ouro.
+
+**Separação entre os dois números** (pedido do David, 27/11): o Luix (instância "Eccoprime Zap")
+e a leitura da Gestão de Vila (instância "Gestão Vila-2") rodam separados.
+- Workers separados (`ecco-whatsapp` e o da triagem), cada um com os próprios segredos.
+- Cada Worker usa a chave **da própria instância** na Evolution, não a chave geral: um não
+  consegue ler nem enviar pelo número do outro. A chave geral fica só no `.env` do computador.
+- Webhooks com endereços e senhas diferentes; o Luix ignora qualquer aviso de outra instância.
+- Tabelas próprias da triagem; o Luix só vê o que as funções da triagem entregam (resumos),
+  nunca as conversas.
+
+**Dados**: texto completo guardado por 30 dias; depois só a classificação. Famílias avisadas na
+política de privacidade.
+
 ## Resumo
 
 | Bloco | Dias | Custo mensal novo |
@@ -715,6 +766,49 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > do Worker agora diagnostica isso sem expor valores. No site: fundo branco, cards com profundidade
 > e acentos limão; "Painéis" passa a se chamar **Relatórios**, com Fila de prioridade (RICE) e
 > Planejamento de gastos como abas; atalhos do Início renomeados (Quadros de demandas, Relatórios).
+
+> **26/11 (Luix):** um lançamento por vez (um pedido ou um aluno por resposta; o Worker barra o
+> segundo). Pedido repetido comparado pelo sentido: texto livre escrito de outro jeito pede
+> confirmação à pessoa em vez de abrir outro card (caso Demanda TI #4 e #5); `buscar_pedidos`
+> traz o início da descrição. Migration `0060_whatsapp_same_request_text.sql` (testada em Postgres local).
+
+> **26/11 (fotos e anexos):** o Luix confirma com a pessoa para qual pedido é a foto antes de anexar;
+> `criar_pedido`/`reforcar_pedido` só anexam com `anexar_fotos = true` (migration `0061`, testada em
+> Postgres local). No card, anexos ganham botões visíveis de Editar e Excluir; excluir uma foto guardada
+> pelo sistema apaga também o arquivo, se nenhum outro anexo o usa.
+
+> **27/11 (Reuniões):** pesquisa de satisfação depois da reunião (migration `0062`, testada em Postgres
+> local). Em Opções do pipeline: etapa que dispara, etapa de espera, etapa de resposta, propriedade do
+> telefone (e do nome) e quem confirma. Ao entrar na etapa, o Luix pede a confirmação do telefone; com o
+> sim, o participante recebe um link único (`/pesquisa/<token>`, página pública) e o card vai para a
+> espera; ao responder, as respostas viram comentário e o card vai para a etapa de resposta (CardService).
+> Nos testes, o envio ao participante sai pelo número do Luix (Evolution); depois, pela API da Meta.
+> Fica para depois: telefone puxado do ActiveSoft e sincronização com as agendas dos coordenadores.
+
+> **27/11 (responsáveis):** cadastro de responsáveis dos alunos (até 3 por aluno, com telefone), migration
+> `0063` (testada em Postgres local). O Luix busca os responsáveis ao registrar uma reunião
+> (`buscar_responsaveis`); o pedido de confirmação à secretaria ganhou o texto novo, com o nome dela, o
+> aluno e a turma; card sem telefone usa o do cadastro. Importação: junto com a de alunos do ano corrente
+> (Gestão de Vila → Alunos → ActiveSoft), juntando `/lista_alunos/` (ids: principal, secundário,
+> filiação 1 e 2, adicionais) com `/lista_responsaveis/` (celular, 5 máscaras, normalizado para +55).
+> Ordem do relatório do ActiveSoft: filiação 1, filiação 2 e, só se forem outras pessoas, responsável
+> financeiro (`responsavel_id`) e pedagógico (`responsavel_secundario_id`); até 4 (migration `0064`).
+> Aparecem, discretos e com celular, na ficha do aluno da Gestão de Vila.
+
+> **27/11 (triagem):** migration `0065` (testada em Postgres local) e Worker `ecco-triagem`
+> (`apps/triagem`, só leitura da instância "Gestão Vila-2"; 5,6 KiB). Quem recebe fica em
+> `triage_recipient` (infantil, fund1, fund2em, direcao). Agenda Edu entra depois como outra fonte.
+> Modo de teste (`0066`, ligado por padrão): avisos e resumos saem marcados "[TESTE DA TRIAGEM]";
+> desliga com `update triage_setting set test_mode = false`.
+> Relatório sob pedido pelo Luix (`0067`, `relatorio_triagem`): quem recebe a triagem pede "os
+> últimos 15 dias" (1 a 90); direção vê tudo, coordenação o seu segmento; sem texto das mensagens.
+> Consulta avulsa fica no banco (SQL Editor); não há tela no site, por decisão do David.
+> **01/12 (calibração):** 23 P2 em 72 conversas nos primeiros 15 dias. `0068`: P2 só sem resposta
+> (passou de 4 h úteis, risco médio ou escalonamento); confiança baixa não avisa; respondida vai no
+> máximo a P3. Áudios das famílias transcritos (Webhook Base64 ligado na Gestão Vila-2); prompt v3.1.
+> **01/12 (madrugada):** avisos P2 saíram às 21h, 23h, 2h e 3h. `0069`: avisos P1/P2 só em horário
+> útil (fora dele esperam as 7h do próximo dia útil, `whatsapp_outbox.not_before`) e pausa dos avisos
+> na hora (`triage_setting.paused`, ligada ao aplicar); o resumo das 7h30 continua.
 
 ### Banco
 

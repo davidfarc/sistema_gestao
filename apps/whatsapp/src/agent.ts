@@ -43,6 +43,11 @@ export interface AgentContext {
   pode_rotina?: boolean;
   /** Data de hoje em São Paulo, AAAA-MM-DD. */
   hoje_iso?: string;
+  /** Pode pedir o relatório da triagem das mensagens das famílias (migration 0067)? */
+  pode_triagem?: boolean;
+  triagem_segmentos?: string | null;
+  /** Pesquisas de reunião esperando esta pessoa confirmar o telefone (migration 0062). */
+  pesquisas_a_confirmar?: unknown[];
 }
 
 export interface AgentDeps {
@@ -53,6 +58,8 @@ export interface AgentDeps {
    * Ausente = liberação por mensagem indisponível.
    */
   release?(cardId: string, assigneeId: string | null): Promise<Record<string, unknown> | null>;
+  /** Pesquisa enviada: o site leva o card para "aguardando feedback". */
+  surveySent?(cardId: string): Promise<Record<string, unknown> | null>;
   /** Uma chamada ao modelo (injetável nos testes). Null se a API falhar. */
   model(request: ChatRequest): Promise<ChatResponse | null>;
   /** Nome do modelo da OpenAI (variável OPENAI_MODEL). */
@@ -94,6 +101,12 @@ const CAMPOS = {
   },
 } as const;
 
+/** Fotos pendentes só entram no pedido que a pessoa confirmou. */
+const FOTOS = {
+  type: "boolean",
+  description: "true somente se há foto pendente e a pessoa confirmou que ela é deste pedido. Caso contrário, false.",
+} as const;
+
 export const TOOLS: ChatTool[] = [
   tool(
     "buscar_pedidos",
@@ -109,8 +122,9 @@ export const TOOLS: ChatTool[] = [
       titulo: { type: "string", description: "Curto e específico, com o local. Ex.: 'Ar-condicionado não liga - sala 12'." },
       descricao: { type: "string", description: "O que a pessoa relatou, com as palavras dela." },
       campos: CAMPOS,
+      anexar_fotos: FOTOS,
     },
-    ["pipeline_id", "titulo", "descricao", "campos"],
+    ["pipeline_id", "titulo", "descricao", "campos", "anexar_fotos"],
   ),
   tool(
     "reforcar_pedido",
@@ -124,8 +138,9 @@ export const TOOLS: ChatTool[] = [
         type: "boolean",
         description: "true somente quando a pessoa escolheu este número depois de você listar os pedidos iguais. Caso contrário, false.",
       },
+      anexar_fotos: FOTOS,
     },
-    ["pipeline_id", "numero", "texto", "campos", "confirmado_pela_pessoa"],
+    ["pipeline_id", "numero", "texto", "campos", "confirmado_pela_pessoa", "anexar_fotos"],
   ),
   tool(
     "liberar_pedido",
@@ -168,6 +183,37 @@ export const TOOLS: ChatTool[] = [
     ["aluno_id", "aluno_nome_completo", "turma", "data", "falta", "atraso", "mais_time", "observacao", "confirmado_pela_pessoa"],
   ),
   tool(
+    "buscar_responsaveis",
+    describe("buscar_responsaveis"),
+    {
+      aluno: { type: "string", description: "Nome do aluno como a pessoa falou." },
+      turma: { type: "string", description: "Turma, se a pessoa disse; senão, vazio." },
+    },
+    ["aluno", "turma"],
+  ),
+  tool(
+    "pesquisas_pendentes",
+    describe("pesquisas_pendentes"),
+    {},
+    [],
+  ),
+  tool(
+    "confirmar_telefone",
+    describe("confirmar_telefone"),
+    {
+      numero: { type: "string", description: "Número da reunião (do card), como na mensagem de confirmação." },
+      telefone: { type: "string", description: "O número certo, se a pessoa corrigiu (com DDD); senão, vazio." },
+      confirmado_pela_pessoa: { type: "boolean" },
+    },
+    ["numero", "telefone", "confirmado_pela_pessoa"],
+  ),
+  tool(
+    "relatorio_triagem",
+    describe("relatorio_triagem"),
+    { dias: { type: "string", description: "Quantos dias para trás (1 a 90). Ex.: '15'. Padrão 15." } },
+    ["dias"],
+  ),
+  tool(
     "situacao_pedido",
     describe("situacao_pedido"),
     { numero: text },
@@ -186,6 +232,8 @@ export function systemPrompt(ctx: AgentContext, appUrl: string): string {
     `Quem escreve agora: ${ctx.pessoa}. Data e hora em São Paulo: ${ctx.hoje}.`,
     `Fotos que esta pessoa enviou há pouco e ainda não foram para nenhum pedido: ${ctx.imagens_pendentes ?? 0}.`,
     `Ajuste na rotina de aluno disponível para esta pessoa (pode_rotina): ${ctx.pode_rotina ? "sim" : "não"}. Data de hoje (AAAA-MM-DD): ${ctx.hoje_iso ?? "desconhecida"}.`,
+    `Relatório da triagem das mensagens das famílias (pode_triagem): ${ctx.pode_triagem ? `sim, segmentos: ${ctx.triagem_segmentos ?? "-"}` : "não"}.`,
+    `Pesquisas de reunião esperando esta pessoa confirmar o telefone: ${ctx.pesquisas_a_confirmar?.length ? JSON.stringify(ctx.pesquisas_a_confirmar) : "nenhuma"}.`,
     "",
     "## Pipelines que você atende para esta pessoa",
     pipelines,
@@ -223,6 +271,16 @@ function toolArgs(name: string, raw: string): Record<string, unknown> | null {
 
 /** O que o texto afirma ter feito, por ferramenta que precisa ter dado certo. */
 const CLAIMS: { tool: string; what: string; pattern: RegExp }[] = [
+  {
+    tool: "confirmar_telefone",
+    what: "a pesquisa foi enviada",
+    pattern: /\bpesquisa\b[^.!?\n]{0,40}\benviad[ao]\b|\benviei\b[^.!?\n]{0,30}\bpesquisa\b/i,
+  },
+  {
+    tool: "reforcar_pedido",
+    what: "um reforço foi registrado",
+    pattern: /\brefor[çc]o\b[^.!?\n]{0,40}\b(registrad[oa]|anotad[oa]|lan[çc]ad[oa]|feito)\b|\b(registrei|anotei|lancei|fiz)\b[^.!?\n]{0,20}\brefor[çc]o\b/i,
+  },
   {
     tool: "criar_pedido",
     what: "um pedido foi aberto",
@@ -295,6 +353,10 @@ export function unbackedClaim(reply: string, done: ReadonlySet<string>, known: R
   const mentioned = [...text.matchAll(/#\s*(\d{1,9})|\b(?:pedido|demanda|chamado|card)\s+(?:n[ºo.]*\s*)?(\d{1,9})\b/gi)].map((m) =>
     Number(m[1] ?? m[2]),
   );
+  // Reforço só se confirma com o reforço feito: achar o pedido não basta.
+  if (claim.tool === "reforcar_pedido" || claim.tool === "confirmar_telefone") {
+    return done.has(claim.tool) ? null : claim.what;
+  }
   if (mentioned.length > 0) return mentioned.every((n) => known.has(n)) ? null : claim.what;
   const wrote =
     done.has("criar_pedido") ||
@@ -314,6 +376,15 @@ async function runTool(deps: AgentDeps, name: string, args: Record<string, unkno
   // A busca devolve todos os abertos: quem compara é o modelo. Um filtro de
   // texto escolhido por ele já deixou passar pedido repetido.
   if (name === "buscar_pedidos") return deps.db(name, { pipeline_id: args.pipeline_id, texto: "" });
+  if (name === "confirmar_telefone") {
+    const out = await deps.db(name, args);
+    // Pesquisa enviada: o card segue para "aguardando feedback" pelas regras do site.
+    if (out && out.ok === true && typeof out.card_id === "string" && deps.surveySent) {
+      const moved = await deps.surveySent(out.card_id).catch(() => null);
+      if (!moved || typeof moved.erro === "string") console.error("pesquisa: card não avançou", moved?.erro ?? "sem resposta");
+    }
+    return out;
+  }
   if (name !== "liberar_pedido") return deps.db(name, args);
   if (!deps.release) return { erro: "A liberação por mensagem não está disponível. Libere pelo site." };
   const plan = await deps.db("preparar_liberacao", args);
@@ -327,6 +398,11 @@ async function runTool(deps: AgentDeps, name: string, args: Record<string, unkno
  * Roda o agente para a última mensagem da pessoa. Devolve o texto da resposta,
  * ou null se não deu (o chamador manda a resposta de contingência).
  */
+/** Lançamentos: um por resposta (um pedido ou um aluno de cada vez). */
+const LAUNCHES = new Set(["criar_pedido", "reforcar_pedido", "registrar_rotina", "confirmar_telefone"]);
+const ONE_AT_A_TIME =
+  "Só um lançamento por vez: este não foi feito. Confirme à pessoa o que já foi registrado e diga que o próximo (outro pedido ou outro aluno) precisa ser enviado em outra mensagem, um de cada vez.";
+
 export async function runAgent(deps: AgentDeps): Promise<string | null> {
   const ctx = (await deps.db("contexto", {})) as unknown as AgentContext | null;
   if (!ctx || !Array.isArray(ctx.conversa)) return null;
@@ -338,6 +414,7 @@ export async function runAgent(deps: AgentDeps): Promise<string | null> {
   const numbers = new Set<number>();
   let corrected = false;
 
+  let launched = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const res = await deps.model({ model: deps.modelName, messages, tools: TOOLS });
     const choice = res?.choices?.[0];
@@ -355,10 +432,16 @@ export async function runAgent(deps: AgentDeps): Promise<string | null> {
           ? { erro: "Ferramenta desconhecida." }
           : !args
             ? { erro: "Argumentos inválidos." }
-            : ((await runTool(deps, name, args)) ?? { erro: "O sistema não respondeu. Peça para tentar de novo em instantes." });
+            : launched && LAUNCHES.has(name)
+              ? { erro: ONE_AT_A_TIME }
+              : ((await runTool(deps, name, args)) ?? { erro: "O sistema não respondeu. Peça para tentar de novo em instantes." });
+        // "confirmar" = a ferramenta pede a palavra da pessoa antes; nada foi feito ainda.
         if (typeof out.erro !== "string") {
-          done.add(name);
           collectNumbers(out, numbers);
+          if (out.confirmar === undefined) {
+            done.add(name);
+            if (LAUNCHES.has(name)) launched = true;
+          }
         }
         messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out) });
       }
