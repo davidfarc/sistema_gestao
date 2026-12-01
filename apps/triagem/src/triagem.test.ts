@@ -77,3 +77,20 @@ test("áudio da família com o arquivo no webhook: grava e depois transcreve; o 
   assert.equal(a.log.length, 1);
   assert.deepEqual(heard, ["M1"]);
 });
+
+test("Agenda Edu: o diagnóstico mostra só a estrutura, nunca os valores", async () => {
+  const { shape } = await import("./agendaedu.ts");
+  const out = JSON.stringify(shape({ data: [{ id: "944266", attributes: { content: "Meu filho está doente", createdAt: "2026-11-30T10:00:00-03:00", answered: false } }] }));
+  assert.ok(!out.includes("doente"));
+  assert.ok(out.includes('"createdAt":"data"'));
+  assert.ok(out.includes('"content":"texto (21)"'));
+});
+
+test("rotas do Agenda Edu exigem a senha", async () => {
+  const mod = await import("./index.ts");
+  const env = { WEBHOOK_SECRET: "t".repeat(40) } as Env;
+  const res = await mod.default.fetch(new Request("https://x/agendaedu/errada/diagnostico"), env, { waitUntil() {} });
+  assert.equal(res.status, 401);
+  const ok = await mod.default.fetch(new Request(`https://x/agendaedu/${"t".repeat(40)}/diagnostico`), env, { waitUntil() {} });
+  assert.match(await ok.text(), /Faltam os segredos/);
+});

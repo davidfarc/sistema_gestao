@@ -8,6 +8,8 @@
   //   WEBHOOK_SECRET             senha do webhook da instância Gestão Vila-2 (diferente da do Luix)
   //   SUPABASE_SERVICE_ROLE_KEY  chave de servidor do Supabase
   //   OPENAI_API_KEY             chave da OpenAI (classificação)
+  //   AGENDAEDU_CLIENT_ID, AGENDAEDU_CLIENT_SECRET, AGENDAEDU_SCHOOL_TOKEN
+  //                              credenciais de integração do Agenda Edu (só leitura das mensagens)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ecco-triagem",
   "main": "src/index.ts",

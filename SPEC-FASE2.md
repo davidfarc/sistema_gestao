@@ -832,6 +832,11 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > WhatsApp"; a pesquisa pós-reunião sai pela Meta quando tiver template escolhido (senão, pelo Luix).
 > Migration `0073` (templates, usos, registro de envios).
 
+> **02/12 (Agenda Edu, fase 1):** credenciais como segredos do `ecco-triagem`; rotas atrás da senha do
+> webhook: `/agendaedu/<senha>/diagnostico` (estrutura dos canais, conversas, mensagens e atendimentos,
+> sem valores), `/agendaedu/<senha>/registrar` (cadastra o webhook no Agenda Edu) e o recebimento dos
+> avisos, por enquanto só registrando a estrutura. Com o formato real, a leitura entra na triagem.
+
 ### Banco
 
 | Migration | O que faz | Situação |
