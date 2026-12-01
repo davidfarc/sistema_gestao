@@ -20,11 +20,19 @@ export default {
       console.warn("Rotina de Novos alunos ignorada: CRON_SECRET não configurado.");
       return;
     }
-    const url = `${env.APP_URL ?? "https://gestao.eccoprime.com.br"}/api/anamnese/cron/process`;
-    const req = new Request(url, { method: "POST", headers: { Authorization: `Bearer ${env.CRON_SECRET.trim()}` } });
+    const base = env.APP_URL ?? "https://gestao.eccoprime.com.br";
+    const auth = { Authorization: `Bearer ${env.CRON_SECRET.trim()}` };
+    const req = new Request(`${base}/api/anamnese/cron/process`, { method: "POST", headers: auth });
     ctx.waitUntil(
       app.fetch(req, env, ctx).then(async (res: Response) => {
         if (!res.ok) console.error("Rotina de Novos alunos falhou:", res.status, await res.text());
+      }),
+    );
+    // Cronômetros esquecidos ligados: pausa no fim do expediente (migration 0070).
+    const pause = new Request(`${base}/api/time/auto-pause`, { method: "POST", headers: auth });
+    ctx.waitUntil(
+      app.fetch(pause, env, ctx).then(async (res: Response) => {
+        if (!res.ok) console.error("Pausa automática dos cronômetros falhou:", res.status);
       }),
     );
   },

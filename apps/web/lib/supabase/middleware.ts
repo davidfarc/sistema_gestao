@@ -57,7 +57,9 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/anamnese/public/") ||
     // Porta interna do atendimento pelo WhatsApp: sem login, protegida por segredo próprio.
     path === "/api/whatsapp/acao" ||
-    path === "/api/anamnese/cron/process";
+    path === "/api/anamnese/cron/process" ||
+    // Pausa automática dos cronômetros (cron, autenticada pelo CRON_SECRET).
+    path === "/api/time/auto-pause";
 
   if (!user && !isPublic) {
     // Guarda o destino para devolver a pessoa a ele depois de entrar. Sem isso,
