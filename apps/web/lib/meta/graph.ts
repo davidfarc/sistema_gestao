@@ -129,12 +129,36 @@ export async function metaDiagnose(): Promise<{ label: string; ok: boolean; deta
     out.push({ label: "Permissões", ok: (d.scopes ?? []).includes("whatsapp_business_management"), detail: (d.scopes ?? []).join(", ") || "nenhuma" });
     const mgmt = (d.granular_scopes ?? []).find((g) => g.scope === "whatsapp_business_management");
     const targets = mgmt?.target_ids;
+    for (const g of d.granular_scopes ?? []) {
+      out.push({ label: `Alvos de ${g.scope}`, ok: true, detail: g.target_ids?.length ? g.target_ids.join(", ") : "sem lista (todos os concedidos)" });
+    }
     out.push({
       label: "Contas que o token administra",
       ok: !targets || targets.includes(c.waba),
       detail: !mgmt ? "sem whatsapp_business_management" : targets?.length ? `${targets.join(", ")}${targets.includes(c.waba) ? "" : ` (a conta ${c.waba} NÃO está na lista)`}` : "todas as concedidas",
     });
   } else out.push({ label: "Token válido", ok: false, detail: dbg.error });
+
+  // Quem o token é e quais contas WhatsApp ele enxerga (para achar o ID certo da conta).
+  const me = await graph("me?fields=id,name");
+  out.push({ label: "Usuário do sistema", ok: me.ok, detail: me.ok ? (() => { const m = me.data as { id?: string; name?: string }; return `${m.name ?? "?"} (${m.id ?? "?"})`; })() : me.error });
+  const listAccounts = (data: unknown) =>
+    ((data as { data?: { id: string; name?: string }[] }).data ?? []).map((a) => `${a.name ?? "?"} (${a.id})`).join(", ") || "nenhuma";
+  const assigned = await graph("me/assigned_whatsapp_business_accounts?fields=id,name");
+  out.push({ label: "Contas WhatsApp atribuídas ao usuário", ok: assigned.ok, detail: assigned.ok ? listAccounts(assigned.data) : assigned.error });
+  const biz = await graph("me/businesses?fields=id,name");
+  if (biz.ok) {
+    for (const b of ((biz.data as { data?: { id: string; name?: string }[] }).data ?? []).slice(0, 3)) {
+      for (const edge of ["owned_whatsapp_business_accounts", "client_whatsapp_business_accounts"]) {
+        const r = await graph(`${b.id}/${edge}?fields=id,name`);
+        out.push({
+          label: `${b.name ?? b.id} · ${edge.startsWith("owned") ? "contas próprias" : "contas de clientes/parceiros"}`,
+          ok: r.ok,
+          detail: r.ok ? listAccounts(r.data) : r.error,
+        });
+      }
+    }
+  } else out.push({ label: "Empresas do usuário", ok: false, detail: biz.error });
 
   const waba = await graph(`${c.waba}?fields=id,name,owner_business_info`);
   out.push({
