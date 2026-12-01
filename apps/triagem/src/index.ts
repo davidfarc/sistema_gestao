@@ -1,6 +1,7 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
 import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
+import { aeSync } from "./aesync.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -119,7 +120,7 @@ export async function runTick(
 ): Promise<{ classificadas: number; avisos: number }> {
   let classificadas = 0;
   if (env.OPENAI_API_KEY) {
-    const pending = ((await call("triage_to_classify", { p_limit: 10 })) ?? []) as { episodio: string; upto: string; canal?: unknown; turma?: unknown; turnos?: unknown }[];
+    const pending = ((await call("triage_to_classify", { p_limit: 8 })) ?? []) as { episodio: string; upto: string; canal?: unknown; turma?: unknown; turnos?: unknown }[];
     for (const ep of Array.isArray(pending) ? pending : []) {
       const label = await classifier(env.OPENAI_API_KEY, env.OPENAI_MODEL, ep);
       if (!label) continue;
@@ -197,6 +198,12 @@ export default {
       const daily = await rpc(env, "triage_digests", { p_weekly: false });
       const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
       console.log(`resumos: diário ${String(daily)}, semanal ${String(weekly)}`);
+      return;
+    }
+    if (event.cron === "2-59/5 * * * *") {
+      // Agenda Edu numa rodada separada: cada rodada tem o seu limite de pedidos.
+      const ae = await aeSync(env, (fn, a) => rpc(env, fn, a));
+      if (ae.gravadas || ae.canais) console.log(`agenda edu: ${ae.gravadas} conversa(s) gravada(s), ${ae.canais} canal(is) varrido(s)`);
       return;
     }
     const r = await runTick(env);
