@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { loadActorById } from "@/lib/actor";
 import { managesBoard, moveCardAs, setResponsibleAs, surveyMove } from "@/lib/board/cardOps";
+import { sendSurveyByMeta } from "@/lib/meta/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +56,10 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (!survey) return no("Pesquisa não encontrada.");
     const moved = await surveyMove(body.userId, body.cardId, "enviada");
-    return moved.ok ? NextResponse.json({ ok: true }) : no(moved.reason);
+    // Com template da Meta escolhido, a pesquisa sai agora pelo número oficial.
+    const sent = await sendSurveyByMeta(body.cardId).catch(() => ({ ok: false as const, error: "falha" }));
+    if (!sent.ok) console.error("pesquisa pela Meta:", sent.error);
+    return moved.ok ? NextResponse.json({ ok: true, ...(sent.ok ? {} : { aviso: sent.error }) }) : no(moved.reason);
   }
 
   if (body.acao !== "liberar") return no("pedido inválido", 400);

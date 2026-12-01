@@ -105,6 +105,8 @@ export async function createFamily(input: {
     if (a) {
       family.fam_celular = a.phone;
       family.fam_email = a.email;
+      // Quem fez a anamnese: usado na saudação do WhatsApp (não é pergunta da ficha).
+      family.contato_nome = a.guardianName;
       child.aluno_nome = a.studentName;
       const turma = matchTurma(a.studentClass);
       if (turma) child.turma = turma;

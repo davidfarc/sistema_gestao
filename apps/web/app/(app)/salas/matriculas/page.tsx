@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, Copy, Download, FileText, Link2, Plus, RefreshCw, Search } from "lucide-react";
+import { Check, Copy, Download, FileText, Link2, MessageCircle, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
 import { derive } from "@/lib/enrollment/forms";
 import { visible, type Answers } from "@/lib/enrollment/schema";
+import { sendEnrollmentLink } from "@/lib/meta/actions";
 import {
   createFamily,
   familyDetail,
@@ -198,6 +199,7 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
   const [d, setD] = useState<FamilyDetail | null>(null);
   const [link, setLink] = useState<{ link: string; expiresAt: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [wa, setWa] = useState<{ busy: boolean; msg?: { ok: boolean; text: string } }>({ busy: false });
 
   useEffect(() => {
     setD(null);
@@ -237,11 +239,24 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Renovar prazo (30 dias)
           </button>
+          <button
+            type="button"
+            disabled={wa.busy}
+            onClick={async () => {
+              setWa({ busy: true });
+              const r = await sendEnrollmentLink(familyId).catch(() => ({ ok: false as const, error: "Não foi possível enviar." }));
+              setWa({ busy: false, msg: r.ok ? { ok: true, text: "Enviado pelo WhatsApp oficial." } : { ok: false, text: r.error } });
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" /> {wa.busy ? "Enviando…" : "Enviar pelo WhatsApp"}
+          </button>
           <a href={`/api/matricula/export?familia=${familyId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm">
             <Download className="h-4 w-4" aria-hidden="true" /> Baixar dados (JSON)
           </a>
         </div>
       </div>
+      {wa.msg && <p className={"text-sm " + (wa.msg.ok ? "text-emerald-700" : "text-red-700")}>{wa.msg.text}</p>}
       {link && (
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-secondary">
           <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link válido até {fmt(link.expiresAt)}. Envie só para a própria família: quem tiver o link

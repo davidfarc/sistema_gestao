@@ -825,6 +825,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > Matrículas (criar com dados da anamnese, ver respostas, renovar prazo, baixar JSON para o script do
 > ActiveSoft). Migration `0072`. Pendente: texto oficial do termo do Requerimento; Ficha 2.
 
+> **02/12 (WhatsApp oficial):** envio pela API da Meta (conta 1601213172009376, número 1161345477056367;
+> token `META_WA_TOKEN` como segredo do ecco-sistema). Configurações → WhatsApp oficial: criar templates
+> (enviados para aprovação), atualizar situação, escolher o template de cada envio (Ficha 1, Ficha 2,
+> pesquisa) e de onde vem cada variável; o link único vai no botão. Matrículas ganhou "Enviar pelo
+> WhatsApp"; a pesquisa pós-reunião sai pela Meta quando tiver template escolhido (senão, pelo Luix).
+> Migration `0073` (templates, usos, registro de envios).
+
 ### Banco
 
 | Migration | O que faz | Situação |

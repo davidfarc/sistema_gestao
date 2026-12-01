@@ -57,7 +57,12 @@
     "MAIL_FROM": "Eccoprime <nao-responder@msg.eccoprime.com.br>",
     // Cliente OAuth do Google (o mesmo do login); o segredo GOOGLE_CLIENT_SECRET
     // fica só no Cloudflare. Usado pela integração com o Google Agenda.
-    "GOOGLE_CLIENT_ID": "833143786008-gmvkj1j6thpabs8lqn2oq1ot7eblt2an.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "833143786008-gmvkj1j6thpabs8lqn2oq1ot7eblt2an.apps.googleusercontent.com",
+    // API oficial do WhatsApp (Meta): conta e número. O token META_WA_TOKEN é
+    // segredo (npx wrangler secret put META_WA_TOKEN), nunca aqui.
+    "META_WABA_ID": "1601213172009376",
+    "META_PHONE_NUMBER_ID": "1161345477056367",
+    "META_GRAPH_VERSION": "v21.0"
   },
   "observability": {
     "enabled": true
