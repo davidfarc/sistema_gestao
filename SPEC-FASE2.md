@@ -806,6 +806,9 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > **01/12 (calibração):** 23 P2 em 72 conversas nos primeiros 15 dias. `0068`: P2 só sem resposta
 > (passou de 4 h úteis, risco médio ou escalonamento); confiança baixa não avisa; respondida vai no
 > máximo a P3. Áudios das famílias transcritos (Webhook Base64 ligado na Gestão Vila-2); prompt v3.1.
+> **01/12 (madrugada):** avisos P2 saíram às 21h, 23h, 2h e 3h. `0069`: avisos P1/P2 só em horário
+> útil (fora dele esperam as 7h do próximo dia útil, `whatsapp_outbox.not_before`) e pausa dos avisos
+> na hora (`triage_setting.paused`, ligada ao aplicar); o resumo das 7h30 continua.
 
 ### Banco
 
