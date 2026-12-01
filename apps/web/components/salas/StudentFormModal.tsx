@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import Modal, { fieldInput, fieldLabel } from "./Modal";
 import { useSalasWrite } from "@/lib/salas/SalasContext";
-import { DAYS, formatBR, routineEntries, sameId, sortRooms } from "@/lib/salas/logic";
+import { DAYS, formatBR, routineEntries, sameId, sortRooms, todayISO } from "@/lib/salas/logic";
 import { useSalasData } from "@/lib/salas/SalasContext";
 import { loadStudentGuardians, type GuardianView } from "@/lib/salas/guardianActions";
 import type { Day, Room, Student } from "@/lib/salas/types";
@@ -119,7 +119,7 @@ export default function StudentFormModal({
       schedule: { morning: Array.from(morning), afternoon: Array.from(afternoon) },
       lunchDays: Array.from(lunch),
       left,
-      ...(left && !student?.leftAt ? { leftAt: new Date().toISOString().slice(0, 10) } : {}),
+      ...(left && !student?.leftAt ? { leftAt: todayISO() } : {}),
     };
 
     const next = student
