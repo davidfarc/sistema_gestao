@@ -3,12 +3,28 @@
 import { CheckCircle2, Clock3, RefreshCw, Send, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { createTemplate, loadOfficial, setUse, syncTemplates, testConnection, type TemplateRow } from "@/lib/meta/actions";
-import { countVars, PURPOSES, SOURCES, type Purpose, type Source } from "@/lib/meta/purposes";
+import {
+  createTemplate,
+  loadOfficial,
+  setUse,
+  syncTemplates,
+  testConnection,
+  type TemplateRow,
+} from "@/lib/meta/actions";
+import {
+  countVars,
+  PURPOSES,
+  SOURCES,
+  type Purpose,
+  type Source,
+} from "@/lib/meta/purposes";
 
 type Data = Awaited<ReturnType<typeof loadOfficial>>;
 
-const STATUS: Record<string, { label: string; cls: string; Icon: typeof Clock3 }> = {
+const STATUS: Record<
+  string,
+  { label: string; cls: string; Icon: typeof Clock3 }
+> = {
   APPROVED: { label: "Aprovado", cls: "text-emerald-700", Icon: CheckCircle2 },
   PENDING: { label: "Em análise na Meta", cls: "text-amber-700", Icon: Clock3 },
   IN_APPEAL: { label: "Em recurso", cls: "text-amber-700", Icon: Clock3 },
@@ -22,17 +38,24 @@ export function OfficialWhatsapp() {
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [diag, setDiag] = useState<{ label: string; ok: boolean; detail: string }[] | null>(null);
+  const [diag, setDiag] = useState<
+    { label: string; ok: boolean; detail: string }[] | null
+  >(null);
 
   async function test() {
     setBusy(true);
     setDiag(null);
-    const r = await testConnection().catch(() => [{ label: "Teste", ok: false, detail: "não foi possível testar" }]);
+    const r = await testConnection().catch(() => [
+      { label: "Teste", ok: false, detail: "não foi possível testar" },
+    ]);
     setBusy(false);
     setDiag(r);
   }
 
-  const reload = () => loadOfficial().then(setData).catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
+  const reload = () =>
+    loadOfficial()
+      .then(setData)
+      .catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
   useEffect(() => {
     reload();
   }, []);
@@ -40,9 +63,19 @@ export function OfficialWhatsapp() {
   async function sync() {
     setBusy(true);
     setMsg(null);
-    const r = await syncTemplates().catch(() => ({ ok: false as const, error: "falha" }));
+    const r = await syncTemplates().catch(() => ({
+      ok: false as const,
+      error: "falha",
+    }));
     setBusy(false);
-    setMsg(r.ok ? { ok: true, text: `Situação atualizada (${r.count} template(s) na Meta).` } : { ok: false, text: r.error });
+    setMsg(
+      r.ok
+        ? {
+            ok: true,
+            text: `Situação atualizada (${r.count} template(s) na Meta).`,
+          }
+        : { ok: false, text: r.error },
+    );
     reload();
   }
 
@@ -53,17 +86,29 @@ export function OfficialWhatsapp() {
       <section className="grid gap-2">
         <h1 className="text-2xl text-primary">WhatsApp oficial (Meta)</h1>
         <p className="max-w-3xl text-sm text-secondary">
-          Mensagens para famílias que ainda não falaram com a escola (fichas de matrícula, pesquisa pós-reunião) saem pelo número oficial,
-          com textos aprovados pela Meta (templates). O link de cada família vai no botão da mensagem.
+          Mensagens para famílias que ainda não falaram com a escola (fichas de
+          matrícula, pesquisa pós-reunião) saem pelo número oficial, com textos
+          aprovados pela Meta (templates). O link de cada família vai no botão
+          da mensagem.
         </p>
-        <p className={"text-sm " + (data.configured ? "text-emerald-700" : "text-amber-800")}>
+        <p
+          className={
+            "text-sm " +
+            (data.configured ? "text-emerald-700" : "text-amber-800")
+          }
+        >
           {data.configured
             ? `Conectado · conta ${data.wabaId} · número ${data.phoneId}`
             : "Falta o token da Meta (META_WA_TOKEN) no Cloudflare. Os templates podem ser escritos, mas não enviados para aprovação."}
         </p>
         {data.pending && <p className="text-sm text-red-700">{data.pending}</p>}
         <div>
-          <button type="button" onClick={test} disabled={busy} className="inline-flex min-h-10 items-center rounded-lg border border-neutral-300 px-3 text-sm disabled:opacity-50">
+          <button
+            type="button"
+            onClick={test}
+            disabled={busy}
+            className="inline-flex min-h-10 items-center rounded-lg border border-neutral-300 px-3 text-sm disabled:opacity-50"
+          >
             Testar conexão
           </button>
         </div>
@@ -72,7 +117,8 @@ export function OfficialWhatsapp() {
             {diag.map((d) => (
               <li key={d.label} className="break-words">
                 <span aria-hidden="true">{d.ok ? "✅ " : "❌ "}</span>
-                <span className="font-medium">{d.label}:</span> <span className="text-secondary">{d.detail}</span>
+                <span className="font-medium">{d.label}:</span>{" "}
+                <span className="text-secondary">{d.detail}</span>
               </li>
             ))}
           </ul>
@@ -84,13 +130,32 @@ export function OfficialWhatsapp() {
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg text-primary">Templates</h2>
-          <button type="button" onClick={sync} disabled={busy || !data.configured} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm disabled:opacity-50">
-            <RefreshCw className={"h-4 w-4 " + (busy ? "animate-spin" : "")} aria-hidden="true" /> Atualizar situação
+          <button
+            type="button"
+            onClick={sync}
+            disabled={busy || !data.configured}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm disabled:opacity-50"
+          >
+            <RefreshCw
+              className={"h-4 w-4 " + (busy ? "animate-spin" : "")}
+              aria-hidden="true"
+            />{" "}
+            Atualizar situação
           </button>
         </div>
-        {msg && <p className={"text-sm " + (msg.ok ? "text-emerald-700" : "text-red-700")}>{msg.text}</p>}
+        {msg && (
+          <p
+            className={
+              "text-sm " + (msg.ok ? "text-emerald-700" : "text-red-700")
+            }
+          >
+            {msg.text}
+          </p>
+        )}
         {data.templates.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-secondary">Nenhum template ainda. Crie o primeiro abaixo.</p>
+          <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-secondary">
+            Nenhum template ainda. Crie o primeiro abaixo.
+          </p>
         ) : (
           <ul className="grid gap-2">
             {data.templates.map((t) => (
@@ -100,18 +165,32 @@ export function OfficialWhatsapp() {
         )}
       </section>
 
-      <NewTemplate disabled={!data.configured} onCreated={reload} />
+      <NewTemplate
+        disabled={!data.configured}
+        baseUrl={data.appUrl}
+        onCreated={reload}
+      />
     </div>
   );
 }
 
 function TemplateItem({ t }: { t: TemplateRow }) {
-  const st = STATUS[t.status] ?? { label: t.status === "RASCUNHO" ? "Rascunho" : t.status, cls: "text-secondary", Icon: Clock3 };
+  const st = STATUS[t.status] ?? {
+    label: t.status === "RASCUNHO" ? "Rascunho" : t.status,
+    cls: "text-secondary",
+    Icon: Clock3,
+  };
   return (
     <li className="grid gap-1.5 rounded-xl border border-neutral-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-sm font-semibold text-primary">{t.name}</span>
-        <span className={"inline-flex items-center gap-1 text-sm font-medium " + st.cls}>
+        <span className="font-mono text-sm font-semibold text-primary">
+          {t.name}
+        </span>
+        <span
+          className={
+            "inline-flex items-center gap-1 text-sm font-medium " + st.cls
+          }
+        >
           <st.Icon className="h-4 w-4" aria-hidden="true" /> {st.label}
         </span>
       </div>
@@ -121,7 +200,11 @@ function TemplateItem({ t }: { t: TemplateRow }) {
         {t.buttonText && ` · botão “${t.buttonText}”`}
         {t.purpose && ` · ${PURPOSES[t.purpose]?.label ?? t.purpose}`}
       </p>
-      {t.rejectedReason && t.rejectedReason !== "NONE" && <p className="text-sm text-red-700">Motivo da Meta: {t.rejectedReason}</p>}
+      {t.rejectedReason && t.rejectedReason !== "NONE" && (
+        <p className="text-sm text-red-700">
+          Motivo da Meta: {t.rejectedReason}
+        </p>
+      )}
     </li>
   );
 }
@@ -135,28 +218,50 @@ function Uses({ data, onSaved }: { data: Data; onSaved: () => void }) {
           const current = data.uses[p] ?? "";
           const tpl = data.templates.find((t) => t.id === current);
           return (
-            <label key={p} className="grid gap-1.5 rounded-xl border border-neutral-200 bg-white p-4 text-sm">
-              <span className="font-medium text-neutral-900">{PURPOSES[p].label}</span>
+            <label
+              key={p}
+              className="grid gap-1.5 rounded-xl border border-neutral-200 bg-white p-4 text-sm"
+            >
+              <span className="font-medium text-neutral-900">
+                {PURPOSES[p].label}
+              </span>
               <select
                 value={current}
                 onChange={async (e) => {
                   const id = e.target.value || null;
                   const t = data.templates.find((x) => x.id === id);
                   // Template criado direto na Meta: assume as variáveis na ordem sugerida.
-                  const vars = t && t.variables.length === 0 ? PURPOSES[p].suggestion.variables.slice(0, countVars(t.body) ?? 0) : undefined;
+                  const vars =
+                    t && t.variables.length === 0
+                      ? PURPOSES[p].suggestion.variables.slice(
+                          0,
+                          countVars(t.body) ?? 0,
+                        )
+                      : undefined;
                   await setUse(p, id, vars);
                   onSaved();
                 }}
                 className="rounded-lg border border-neutral-300 bg-white px-3 py-2"
               >
-                <option value="">{p === "pesquisa_reuniao" ? "Nenhum (envia pelo Luix)" : "Nenhum"}</option>
+                <option value="">
+                  {p === "pesquisa_reuniao"
+                    ? "Nenhum (envia pelo Luix)"
+                    : "Nenhum"}
+                </option>
                 {data.templates.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name} {t.status !== "APPROVED" ? `(${STATUS[t.status]?.label ?? t.status})` : ""}
+                    {t.name}{" "}
+                    {t.status !== "APPROVED"
+                      ? `(${STATUS[t.status]?.label ?? t.status})`
+                      : ""}
                   </option>
                 ))}
               </select>
-              {tpl && tpl.status !== "APPROVED" && <span className="text-xs text-amber-800">Só envia depois da aprovação da Meta.</span>}
+              {tpl && tpl.status !== "APPROVED" && (
+                <span className="text-xs text-amber-800">
+                  Só envia depois da aprovação da Meta.
+                </span>
+              )}
             </label>
           );
         })}
@@ -165,7 +270,15 @@ function Uses({ data, onSaved }: { data: Data; onSaved: () => void }) {
   );
 }
 
-function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: () => void }) {
+function NewTemplate({
+  disabled,
+  baseUrl,
+  onCreated,
+}: {
+  disabled: boolean;
+  baseUrl: string;
+  onCreated: () => void;
+}) {
   const [purpose, setPurpose] = useState<Purpose>("ficha_cadastro");
   const sug = PURPOSES[purpose].suggestion;
   const [name, setName] = useState("ficha_cadastro_matricula");
@@ -182,12 +295,27 @@ function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: ()
     setBody(s.body);
     setVars(s.variables);
     setButton(s.button);
-    setName(p === "ficha_cadastro" ? "ficha_cadastro_matricula" : p === "ficha_estudante" ? "ficha_do_estudante" : "pesquisa_pos_reuniao");
+    setName(
+      p === "ficha_cadastro"
+        ? "ficha_cadastro_matricula"
+        : p === "ficha_estudante"
+          ? "ficha_do_estudante"
+          : "pesquisa_pos_reuniao",
+    );
   }
 
   const n = countVars(body);
-  const varList = n === null ? [] : Array.from({ length: n }, (_, i) => vars[i] ?? PURPOSES[purpose].sources[0]!);
-  const preview = body.replace(/\{\{(\d+)\}\}/g, (_, d) => SOURCES[varList[Number(d) - 1] ?? "escola"]?.example ?? "…");
+  const varList =
+    n === null
+      ? []
+      : Array.from(
+          { length: n },
+          (_, i) => vars[i] ?? PURPOSES[purpose].sources[0]!,
+        );
+  const preview = body.replace(
+    /\{\{(\d+)\}\}/g,
+    (_, d) => SOURCES[varList[Number(d) - 1] ?? "escola"]?.example ?? "…",
+  );
 
   return (
     <section className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-5">
@@ -195,7 +323,11 @@ function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: ()
       <div className="grid gap-4 md:grid-cols-2">
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Para qual envio</span>
-          <select value={purpose} onChange={(e) => pickPurpose(e.target.value as Purpose)} className="rounded-lg border border-neutral-300 bg-white px-3 py-2">
+          <select
+            value={purpose}
+            onChange={(e) => pickPurpose(e.target.value as Purpose)}
+            className="rounded-lg border border-neutral-300 bg-white px-3 py-2"
+          >
             {(Object.keys(PURPOSES) as Purpose[]).map((p) => (
               <option key={p} value={p}>
                 {PURPOSES[p].label}
@@ -205,26 +337,59 @@ function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: ()
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Categoria na Meta</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value as "UTILITY" | "MARKETING")} className="rounded-lg border border-neutral-300 bg-white px-3 py-2">
-            <option value="UTILITY">Utilidade (avisos sobre um processo da família)</option>
+          <select
+            value={category}
+            onChange={(e) =>
+              setCategory(e.target.value as "UTILITY" | "MARKETING")
+            }
+            className="rounded-lg border border-neutral-300 bg-white px-3 py-2"
+          >
+            <option value="UTILITY">
+              Utilidade (avisos sobre um processo da família)
+            </option>
             <option value="MARKETING">Marketing</option>
           </select>
         </label>
         <label className="grid gap-1.5 text-sm">
           <span className="font-medium">Nome (só minúsculas, números e _)</span>
-          <input id="tpl-nome" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-neutral-300 px-3 py-2 font-mono" />
+          <input
+            id="tpl-nome"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="rounded-lg border border-neutral-300 px-3 py-2 font-mono"
+          />
         </label>
         <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">Texto do botão (até 25 caracteres)</span>
-          <input id="tpl-botao" value={button} maxLength={25} onChange={(e) => setButton(e.target.value)} className="rounded-lg border border-neutral-300 px-3 py-2" />
+          <span className="font-medium">
+            Texto do botão (até 25 caracteres)
+          </span>
+          <input
+            id="tpl-botao"
+            value={button}
+            maxLength={25}
+            onChange={(e) => setButton(e.target.value)}
+            className="rounded-lg border border-neutral-300 px-3 py-2"
+          />
         </label>
       </div>
       <label className="grid gap-1.5 text-sm">
-        <span className="font-medium">Texto da mensagem: use {"{{1}}"}, {"{{2}}"}… onde entram os dados</span>
-        <textarea id="tpl-texto" value={body} rows={4} maxLength={1000} onChange={(e) => setBody(e.target.value)} className="rounded-lg border border-neutral-300 px-3 py-2" />
+        <span className="font-medium">
+          Texto da mensagem: use {"{{1}}"}, {"{{2}}"}… onde entram os dados
+        </span>
+        <textarea
+          id="tpl-texto"
+          value={body}
+          rows={4}
+          maxLength={1000}
+          onChange={(e) => setBody(e.target.value)}
+          className="rounded-lg border border-neutral-300 px-3 py-2"
+        />
       </label>
       {n === null ? (
-        <p className="text-sm text-red-700">As variáveis precisam estar em sequência: {"{{1}}"}, {"{{2}}"}, {"{{3}}"}…</p>
+        <p className="text-sm text-red-700">
+          As variáveis precisam estar em sequência: {"{{1}}"}, {"{{2}}"},{" "}
+          {"{{3}}"}…
+        </p>
       ) : (
         n > 0 && (
           <div className="grid gap-2 sm:grid-cols-3">
@@ -233,11 +398,13 @@ function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: ()
                 <span className="font-medium">{`{{${i + 1}}}`} vem de</span>
                 <select
                   value={v}
-                  onChange={(e) => setVars((old) => {
-                    const next = [...varList];
-                    next[i] = e.target.value as Source;
-                    return next.length ? next : old;
-                  })}
+                  onChange={(e) =>
+                    setVars((old) => {
+                      const next = [...varList];
+                      next[i] = e.target.value as Source;
+                      return next.length ? next : old;
+                    })
+                  }
                   className="rounded-lg border border-neutral-300 bg-white px-3 py-2"
                 >
                   {PURPOSES[purpose].sources.map((s) => (
@@ -252,27 +419,105 @@ function NewTemplate({ disabled, onCreated }: { disabled: boolean; onCreated: ()
         )
       )}
       <div className="grid gap-1 rounded-xl bg-[#e7f6e0] p-4 text-sm">
-        <span className="text-xs font-semibold uppercase tracking-wide text-secondary">Prévia</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
+          Prévia
+        </span>
         <p className="whitespace-pre-line text-neutral-900">{preview}</p>
-        <span className="mt-1 w-fit rounded-lg bg-white px-3 py-1.5 text-center font-medium text-[#0b7a55]">{button || "Botão"}</span>
-        <span className="text-xs text-secondary">O botão abre o link único de cada família.</span>
+        <span className="mt-1 w-fit rounded-lg bg-white px-3 py-1.5 text-center font-medium text-[#0b7a55]">
+          {button || "Botão"}
+        </span>
+        <span className="text-xs text-secondary">
+          O botão abre o link único de cada família.
+        </span>
+        <span className="break-all text-xs text-secondary">
+          Para quem criar o template na Meta: botão do tipo{" "}
+          <b>Acessar o site</b>, URL <b>dinâmica</b>{" "}
+          <code className="font-mono">{`${baseUrl}/${PURPOSES[purpose].path}/{{1}}`}</code>
+          , idioma <b>Português (BR)</b>.
+        </span>
       </div>
-      {msg && <p className={"text-sm " + (msg.ok ? "text-emerald-700" : "text-red-700")}>{msg.text}</p>}
-      <button
-        type="button"
-        disabled={busy || disabled || n === null}
-        onClick={async () => {
-          setBusy(true);
-          setMsg(null);
-          const r = await createTemplate({ purpose, name, category, body, variables: varList, buttonText: button }).catch(() => ({ ok: false as const, error: "falha" }));
-          setBusy(false);
-          setMsg(r.ok ? { ok: true, text: "Enviado para aprovação da Meta. Em geral sai em minutos; clique em Atualizar situação." } : { ok: false, text: r.error });
-          if (r.ok) onCreated();
-        }}
-        className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
-      >
-        <Send className="h-4 w-4" aria-hidden="true" /> {busy ? "Enviando…" : "Enviar para aprovação da Meta"}
-      </button>
+      {msg && (
+        <p
+          className={
+            "text-sm " + (msg.ok ? "text-emerald-700" : "text-red-700")
+          }
+        >
+          {msg.text}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || disabled || n === null}
+          onClick={async () => {
+            setBusy(true);
+            setMsg(null);
+            const r = await createTemplate({
+              purpose,
+              name,
+              category,
+              body,
+              variables: varList,
+              buttonText: button,
+            }).catch(() => ({ ok: false as const, error: "falha" }));
+            setBusy(false);
+            setMsg(
+              r.ok
+                ? {
+                    ok: true,
+                    text: "Enviado para aprovação da Meta. Em geral sai em minutos; clique em Atualizar situação.",
+                  }
+                : { ok: false, text: r.error },
+            );
+            if (r.ok) onCreated();
+          }}
+          className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
+        >
+          <Send className="h-4 w-4" aria-hidden="true" />{" "}
+          {busy ? "Enviando…" : "Enviar para aprovação da Meta"}
+        </button>
+        <button
+          type="button"
+          disabled={busy || n === null}
+          onClick={async () => {
+            if (
+              !window.confirm(
+                `Registrar "${name}" como já aprovado na Meta? O nome, o idioma e o texto precisam ser IGUAIS ao template aprovado lá.`,
+              )
+            )
+              return;
+            setBusy(true);
+            setMsg(null);
+            const r = await createTemplate({
+              purpose,
+              name,
+              category,
+              body,
+              variables: varList,
+              buttonText: button,
+              registerOnly: true,
+            }).catch(() => ({ ok: false as const, error: "falha" }));
+            setBusy(false);
+            setMsg(
+              r.ok
+                ? {
+                    ok: true,
+                    text: "Registrado como aprovado. Escolha-o lá em cima, no envio correspondente.",
+                  }
+                : { ok: false, text: r.error },
+            );
+            if (r.ok) onCreated();
+          }}
+          className="inline-flex min-h-10 w-fit items-center rounded-lg border border-neutral-300 px-4 text-sm disabled:opacity-50"
+        >
+          Já aprovado na Meta: só registrar aqui
+        </button>
+      </div>
+      <p className="text-xs text-secondary">
+        A conta do WhatsApp é de um parceiro: se a Meta recusar a criação por
+        aqui, peça ao parceiro para criar o template com os dados acima e,
+        depois de aprovado, use “Já aprovado na Meta: só registrar aqui”.
+      </p>
     </section>
   );
 }
