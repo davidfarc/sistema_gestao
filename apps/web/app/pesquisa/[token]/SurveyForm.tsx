@@ -4,27 +4,77 @@ import { useState, type FormEvent } from "react";
 
 import { answerSurvey } from "./actions";
 
-const NOTAS = [1, 2, 3, 4, 5];
 const RESOLVIDO = ["Sim", "Em parte", "Não"];
+const SCALE = Array.from({ length: 11 }, (_, i) => i);
+
+/** Escala de 0 a 10 em botões, com as pontas explicadas. */
+function Scale({
+  id,
+  value,
+  onChange,
+  low,
+  high,
+}: {
+  id: string;
+  value: number | null;
+  onChange: (n: number) => void;
+  low: string;
+  high: string;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-11 gap-1">
+        {SCALE.map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            onClick={() => onChange(n)}
+            className={
+              "min-h-11 rounded-lg border text-sm font-semibold tabular-nums transition-colors " +
+              (value === n ? "border-primary bg-primary text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-primary")
+            }
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="flex justify-between text-xs text-neutral-500">
+        <span>{low}</span>
+        <span>{high}</span>
+      </p>
+    </div>
+  );
+}
 
 export function SurveyForm({ token }: { token: string }) {
-  const [nota, setNota] = useState<number | null>(null);
   const [resolvido, setResolvido] = useState<string | null>(null);
-  const [comentario, setComentario] = useState("");
+  const [justificativa, setJustificativa] = useState("");
+  const [encaminhamento, setEncaminhamento] = useState<number | null>(null);
+  const [atendimento, setAtendimento] = useState<number | null>(null);
+  const [recomendacao, setRecomendacao] = useState<number | null>(null);
+  const [porque, setPorque] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (nota === null) return setError("Escolha uma nota de 1 a 5.");
-    if (resolvido === null) return setError("Diga se o assunto foi resolvido.");
+    if (resolvido === null) return setError("Diga se a sua demanda foi resolvida.");
+    if (encaminhamento === null || atendimento === null || recomendacao === null) {
+      return setError("Responda as três notas, de 0 a 10.");
+    }
     setSending(true);
     setError(null);
-    const res = await answerSurvey(token, nota, resolvido, comentario).catch(() => ({
-      ok: false as const,
-      error: "Não foi possível registrar agora. Tente de novo em instantes.",
-    }));
+    const res = await answerSurvey(token, {
+      resolvido,
+      justificativa,
+      notaEncaminhamento: encaminhamento,
+      notaAtendimento: atendimento,
+      recomendacao,
+      porque,
+    }).catch(() => ({ ok: false as const, error: "Não foi possível registrar agora. Tente de novo em instantes." }));
     setSending(false);
     if (res.ok) setDone(true);
     else setError(res.error);
@@ -41,51 +91,50 @@ export function SurveyForm({ token }: { token: string }) {
   const chip = (on: boolean) =>
     "min-h-12 rounded-xl border px-4 text-base font-medium transition-colors " +
     (on ? "border-primary bg-primary text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-primary");
+  const legend = "mb-2 font-semibold text-neutral-900";
+  const area = "rounded-xl border border-neutral-300 p-3 text-base outline-none focus:border-primary";
 
   return (
-    <form onSubmit={submit} className="grid gap-6 rounded-2xl border border-neutral-200 bg-white p-5">
+    <form onSubmit={submit} className="grid gap-7 rounded-2xl border border-neutral-200 bg-white p-5">
       <fieldset className="grid gap-3">
-        <legend className="mb-2 font-semibold text-neutral-900">1. Que nota você dá para a reunião?</legend>
-        <div className="grid grid-cols-5 gap-2">
-          {NOTAS.map((n) => (
-            <button key={n} type="button" aria-pressed={nota === n} onClick={() => setNota(n)} className={chip(nota === n)}>
-              {n}
-            </button>
-          ))}
-        </div>
-        <p className="flex justify-between text-xs text-neutral-500">
-          <span>1 = muito ruim</span>
-          <span>5 = excelente</span>
-        </p>
-      </fieldset>
-
-      <fieldset className="grid gap-3">
-        <legend className="mb-2 font-semibold text-neutral-900">2. O assunto da reunião foi resolvido?</legend>
+        <legend className={legend}>1. Sua demanda foi resolvida?</legend>
         <div className="grid grid-cols-3 gap-2">
           {RESOLVIDO.map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={resolvido === r}
-              onClick={() => setResolvido(r)}
-              className={chip(resolvido === r)}
-            >
+            <button key={r} type="button" aria-pressed={resolvido === r} onClick={() => setResolvido(r)} className={chip(resolvido === r)}>
               {r}
             </button>
           ))}
         </div>
+        <label className="grid gap-1.5 text-sm text-neutral-700">
+          Quer explicar? (opcional)
+          <textarea id="justificativa" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} maxLength={2000} rows={3} className={area} />
+        </label>
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend id="q-encaminhamento" className={legend}>
+          2. Qual o seu grau de satisfação com o encaminhamento dado à sua demanda?
+        </legend>
+        <Scale id="q-encaminhamento" value={encaminhamento} onChange={setEncaminhamento} low="0 = nada satisfeito" high="10 = muito satisfeito" />
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend id="q-atendimento" className={legend}>
+          3. Qual o seu grau de satisfação com o atendimento que você recebeu da equipe Eccoprime?
+        </legend>
+        <Scale id="q-atendimento" value={atendimento} onChange={setAtendimento} low="0 = nada satisfeito" high="10 = muito satisfeito" />
+      </fieldset>
+
+      <fieldset className="grid gap-2">
+        <legend id="q-recomendacao" className={legend}>
+          4. Com base neste atendimento, qual a probabilidade de você recomendar a Eccoprime a amigos ou familiares?
+        </legend>
+        <Scale id="q-recomendacao" value={recomendacao} onChange={setRecomendacao} low="0 = nada provável" high="10 = com certeza" />
       </fieldset>
 
       <label className="grid gap-2">
-        <span className="font-semibold text-neutral-900">3. Quer deixar um comentário? (opcional)</span>
-        <textarea
-          id="comentario"
-          value={comentario}
-          onChange={(e) => setComentario(e.target.value)}
-          maxLength={1000}
-          rows={4}
-          className="rounded-xl border border-neutral-300 p-3 text-base outline-none focus:border-primary"
-        />
+        <span className="font-semibold text-neutral-900">5. Por que você deu essa nota? (opcional)</span>
+        <textarea id="porque" value={porque} onChange={(e) => setPorque(e.target.value)} maxLength={2000} rows={3} className={area} />
       </label>
 
       {error && (
