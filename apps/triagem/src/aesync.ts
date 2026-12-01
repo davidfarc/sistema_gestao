@@ -2,7 +2,8 @@ import { aeConfigured, aeGet, aeToken, type AeEnv } from "./agendaedu.ts";
 
 /**
  * Leitura do Agenda Edu para a triagem (decisão do David, 02/12):
- *  - Ouvidoria: a cada rodada (5 min), para avisar a direção na hora;
+ *  - Ouvidoria: uma vez por hora, só no horário comercial (dia útil, 7h57 às
+ *    16h57 em Recife), para avisar a direção (pedido do David, 01/12);
  *  - demais canais: uma varredura por dia útil, das 5h às 7h (Recife), aos
  *    poucos, para entrar no resumo das 7h30.
  * Só conversas SEM RESPOSTA (filtro da própria API). Cada rodada respeita o
@@ -25,15 +26,25 @@ interface State {
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const DONE = 9999;
 
-export function recifeNow(now: Date): { day: string; hour: number; weekday: number } {
+export function recifeNow(now: Date): { day: string; hour: number; minute: number; weekday: number } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" })
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   );
   const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday ?? "");
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), weekday: wd };
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute), weekday: wd };
 }
+
+/**
+ * Leitura de hora em hora no horário comercial: a última rodada de cada hora
+ * (minuto 55 em diante), das 7h às 16h, em dia útil. Assim a primeira leitura
+ * é às 7h55/7h57 e a última pouco antes das 17h.
+ */
+export const hourlyDue = (now: Date) => {
+  const r = recifeNow(now);
+  return r.weekday >= 1 && r.weekday <= 5 && r.hour >= 7 && r.hour < 17 && r.minute >= 55;
+};
 
 /** Janela da varredura diária: dia útil, das 5h às 6h59 em Recife. */
 export const inSweepWindow = (now: Date) => {
@@ -50,6 +61,8 @@ export async function aeSync(
 ): Promise<{ ouvidoria: number; canais: number; gravadas: number }> {
   const out = { ouvidoria: 0, canais: 0, gravadas: 0 };
   if (!aeConfigured(env)) return out;
+  const readOuvidoria = hourlyDue(now);
+  if (!readOuvidoria && !inSweepWindow(now)) return out; // nada a fazer agora: nem pede o token
   let left = budget;
   const spend = () => left-- > 0;
 
@@ -137,10 +150,10 @@ export async function aeSync(
     return true;
   }
 
-  // 1. Ouvidoria, sempre: mensagem nova vira aviso na hora para a direção
-  //    (depois da primeira varredura completa, para não avisar o histórico).
+  // 1. Ouvidoria, de hora em hora no horário comercial: mensagem nova vira aviso
+  //    para a direção (depois da primeira varredura completa, para não avisar o histórico).
   const ouvidoria = channels.find((c) => plain(c.name).includes("ouvidoria"));
-  if (ouvidoria && (await channel(ouvidoria, state.first_pass_done === true))) out.ouvidoria = 1;
+  if (readOuvidoria && ouvidoria && (await channel(ouvidoria, state.first_pass_done === true))) out.ouvidoria = 1;
 
   // 2. Varredura diária dos outros canais, de onde parou.
   if (sweeping && cursor < DONE) {

@@ -845,6 +845,11 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > própria (cron 2-59/5): Ouvidoria sempre; demais canais das 5h às 7h, em partes, só conversas sem
 > resposta. Migration `0074` (testada em Postgres local).
 
+> **01/12 (triagem, de hora em hora):** a Ouvidoria é lida uma vez por hora, só no horário comercial
+> (dia útil, 7h57 às 16h57); a coordenação recebe P0 e P1 numa mensagem só, de hora em hora (7h55 às
+> 16h55), e o que já foi no resumo das 7h30 não se repete. Caso P1 que vira P0 é avisado de novo.
+> Migration `0075` (testada em Postgres local).
+
 ### Banco
 
 | Migration | O que faz | Situação |

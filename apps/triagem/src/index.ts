@@ -1,7 +1,7 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
 import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
-import { aeSync } from "./aesync.ts";
+import { aeSync, hourlyDue } from "./aesync.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -196,6 +196,8 @@ export default {
       // 7h30 em São Paulo: resumo diário e, na segunda, também o semanal (P3).
       const monday = new Date().getUTCDay() === 1;
       const daily = await rpc(env, "triage_digests", { p_weekly: false });
+      // O que já foi no resumo não se repete no aviso de hora em hora.
+      await rpc(env, "triage_coord_alerts", { p_send: false });
       const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
       console.log(`resumos: diário ${String(daily)}, semanal ${String(weekly)}`);
       return;
@@ -208,5 +210,10 @@ export default {
     }
     const r = await runTick(env);
     if (r.classificadas || r.avisos) console.log(`triagem: ${r.classificadas} classificada(s), ${r.avisos} aviso(s) pelo relógio`);
+    // De hora em hora, no horário comercial: P0 e P1 novos para a coordenação, numa mensagem só.
+    if (hourlyDue(new Date())) {
+      const n = await rpc(env, "triage_coord_alerts", { p_send: true });
+      if (Number(n)) console.log(`triagem: ${String(n)} aviso(s) de hora em hora para a coordenação`);
+    }
   },
 };

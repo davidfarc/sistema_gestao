@@ -95,8 +95,8 @@ test("rotas do Agenda Edu exigem a senha", async () => {
   assert.match(await ok.text(), /Faltam os segredos/);
 });
 
-test("Agenda Edu: Ouvidoria lida a cada rodada; varredura dos outros canais só das 5h às 7h", async () => {
-  const { aeSync, inSweepWindow } = await import("./aesync.ts");
+test("Agenda Edu: Ouvidoria de hora em hora no horário comercial; varredura dos outros canais só das 5h às 7h", async () => {
+  const { aeSync, inSweepWindow, hourlyDue } = await import("./aesync.ts");
   const env = { AGENDAEDU_CLIENT_ID: "i", AGENDAEDU_CLIENT_SECRET: "s", AGENDAEDU_SCHOOL_TOKEN: "t" };
   const fake = (async (url: string) => {
     const u = String(url);
@@ -122,8 +122,15 @@ test("Agenda Edu: Ouvidoria lida a cada rodada; varredura dos outros canais só 
     if (fn === "triage_ae_known") return {};
     return { ok: true };
   };
-  // 10h de uma terça em Recife (13h UTC): só a Ouvidoria.
-  const midday = new Date("2026-12-01T13:00:00Z");
+  // 10h de uma terça em Recife: fora da leitura de hora em hora, não faz nada.
+  assert.deepEqual(await aeSync(env, call, new Date("2026-12-01T13:00:00Z"), fake), { ouvidoria: 0, canais: 0, gravadas: 0 });
+  assert.equal(calls.length, 0);
+  // Fora do horário comercial (17h57, sábado) também não.
+  assert.equal(hourlyDue(new Date("2026-12-01T20:57:00Z")), false);
+  assert.equal(hourlyDue(new Date("2026-12-05T13:57:00Z")), false);
+  // 10h57 de uma terça em Recife: só a Ouvidoria.
+  const midday = new Date("2026-12-01T13:57:00Z");
+  assert.equal(hourlyDue(midday), true);
   assert.equal(inSweepWindow(midday), false);
   const r1 = await aeSync(env, call, midday, fake);
   assert.deepEqual(r1, { ouvidoria: 1, canais: 0, gravadas: 1 });
