@@ -2,6 +2,7 @@ import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
+import { transcribe } from "./transcribe.ts";
 import { PROMPT_VERSION } from "./prompt.ts";
 
 /**
@@ -17,12 +18,17 @@ export interface Env {
   EVOLUTION_INSTANCE: string;
   OPENAI_API_KEY?: string;
   OPENAI_MODEL: string;
+  OPENAI_TRANSCRIBE_MODEL?: string;
 }
 
 export interface Deps {
   webhookSecret: string;
   instance: string;
   record(args: Record<string, unknown>): Promise<unknown>;
+  /** Transcreve o áudio da família e grava o texto (ausente = sem chave). */
+  transcribe?(providerId: string, audio: { base64: string; mimetype: string }): Promise<void>;
+  /** Trabalho depois da resposta ao webhook. */
+  defer?(work: Promise<unknown>): void;
 }
 
 const text = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -71,6 +77,12 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
   });
   if (!saved) return text("indisponível", 503);
   console.log(`entrada: ${ev.fromFamily ? "família" : "equipe"}, ${ev.kind}`);
+  // O áudio vira texto depois da resposta: a Evolution não espera a OpenAI.
+  if (ev.audio && deps.transcribe) {
+    const work = deps.transcribe(ev.providerId, ev.audio).catch(() => {});
+    if (deps.defer) deps.defer(work);
+    else await work;
+  }
   return text("ok");
 }
 
@@ -125,11 +137,21 @@ export async function runTick(
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const key = env.OPENAI_API_KEY;
     return handleRequest(request, {
       webhookSecret: env.WEBHOOK_SECRET ?? "",
       instance: env.EVOLUTION_INSTANCE,
       record: (args) => rpc(env, "triage_record", args),
+      defer: (work) => ctx.waitUntil(work),
+      transcribe: key
+        ? async (providerId, audio) => {
+            const heard = await transcribe(key, env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe", audio);
+            if (!heard) return;
+            const ok = await rpc(env, "triage_set_transcript", { p_provider_id: providerId, p_text: heard });
+            console.log(ok ? "áudio transcrito" : "transcrição não gravada (migration 0068 aplicada?)");
+          }
+        : undefined,
     });
   },
 

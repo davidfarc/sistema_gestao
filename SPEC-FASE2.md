@@ -704,7 +704,7 @@ risco de escalar, queixa formal, confiança, motivo para a direção. O modelo n
 | Prioridade | Regra | Quem | Quando |
 |---|---|---|---|
 | P1 Grave | gravidade alta, risco alto ou queixa formal | coordenação do segmento **na hora**; direção **só no resumo das 7h30** | na hora / resumo |
-| P2 Coordenação | pediu algo e passou do prazo, risco médio ou exige escalonamento | coordenação do segmento | na hora + resumo diário |
+| P2 Coordenação | **sem resposta** e: passou do prazo, risco médio ou exige escalonamento | coordenação do segmento | na hora + resumo diário |
 | P3 Acompanhar | atenção, ou convivência, saúde e socioemocional | coordenação do segmento | resumo semanal (segunda) |
 
 Horário útil: segunda a sexta, **7h às 17h**. Resumos às **7h30** dos dias úteis (diário para
@@ -803,6 +803,9 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > Relatório sob pedido pelo Luix (`0067`, `relatorio_triagem`): quem recebe a triagem pede "os
 > últimos 15 dias" (1 a 90); direção vê tudo, coordenação o seu segmento; sem texto das mensagens.
 > Consulta avulsa fica no banco (SQL Editor); não há tela no site, por decisão do David.
+> **01/12 (calibração):** 23 P2 em 72 conversas nos primeiros 15 dias. `0068`: P2 só sem resposta
+> (passou de 4 h úteis, risco médio ou escalonamento); confiança baixa não avisa; respondida vai no
+> máximo a P3. Áudios das famílias transcritos (Webhook Base64 ligado na Gestão Vila-2); prompt v3.1.
 
 ### Banco
 

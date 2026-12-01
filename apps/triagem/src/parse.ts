@@ -14,6 +14,8 @@ export interface VilaEvent {
   text: string;
   /** Quando a mensagem foi enviada (ISO), se a Evolution informou. */
   at: string | null;
+  /** Áudio da família, quando o webhook manda o arquivo junto ("Webhook Base64"). */
+  audio?: { base64: string; mimetype: string };
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -46,7 +48,12 @@ export function parseVilaEvent(payload: unknown): VilaEvent | null {
 
   const text = str(message.conversation) || str((message.extendedTextMessage as { text?: unknown } | undefined)?.text);
   if (text.trim()) return { ...base, kind: "text", text: text.trim().slice(0, 4000) };
-  if (message.audioMessage) return { ...base, kind: "audio", text: "" };
+  if (message.audioMessage) {
+    const b64 = str(message.base64);
+    const mimetype = str((message.audioMessage as { mimetype?: unknown }).mimetype) || "audio/ogg";
+    // Só o áudio da família importa para a triagem; o da equipe basta como "respondeu".
+    return { ...base, kind: "audio", text: "", ...(b64 && base.fromFamily ? { audio: { base64: b64, mimetype } } : {}) };
+  }
   if (message.imageMessage) {
     const caption = str((message.imageMessage as { caption?: unknown }).caption).trim();
     return { ...base, kind: "image", text: caption.slice(0, 2000) };

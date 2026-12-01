@@ -17,7 +17,9 @@
     "SUPABASE_URL": "https://rcjjwoajuvnrgeuzsgsj.supabase.co",
     // A única instância da Evolution que este Worker aceita.
     "EVOLUTION_INSTANCE": "Gestão Vila-2",
-    "OPENAI_MODEL": "gpt-5.4-mini"
+    "OPENAI_MODEL": "gpt-5.4-mini",
+    // Transcrição dos áudios das famílias (o arquivo vem no webhook: "Webhook Base64" ligado).
+    "OPENAI_TRANSCRIBE_MODEL": "gpt-transcribe"
   },
   // A cada 5 minutos: classifica e roda o relógio das 4 horas úteis.
   // 10h30 UTC = 7h30 em São Paulo, de segunda a sexta: resumos.

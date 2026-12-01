@@ -62,5 +62,18 @@ test("rodada: classifica o pendente, grava com a versão do prompt e roda o rel�
   );
   assert.deepEqual(r, { classificadas: 1, avisos: 2 });
   assert.deepEqual(calls.map((c) => c[0]), ["triage_to_classify", "triage_save", "triage_tick"]);
-  assert.equal(calls[1]![1].p_version, "v3-wa");
+  assert.equal(calls[1]![1].p_version, "v3.1-wa");
+});
+
+test("áudio da família com o arquivo no webhook: grava e depois transcreve; o da equipe não", async () => {
+  const fam = parseVilaEvent(upsert({}, { audioMessage: { mimetype: "audio/ogg; codecs=opus" }, base64: "AAAA" }))!;
+  assert.deepEqual(fam.audio, { base64: "AAAA", mimetype: "audio/ogg; codecs=opus" });
+  assert.equal(parseVilaEvent(upsert({ fromMe: true }, { audioMessage: {}, base64: "AAAA" }))!.audio, undefined);
+
+  const a = deps();
+  const heard: string[] = [];
+  a.d.transcribe = async (id) => void heard.push(id);
+  await handleRequest(post(upsert({}, { audioMessage: {}, base64: "AAAA" })), a.d);
+  assert.equal(a.log.length, 1);
+  assert.deepEqual(heard, ["M1"]);
 });

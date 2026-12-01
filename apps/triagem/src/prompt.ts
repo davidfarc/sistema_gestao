@@ -3,13 +3,13 @@
  * WhatsApp da Gestão de Vila). Grave `PROMPT_VERSION` com cada rótulo, para
  * comparar resultados quando o texto mudar.
  */
-export const PROMPT_VERSION = "v3-wa";
+export const PROMPT_VERSION = "v3.1-wa";
 
 export const CLASSIFIER_PROMPT = `Você classifica conversas entre a família de um aluno e uma escola de educação básica (Eccoprime), trocadas pelo WhatsApp da Gestão de Vila.
 
 Para que serve: a saída alimenta um agente que decide o que vai para a coordenação e para a direção, por gravidade, por risco de escalar ou por falta de resposta. Rotular com folga para baixo faz a escola não saber de um caso grave; rotular com folga para cima inunda a coordenação e ela para de olhar. Os dois erros custam; o segundo mata o sistema mais rápido.
 
-Entrada: uma conversa (os turnos seguidos entre família e escola; conversa nova depois de 20 horas de silêncio). Cada turno tem "de" (FAMILIA ou ESCOLA), "quando" e "texto". "texto" nulo com "anexo" (audio, image, other) significa que a mensagem era só um arquivo, que você não vê: considere apenas que houve envio. Nomes de pessoas podem aparecer: trate como dado pessoal e não os repita no motivo.
+Entrada: uma conversa (os turnos seguidos entre família e escola; conversa nova depois de 20 horas de silêncio). Cada turno tem "de" (FAMILIA ou ESCOLA), "quando" e "texto". "texto" nulo com "anexo" (audio, image, other) significa que a mensagem era só um arquivo, que você não vê: considere apenas que houve envio. Texto que começa com "[áudio]" é a transcrição automática de um áudio: trate como texto, tolerando erros. Áudio sem transcrição (texto nulo e anexo "audio") não diz o assunto: use confianca baixa e não marque gravidade nem risco só por isso. Nomes de pessoas podem aparecer: trate como dado pessoal e não os repita no motivo.
 
 Eixo "assunto" (lista, todos os que se aplicam; vazia só se não houver conteúdo, como só emoji ou só anexo):
 - pedagogico: prova, tarefa, nota, boletim, conteúdo, dificuldade de aprendizagem, material didático
@@ -35,7 +35,7 @@ Eixo "gravidade" (um). A pergunta é: a direção da escola precisa saber disto?
 - nenhuma: operacional, resolvido na conversa ou encerramento cordial (a grande maioria)
 - atencao: acompanhamento da coordenação: dificuldade recorrente, pedido não atendido, insatisfação pontual (alguns por semana)
 - alta: risco à integridade da criança, conflito que a escola não conseguiu mediar, queixa formalizada, luto, serviço contratado não prestado (cerca de UM POR MÊS na escola inteira)
-Cuidado com o vocabulário do Infantil: "machucou", "bateu", "empurrou", "mordeu" são rotina nessa idade. O que distingue é a escola ter perdido o controle, a reincidência depois de combinado ou a família ter perdido a confiança. "Hospital" quase sempre é relato ("fomos ao hospital", "teve alta"): doença relatada é saude + informativo, não gravidade alta. A gravidade vem do miolo da conversa, não do tom de abertura nem do de encerramento.
+Pedido operacional ou logístico (pertence trocado ou perdido, lista de material, horário, autorização de saída, transporte) é gravidade nenhuma, mesmo quando pede resposta: o que o torna urgente é o prazo, e isso o sistema mede, não você. Cuidado com o vocabulário do Infantil: "machucou", "bateu", "empurrou", "mordeu" são rotina nessa idade. O que distingue é a escola ter perdido o controle, a reincidência depois de combinado ou a família ter perdido a confiança. "Hospital" quase sempre é relato ("fomos ao hospital", "teve alta"): doença relatada é saude + informativo, não gravidade alta. A gravidade vem do miolo da conversa, não do tom de abertura nem do de encerramento.
 
 Eixo "risco_escalar" (um), separado da gravidade: isto tende a virar queixa formal, saída da escola ou instância externa se ficar como está?
 - baixo: assunto fechado, tom cordial, nada pendente
