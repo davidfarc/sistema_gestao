@@ -23,9 +23,20 @@ export interface RunningTimer {
   startedAt: string;
 }
 
+export interface LastTimer {
+  cardId: string;
+  cardNumber: number;
+  cardTitle: string;
+  endedAt: string;
+  /** Pausado pela rotina do fim do expediente (migration 0070). */
+  autoStopped: boolean;
+}
+
 export interface MyTime {
   /** Cronômetro ligado agora (em qualquer pipeline), ou null. */
   running: RunningTimer | null;
+  /** Último período encerrado (para retomar pelo mini cronômetro), se não há um ligado. */
+  last?: LastTimer | null;
   /** Segundos já fechados, por card, só da pessoa logada, neste pipeline. */
   totals: Record<string, number>;
   /** Segundos fechados hoje (dia de São Paulo), em qualquer pipeline. */
@@ -110,7 +121,32 @@ export async function loadMyTime(boardId: string): Promise<MyTime> {
       startedAt: r.started_at,
     };
   }
-  return { running, totals, todaySeconds };
+  let last: LastTimer | null = null;
+  if (!running) {
+    // "*": antes da migration 0070 não existe auto_stopped, e a consulta não pode falhar por isso.
+    const { data: l } = await db
+      .from("time_entry")
+      .select("*")
+      .eq("user_id", me)
+      .not("ended_at", "is", null)
+      .order("ended_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const row = l as { card_id: string; ended_at: string; auto_stopped?: boolean } | null;
+    if (row) {
+      const { data: card } = await db.from("card").select("number, title, archived_at").eq("id", row.card_id).maybeSingle();
+      if (card && !card.archived_at) {
+        last = {
+          cardId: row.card_id,
+          cardNumber: Number(card.number ?? 0),
+          cardTitle: card.title ?? "Card",
+          endedAt: row.ended_at,
+          autoStopped: row.auto_stopped === true,
+        };
+      }
+    }
+  }
+  return { running, totals, todaySeconds, last };
 }
 
 /** Liga o cronômetro no card (pausa o que estiver ligado). */

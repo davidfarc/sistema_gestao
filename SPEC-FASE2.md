@@ -814,6 +814,9 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > ajustável em `time_setting`): ligado antes das 17h para às 17h em ponto; religado depois das 17h só
 > para às 23h59. Rotina pelo cron do site (`/api/time/auto-pause`, CRON_SECRET), a cada 5 minutos;
 > `time_entry.auto_stopped` marca o que foi pausado pela rotina.
+> Mini cronômetro flutuante em Minhas demandas (janela flutuante de documento, Chrome/Edge no
+> computador): tempo, play/pausa e, depois da pausa automática, "continuar". Não exercitado em
+> navegador antes do envio.
 
 ### Banco
 

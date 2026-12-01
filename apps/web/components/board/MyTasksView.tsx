@@ -23,6 +23,8 @@ import {
   toLocalInput,
 } from "@/lib/time/format";
 
+import { MiniTimer } from "./MiniTimer";
+
 const today = () => new Date().toLocaleDateString("en-CA");
 
 /**
@@ -62,6 +64,14 @@ export function MyTasksView({
 
   useEffect(() => reload(), [reload]);
 
+  // A cada minuto, confere de novo: a pausa automática das 17h e o mini
+  // cronômetro precisam refletir o que está no servidor.
+  useEffect(() => {
+    if (!timeTracking) return;
+    const t = setInterval(reload, 60_000);
+    return () => clearInterval(t);
+  }, [reload, timeTracking]);
+
   // Relógio da tela: só anda enquanto há um cronômetro ligado.
   useEffect(() => {
     if (!time?.running) return;
@@ -94,6 +104,20 @@ export function MyTasksView({
     setError(null);
     try {
       const res = running?.cardId === card.id ? await pauseTimer() : await startTimer(card.id);
+      if (!res.ok) setError(res.error);
+      reload();
+    } catch {
+      setError("Não foi possível falar com o servidor. Tente de novo.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function resume(cardId: string) {
+    setBusy(cardId);
+    setError(null);
+    try {
+      const res = await startTimer(cardId);
       if (!res.ok) setError(res.error);
       reload();
     } catch {
@@ -151,6 +175,16 @@ export function MyTasksView({
                   </p>
                 )}
               </>
+            ) : time?.last?.autoStopped ? (
+              <>
+                <p className="text-sm font-semibold text-neutral-800">
+                  Cronômetro pausado automaticamente no fim do expediente
+                </p>
+                <p className="text-sm text-neutral-700">
+                  #{time.last.cardNumber} · {time.last.cardTitle}. Se ainda está trabalhando, clique em “Iniciar”
+                  no card.
+                </p>
+              </>
             ) : (
               <>
                 <p className="text-sm font-semibold text-neutral-800">Nenhuma tarefa em andamento</p>
@@ -163,6 +197,14 @@ export function MyTasksView({
               Hoje: <span className="font-mono tabular-nums">{fmtHours((time?.todaySeconds ?? 0) + runningSeconds)}</span>
             </p>
           </div>
+          <MiniTimer
+            running={running}
+            last={time?.last ?? null}
+            seconds={runningSeconds}
+            busy={busy !== null}
+            onPause={() => pauseRunning()}
+            onResume={(cardId) => resume(cardId)}
+          />
           {running && !fixing && (
             <div className="flex flex-wrap gap-2">
               <button
