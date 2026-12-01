@@ -818,6 +818,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > computador): tempo, play/pausa e, depois da pausa automática, "continuar". Não exercitado em
 > navegador antes do envio.
 
+> **02/12 (fichas de matrícula):** Ficha 1 (Cadastro de Matrícula 2027) no sistema. Formulário como dado
+> (`lib/enrollment/form1.ts`: seções, condições, PT/EN, nível família/criança); um link por família
+> (`/matricula/<64 hex>`, 30 dias), salva sozinho, vários filhos com os dados da família compartilhados,
+> CEP preenche o endereço, anexo em bucket privado, comprovante por e-mail. Equipe: Gestão de Vila →
+> Matrículas (criar com dados da anamnese, ver respostas, renovar prazo, baixar JSON para o script do
+> ActiveSoft). Migration `0072`. Pendente: texto oficial do termo do Requerimento; Ficha 2.
+
 ### Banco
 
 | Migration | O que faz | Situação |

@@ -1,0 +1,26 @@
+import { FORM1, segmentOf } from "./form1";
+import type { Answers, FormDef } from "./schema";
+
+/** Fichas disponíveis (a Ficha do Estudante entra depois). */
+export const FORMS: Record<string, FormDef> = { [FORM1.id]: FORM1 };
+
+/** Campos de nível família e de nível criança de uma ficha (para aceitar só o que existe). */
+export function fieldIds(form: FormDef, level: "familia" | "crianca"): Set<string> {
+  const ids = new Set<string>();
+  for (const s of form.sections) if (s.level === level) for (const f of s.fields) if (f.type !== "info" && !f.derived) ids.add(f.id);
+  return ids;
+}
+
+/** Campos calculados pelo sistema a partir das respostas. */
+export function derive(answers: Answers): Answers {
+  const turma = typeof answers.turma === "string" ? answers.turma : "";
+  return { ...answers, segmento: segmentOf(turma) };
+}
+
+/** Valor aceito de uma resposta: texto, lista de textos ou marcação. */
+export function sanitize(v: unknown): string | string[] | boolean | undefined {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "string") return v.slice(0, 4000);
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 200));
+  return undefined;
+}
