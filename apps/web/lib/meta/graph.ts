@@ -107,3 +107,62 @@ export async function sendMetaTemplate(t: {
   const id = ((r.data as { messages?: { id?: string }[] }).messages ?? [])[0]?.id ?? "";
   return { ok: true, messageId: id };
 }
+
+/**
+ * Diagnóstico da conexão (botão "Testar conexão"): o que o token consegue ver.
+ * Do token mostra só o tamanho e os 4 últimos caracteres, para conferir se é o novo.
+ */
+export async function metaDiagnose(): Promise<{ label: string; ok: boolean; detail: string }[]> {
+  const c = cfg();
+  const out: { label: string; ok: boolean; detail: string }[] = [];
+  out.push({
+    label: "Token no site",
+    ok: Boolean(c.token),
+    detail: c.token ? `${c.token.length} caracteres, termina em …${c.token.slice(-4)}` : "não configurado (META_WA_TOKEN)",
+  });
+  if (!c.token) return out;
+
+  const dbg = await graph(`debug_token?input_token=${encodeURIComponent(c.token)}`);
+  if (dbg.ok) {
+    const d = (dbg.data as { data?: { is_valid?: boolean; type?: string; application?: string; expires_at?: number; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[] } }).data ?? {};
+    out.push({ label: "Token válido", ok: d.is_valid === true, detail: `${d.is_valid ? "sim" : "não"} · tipo ${d.type ?? "?"} · app ${d.application ?? "?"} · ${d.expires_at ? "expira" : "não expira"}` });
+    out.push({ label: "Permissões", ok: (d.scopes ?? []).includes("whatsapp_business_management"), detail: (d.scopes ?? []).join(", ") || "nenhuma" });
+    const mgmt = (d.granular_scopes ?? []).find((g) => g.scope === "whatsapp_business_management");
+    const targets = mgmt?.target_ids;
+    out.push({
+      label: "Contas que o token administra",
+      ok: !targets || targets.includes(c.waba),
+      detail: !mgmt ? "sem whatsapp_business_management" : targets?.length ? `${targets.join(", ")}${targets.includes(c.waba) ? "" : ` (a conta ${c.waba} NÃO está na lista)`}` : "todas as concedidas",
+    });
+  } else out.push({ label: "Token válido", ok: false, detail: dbg.error });
+
+  const waba = await graph(`${c.waba}?fields=id,name,owner_business_info`);
+  out.push({
+    label: `Conta WhatsApp ${c.waba}`,
+    ok: waba.ok,
+    detail: waba.ok
+      ? (() => {
+          const w = waba.data as { name?: string; owner_business_info?: { name?: string; id?: string } };
+          return `${w.name ?? "?"} · dona: ${w.owner_business_info?.name ?? "?"} (${w.owner_business_info?.id ?? "?"})`;
+        })()
+      : waba.error,
+  });
+  const tpl = await graph(`${c.waba}/message_templates?fields=name&limit=1`);
+  out.push({ label: "Ler templates da conta", ok: tpl.ok, detail: tpl.ok ? "ok" : tpl.error });
+  const nums = await graph(`${c.waba}/phone_numbers?fields=id,display_phone_number`);
+  if (nums.ok) {
+    const list = (nums.data as { data?: { id: string; display_phone_number?: string }[] }).data ?? [];
+    out.push({
+      label: "Números da conta",
+      ok: list.some((n) => n.id === c.phoneId),
+      detail: list.map((n) => `${n.display_phone_number ?? "?"} (${n.id})`).join(", ") || "nenhum",
+    });
+  } else out.push({ label: "Números da conta", ok: false, detail: nums.error });
+  const ph = await graph(`${c.phoneId}?fields=display_phone_number,verified_name`);
+  out.push({
+    label: `Número ${c.phoneId}`,
+    ok: ph.ok,
+    detail: ph.ok ? (() => { const p = ph.data as { display_phone_number?: string; verified_name?: string }; return `${p.display_phone_number ?? "?"} · ${p.verified_name ?? "?"}`; })() : ph.error,
+  });
+  return out;
+}

@@ -3,7 +3,7 @@
 import { requireActor } from "@/lib/actor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { createMetaTemplate, listMetaTemplates, metaConfigured } from "./graph";
+import { createMetaTemplate, listMetaTemplates, metaConfigured, metaDiagnose } from "./graph";
 import { countVars, PURPOSES, SOURCES, type Purpose, type Source } from "./purposes";
 import { sendPurpose } from "./send";
 
@@ -62,6 +62,12 @@ export async function loadOfficial(): Promise<{
     uses,
     ...(error ? { pending: "Falta aplicar a migration 0073." } : {}),
   };
+}
+
+/** Botão "Testar conexão": o que o token da Meta consegue ver. */
+export async function testConnection(): Promise<{ label: string; ok: boolean; detail: string }[]> {
+  await requireActor("board:configure");
+  return metaDiagnose();
 }
 
 /** Busca na Meta a situação de cada template (e traz os que foram criados direto lá). */

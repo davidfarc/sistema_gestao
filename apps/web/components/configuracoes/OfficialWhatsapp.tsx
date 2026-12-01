@@ -3,7 +3,7 @@
 import { CheckCircle2, Clock3, RefreshCw, Send, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { createTemplate, loadOfficial, setUse, syncTemplates, type TemplateRow } from "@/lib/meta/actions";
+import { createTemplate, loadOfficial, setUse, syncTemplates, testConnection, type TemplateRow } from "@/lib/meta/actions";
 import { countVars, PURPOSES, SOURCES, type Purpose, type Source } from "@/lib/meta/purposes";
 
 type Data = Awaited<ReturnType<typeof loadOfficial>>;
@@ -22,6 +22,15 @@ export function OfficialWhatsapp() {
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [diag, setDiag] = useState<{ label: string; ok: boolean; detail: string }[] | null>(null);
+
+  async function test() {
+    setBusy(true);
+    setDiag(null);
+    const r = await testConnection().catch(() => [{ label: "Teste", ok: false, detail: "não foi possível testar" }]);
+    setBusy(false);
+    setDiag(r);
+  }
 
   const reload = () => loadOfficial().then(setData).catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
   useEffect(() => {
@@ -53,6 +62,21 @@ export function OfficialWhatsapp() {
             : "Falta o token da Meta (META_WA_TOKEN) no Cloudflare. Os templates podem ser escritos, mas não enviados para aprovação."}
         </p>
         {data.pending && <p className="text-sm text-red-700">{data.pending}</p>}
+        <div>
+          <button type="button" onClick={test} disabled={busy} className="inline-flex min-h-10 items-center rounded-lg border border-neutral-300 px-3 text-sm disabled:opacity-50">
+            Testar conexão
+          </button>
+        </div>
+        {diag && (
+          <ul className="grid max-w-3xl gap-1 rounded-lg border border-neutral-200 p-3 text-sm">
+            {diag.map((d) => (
+              <li key={d.label} className="break-words">
+                <span aria-hidden="true">{d.ok ? "✅ " : "❌ "}</span>
+                <span className="font-medium">{d.label}:</span> <span className="text-secondary">{d.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <Uses data={data} onSaved={reload} />
