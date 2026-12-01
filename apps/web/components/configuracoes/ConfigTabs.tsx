@@ -9,6 +9,7 @@ const TABS = [
   { href: "/configuracoes/papeis", label: "Papéis" },
   { href: "/configuracoes/alcadas", label: "Alçadas" },
   { href: "/configuracoes/integracoes", label: "Integrações" },
+  { href: "/configuracoes/whatsapp-oficial", label: "WhatsApp oficial" },
 ];
 
 export function ConfigTabs() {

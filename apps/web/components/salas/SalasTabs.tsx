@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { School, Users, UserCog, CalendarDays, ClipboardList, UserSearch, type LucideIcon, CalendarRange } from "lucide-react";
+import { School, Users, UserCog, CalendarDays, ClipboardList, UserSearch, type LucideIcon, CalendarRange, FileSignature } from "lucide-react";
 
 interface Tab {
   href: string;
@@ -19,6 +19,7 @@ const tabs: Tab[] = [
   { href: "/salas/calendario", label: "Calendário", Icon: CalendarRange },
   { href: "/salas/relatorios", label: "Relatórios", Icon: ClipboardList },
   { href: "/salas/busca-ativa", label: "Busca Ativa", Icon: UserSearch },
+  { href: "/salas/matriculas", label: "Matrículas", Icon: FileSignature },
 ];
 
 export default function SalasTabs() {

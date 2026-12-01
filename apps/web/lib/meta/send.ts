@@ -1,0 +1,81 @@
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+
+import { metaConfigured, sendMetaTemplate } from "./graph";
+import { SOURCES, type Purpose, type Source } from "./purposes";
+
+/**
+ * Envio de um template da Meta para um uso do sistema. Confere se há template
+ * escolhido e APROVADO, monta as variáveis pela fonte de cada uma e registra
+ * o envio (com o id da Meta ou o motivo da recusa).
+ */
+export async function sendPurpose(input: {
+  organizationId: string;
+  purpose: Purpose;
+  phone: string;
+  values: Partial<Record<Source, string>>;
+  buttonSuffix: string;
+  familyId?: string;
+  cardId?: string;
+  sentBy?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!metaConfigured()) return { ok: false, error: "A API oficial do WhatsApp ainda não está configurada (token da Meta)." };
+  const db = createAdminClient();
+  const { data: use } = await db
+    .from("wa_template_use" as never)
+    .select("template:template_id(name, language, status, variables)")
+    .eq("organization_id", input.organizationId)
+    .eq("purpose", input.purpose)
+    .maybeSingle();
+  const tpl = (use as unknown as { template: { name: string; language: string; status: string; variables: Source[] } | null } | null)?.template;
+  if (!tpl) return { ok: false, error: "Nenhum template escolhido para este envio (Configurações → WhatsApp oficial)." };
+  if (tpl.status !== "APPROVED") return { ok: false, error: `O template "${tpl.name}" ainda não foi aprovado pela Meta (${tpl.status}).` };
+
+  const phone = input.phone.replace(/\D/g, "");
+  const to = phone.length === 10 || phone.length === 11 ? `55${phone}` : phone;
+  if (to.length < 12) return { ok: false, error: "Telefone inválido para o WhatsApp." };
+
+  const bodyParams = (tpl.variables ?? []).map((s) => (input.values[s] || (s === "escola" ? "Eccoprime" : "")).trim() || SOURCES[s]?.label || "-");
+  const r = await sendMetaTemplate({ to, name: tpl.name, language: tpl.language, bodyParams, buttonSuffix: input.buttonSuffix });
+  await db.from("wa_send_log" as never).insert({
+    organization_id: input.organizationId,
+    purpose: input.purpose,
+    template_name: tpl.name,
+    to_phone: `+${to}`,
+    family_id: input.familyId ?? null,
+    card_id: input.cardId ?? null,
+    meta_message_id: r.ok ? r.messageId : null,
+    error: r.ok ? null : r.error,
+    sent_by: input.sentBy ?? null,
+  } as never);
+  return r.ok ? { ok: true } : { ok: false, error: `A Meta recusou: ${r.error}` };
+}
+
+/** Pesquisa pós-reunião pela Meta (chamada depois que a secretaria confirma o telefone). */
+export async function sendSurveyByMeta(cardId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const db = createAdminClient();
+  const { data } = await db
+    .from("meeting_survey" as never)
+    .select("organization_id, participant, phone, token, confirmed_by")
+    .eq("card_id", cardId)
+    .eq("status", "enviada")
+    .order("sent_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const s = data as { organization_id: string; participant: string; phone: string; token: string; confirmed_by: string | null } | null;
+  if (!s?.token) return { ok: false, error: "Pesquisa não encontrada." };
+  const { data: use } = await db.from("wa_template_use" as never).select("purpose").eq("organization_id", s.organization_id).eq("purpose", "pesquisa_reuniao").maybeSingle();
+  if (!use) return { ok: true }; // sem template da Meta: o Luix já enviou
+  const { data: who } = await db.from("assignment").select("user:user_id(name)").eq("card_id", cardId).is("stage_id", null).maybeSingle();
+  const attended = ((who as unknown as { user: { name: string | null } | null } | null)?.user?.name ?? "").trim();
+  return sendPurpose({
+    organizationId: s.organization_id,
+    purpose: "pesquisa_reuniao",
+    phone: s.phone,
+    values: { responsavel: s.participant.split(" ")[0] ?? "", quem_atendeu: attended.split(" ")[0] || "a equipe" },
+    buttonSuffix: s.token,
+    cardId,
+    sentBy: s.confirmed_by,
+  });
+}

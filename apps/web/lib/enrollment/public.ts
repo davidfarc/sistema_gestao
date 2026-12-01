@@ -1,0 +1,185 @@
+"use server";
+
+import { sendMail } from "@/lib/anamnese/mail";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+import { derive, fieldIds, FORMS, sanitize } from "./forms";
+import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
+
+/**
+ * Lado da FAMÍLIA das fichas de matrícula (página pública, sem login). Quem
+ * prova o direito é o link: 64 caracteres aleatórios, com prazo. Nenhum dado
+ * vai no endereço. Cada gravação aceita só os campos que existem na ficha.
+ */
+
+const TOKEN = /^[0-9a-f]{64}$/;
+const MAX_CHILDREN = 6;
+
+export interface FamilyView {
+  label: string;
+  family: Answers;
+  children: { id: string; position: number; data: Record<string, Answers>; submitted: Record<string, string> }[];
+}
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+async function family(token: string) {
+  if (!TOKEN.test(token)) return null;
+  const { data } = await createAdminClient()
+    .from("enrollment_family" as never)
+    .select("id, organization_id, label, data, expires_at")
+    .eq("token", token)
+    .maybeSingle();
+  const f = data as { id: string; organization_id: string; label: string; data: Answers; expires_at: string } | null;
+  if (!f || Date.parse(f.expires_at) < Date.now()) return null;
+  return f;
+}
+
+export async function loadFamily(token: string): Promise<Result<{ view: FamilyView }>> {
+  const f = await family(token);
+  if (!f) return { ok: false, error: "Link inválido ou vencido. Peça um novo à secretaria." };
+  const { data } = await createAdminClient()
+    .from("enrollment_child" as never)
+    .select("id, position, data, submitted")
+    .eq("family_id", f.id)
+    .order("position");
+  return {
+    ok: true,
+    view: {
+      label: f.label,
+      family: f.data ?? {},
+      children: ((data ?? []) as unknown as FamilyView["children"]).map((c) => ({ ...c, data: c.data ?? {}, submitted: c.submitted ?? {} })),
+    },
+  };
+}
+
+function pick(patch: Record<string, unknown>, allowed: Set<string>): Answers {
+  const out: Answers = {};
+  for (const [k, v] of Object.entries(patch)) if (allowed.has(k)) out[k] = sanitize(v);
+  return out;
+}
+
+/** Salva sozinho, aos poucos: dados da família (valem para todos os filhos). */
+export async function saveFamily(token: string, formId: string, patch: Record<string, unknown>): Promise<Result> {
+  const form = FORMS[formId];
+  const f = await family(token);
+  if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
+  const data = { ...(f.data ?? {}), ...pick(patch, fieldIds(form, "familia")) };
+  const { error } = await createAdminClient()
+    .from("enrollment_family" as never)
+    .update({ data, updated_at: new Date().toISOString() } as never)
+    .eq("id", f.id);
+  return error ? { ok: false, error: "Não foi possível salvar. Confira a internet." } : { ok: true };
+}
+
+async function child(familyId: string, childId: string) {
+  const { data } = await createAdminClient()
+    .from("enrollment_child" as never)
+    .select("id, data, submitted")
+    .eq("id", childId)
+    .eq("family_id", familyId)
+    .maybeSingle();
+  return data as { id: string; data: Record<string, Answers>; submitted: Record<string, string> } | null;
+}
+
+/** Salva sozinho, aos poucos: dados de um filho nesta ficha. */
+export async function saveChild(token: string, formId: string, childId: string, patch: Record<string, unknown>): Promise<Result> {
+  const form = FORMS[formId];
+  const f = await family(token);
+  if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
+  const c = await child(f.id, childId);
+  if (!c) return { ok: false, error: "Ficha não encontrada." };
+  const current = c.data ?? {};
+  const data = { ...current, [formId]: { ...(current[formId] ?? {}), ...pick(patch, fieldIds(form, "crianca")) } };
+  const { error } = await createAdminClient()
+    .from("enrollment_child" as never)
+    .update({ data, updated_at: new Date().toISOString() } as never)
+    .eq("id", c.id);
+  return error ? { ok: false, error: "Não foi possível salvar. Confira a internet." } : { ok: true };
+}
+
+/** Mais um filho na mesma família: só a parte da criança começa em branco. */
+export async function addChild(token: string): Promise<Result<{ id: string }>> {
+  const f = await family(token);
+  if (!f) return { ok: false, error: "Link inválido ou vencido." };
+  const db = createAdminClient();
+  const { count } = await db.from("enrollment_child" as never).select("id", { count: "exact", head: true }).eq("family_id", f.id);
+  if ((count ?? 0) >= MAX_CHILDREN) return { ok: false, error: "Limite de filhos nesta ficha. Fale com a secretaria." };
+  const { data, error } = await db
+    .from("enrollment_child" as never)
+    .insert({ organization_id: f.organization_id, family_id: f.id, position: count ?? 0 } as never)
+    .select("id")
+    .single();
+  if (error || !data) return { ok: false, error: "Não foi possível adicionar. Tente de novo." };
+  return { ok: true, id: (data as { id: string }).id };
+}
+
+const DOC_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp" };
+
+/** Documento anexado (ex.: decisão judicial): vai para o armazenamento PRIVADO. */
+export async function uploadDoc(token: string, formData: FormData): Promise<Result<{ value: string }>> {
+  const f = await family(token);
+  if (!f) return { ok: false, error: "Link inválido ou vencido." };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Arquivo inválido." };
+  const ext = DOC_TYPES[file.type];
+  if (!ext) return { ok: false, error: "Envie PDF ou foto (JPG, PNG)." };
+  if (file.size > 10 * 1024 * 1024) return { ok: false, error: "Arquivo muito grande (máximo 10 MB)." };
+  const path = `${f.id}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await createAdminClient().storage.from("enrollment-docs").upload(path, file, { contentType: file.type, upsert: false });
+  if (error) return { ok: false, error: "Não foi possível enviar o arquivo. Tente de novo." };
+  // O valor guardado é só o caminho interno e o nome original; o arquivo só abre por link temporário da equipe.
+  return { ok: true, value: `${path}|${file.name.slice(0, 120)}` };
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** Envia a ficha de um filho: confere tudo, registra e manda o comprovante. */
+export async function submitChild(
+  token: string,
+  formId: string,
+  childId: string,
+  lang: Lang,
+): Promise<Result | { ok: false; error: string; sections: { id: string; fields: string[] }[] }> {
+  const form = FORMS[formId];
+  const f = await family(token);
+  if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
+  const c = await child(f.id, childId);
+  if (!c) return { ok: false, error: "Ficha não encontrada." };
+  const answers = derive({ ...(f.data ?? {}), ...((c.data ?? {})[formId] ?? {}) });
+
+  const problems = form.sections
+    .map((s) => ({ id: s.id, fields: sectionErrors(s, answers, lang).map((e) => e.field) }))
+    .filter((s) => s.fields.length > 0);
+  if (problems.length > 0) {
+    return {
+      ok: false,
+      error: lang === "pt" ? "Faltam respostas. As seções marcadas precisam de atenção." : "Some answers are missing. Check the highlighted sections.",
+      sections: problems,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const { error } = await createAdminClient()
+    .from("enrollment_child" as never)
+    .update({
+      submitted: { ...(c.submitted ?? {}), [formId]: now },
+      data: { ...(c.data ?? {}), [formId]: cleanAnswers(form.sections.filter((s) => s.level === "crianca"), answers) },
+      updated_at: now,
+    } as never)
+    .eq("id", c.id);
+  if (error) return { ok: false, error: "Não foi possível enviar. Tente de novo." };
+
+  // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
+  const to = typeof answers.fam_email === "string" ? answers.fam_email.trim() : "";
+  if (to) {
+    const aluno = typeof answers.aluno_nome === "string" ? answers.aluno_nome : "";
+    const quando = new Date(now).toLocaleString("pt-BR", { timeZone: "America/Recife" });
+    await sendMail(
+      to,
+      `Comprovante: ${form.title.pt}${aluno ? ` · ${aluno}` : ""}`,
+      `<p>Olá!</p><p>Recebemos o <strong>${esc(form.title.pt)}</strong>${aluno ? ` de <strong>${esc(aluno)}</strong>` : ""} em ${esc(quando)}.</p><p>Este e-mail é o comprovante de preenchimento. A secretaria da Eccoprime entrará em contato com os próximos passos.</p><p>Escola Eccoprime</p>`,
+    ).catch((e) => console.error("comprovante da ficha:", e instanceof Error ? e.message : e));
+  }
+  return { ok: true };
+}
