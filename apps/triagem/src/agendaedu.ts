@@ -112,24 +112,36 @@ export async function aeDiagnose(env: AeEnv, fetcher: typeof fetch = fetch): Pro
   const token = await aeToken(env, fetcher);
   if (!token) return { erro: "O Agenda Edu recusou as credenciais (client_id/client_secret)." };
   const out: Record<string, unknown> = {};
-  const step = async (label: string, path: string) => {
-    const r = await aeGet(env, token, path, fetcher);
+  const describe = (r: { status: number; body: unknown }) => {
     const e = enums(r.body);
-    out[label] = {
+    // Mensagens de erro da API são texto da própria API (sem dados de pessoas): mostradas inteiras.
+    const errors = (r.body as { errors?: { detail?: string; title?: string }[] } | null)?.errors;
+    return {
       status: r.status,
       estrutura: shape(r.body),
       valores: Object.fromEntries(Object.entries(e).map(([k, s]) => [k, [...s]])),
+      ...(errors ? { erro_da_api: errors.map((x) => x.detail ?? x.title ?? "") } : {}),
     };
-    return r.body as { data?: { id?: string }[] } | null;
   };
-  const channels = await step("canais", "/v2/channels?page[size]=50");
-  out.canais_total = channels?.data?.length ?? 0;
-  const ch = channels?.data?.[0]?.id;
-  if (ch) {
-    const chats = await step("conversas_do_1o_canal", `/v2/channels/${ch}/chats?page[size]=5&filter[answered]=false`);
-    const chat = chats?.data?.[0]?.id;
-    if (chat) await step("mensagens_da_1a_conversa", `/v2/channels/${ch}/chats/${chat}/messages?page[size]=5`);
+
+  const channels = await aeGet(env, token, "/v2/channels?page[size]=50", fetcher);
+  const list = ((channels.body as { data?: { id?: string; attributes?: { kind?: string } }[] } | null)?.data ?? []).filter((c) => c.id);
+  out.canais_total = list.length;
+  out.canais_por_tipo = list.reduce<Record<string, number>>((acc, c) => ((acc[c.attributes?.kind ?? "?"] = (acc[c.attributes?.kind ?? "?"] ?? 0) + 1), acc), {});
+
+  // Procura, nos primeiros canais, uma conversa com mensagens (qualquer uma, respondida ou não).
+  for (const c of list.slice(0, 12)) {
+    const chats = await aeGet(env, token, `/v2/channels/${c.id}/chats?page[size]=3`, fetcher);
+    const chat = (chats.body as { data?: { id?: string }[] } | null)?.data?.[0]?.id;
+    if (!chat) continue;
+    out.conversas = describe(chats);
+    const msgs = await aeGet(env, token, `/v2/channels/${c.id}/chats/${chat}/messages?page[size]=5&include=sender`, fetcher);
+    out.mensagens = describe(msgs);
+    const one = (msgs.body as { data?: { id?: string }[] } | null)?.data?.[0]?.id;
+    if (one) out.uma_mensagem = describe(await aeGet(env, token, `/v2/channels/${c.id}/chats/${chat}/messages/${one}`, fetcher));
+    break;
   }
-  await step("atendimentos", `/v2/tickets?page[size]=5${ch ? `&channelId=${ch}` : ""}`);
+  if (!out.conversas) out.conversas = "nenhuma conversa nos 12 primeiros canais";
+  out.atendimentos_sem_canal = describe(await aeGet(env, token, "/v2/tickets?page[size]=3", fetcher));
   return out;
 }
