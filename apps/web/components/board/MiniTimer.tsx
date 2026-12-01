@@ -53,7 +53,8 @@ export function MiniTimer({
     const api = pipApi();
     if (!api || win) return;
     try {
-      const w = await api.requestWindow({ width: 320, height: 150 });
+      // Pequena: uma linha só. O Chrome limita o tamanho mínimo e ajusta se precisar.
+      const w = await api.requestWindow({ width: 200, height: 48 });
       w.document.title = "Cronômetro · Eccoprime";
       Object.assign(w.document.body.style, {
         margin: "0",
@@ -91,59 +92,39 @@ export function MiniTimer({
     borderRadius: 999,
     background: bg,
     color: "#fff",
-    width: 48,
-    height: 48,
-    fontSize: 20,
+    width: 28,
+    height: 28,
+    fontSize: 12,
+    lineHeight: "28px",
+    padding: 0,
     cursor: busy ? "default" : "pointer",
     opacity: busy ? 0.6 : 1,
     flexShrink: 0,
   });
+  const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, padding: "0 10px", height: "100vh", boxSizing: "border-box" };
+  const small: React.CSSProperties = { fontSize: 11, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 };
 
-  const panel = (
-    <div style={{ display: "grid", gap: 8, padding: 14, boxSizing: "border-box", height: "100vh", alignContent: "center" }}>
-      {running ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button type="button" data-act="pause" aria-label="Pausar" title="Pausar" disabled={busy} style={btn(C.brand)}>
-            ❚❚
-          </button>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: C.brand }}>
-              {fmtClock(seconds)}
-            </div>
-            <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              #{running.cardNumber} · {running.cardTitle}
-            </div>
-          </div>
-        </div>
-      ) : last ? (
-        <>
-          {last.autoStopped && (
-            <div style={{ fontSize: 12, color: C.warn, background: C.warnBg, borderRadius: 8, padding: "6px 8px" }}>
-              Pausado automaticamente às 17h. Ainda está trabalhando? Toque em continuar.
-            </div>
-          )}
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button
-              type="button"
-              aria-label="Continuar"
-              title="Continuar"
-              data-act="resume"
-              disabled={busy}
-              style={btn("#6f9a17")}
-            >
-              ▶
-            </button>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>Pausado</div>
-              <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                #{last.cardNumber} · {last.cardTitle}
-              </div>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div style={{ fontSize: 13, color: C.muted }}>Nenhum cronômetro ligado. Ligue um card em Minhas demandas.</div>
-      )}
+  // Uma linha só: botão, tempo (ou situação) e o card, cortado se não couber.
+  const panel = running ? (
+    <div style={row} title={`#${running.cardNumber} · ${running.cardTitle}`}>
+      <button type="button" data-act="pause" aria-label="Pausar" title="Pausar" disabled={busy} style={btn(C.brand)}>
+        ❚❚
+      </button>
+      <span style={{ fontSize: 16, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: C.brand }}>{fmtClock(seconds)}</span>
+      <span style={small}>#{running.cardNumber}</span>
+    </div>
+  ) : last ? (
+    <div style={row} title={`#${last.cardNumber} · ${last.cardTitle}`}>
+      <button type="button" data-act="resume" aria-label="Continuar" title="Continuar" disabled={busy} style={btn("#6f9a17")}>
+        ▶
+      </button>
+      <span style={{ ...small, color: last.autoStopped ? C.warn : C.muted, fontWeight: last.autoStopped ? 600 : 400 }}>
+        {last.autoStopped ? "Pausado às 17h · continuar?" : `Pausado · #${last.cardNumber}`}
+      </span>
+    </div>
+  ) : (
+    <div style={row}>
+      <span style={small}>Nenhum cronômetro ligado</span>
     </div>
   );
 
