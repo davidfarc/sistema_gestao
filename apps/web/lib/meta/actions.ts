@@ -305,7 +305,7 @@ export async function setUse(
 export async function sendEnrollmentLink(
   familyId: string,
   formId: "cadastro_matricula" | "ficha_estudante" = "cadastro_matricula",
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
   const actor = await requireActor("salas:manage");
   const db = createAdminClient();
   const { data: f } = await db

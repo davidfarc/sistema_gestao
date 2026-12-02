@@ -90,7 +90,7 @@ export async function sendMetaTemplate(t: {
   language: string;
   bodyParams: string[];
   buttonSuffix: string;
-}): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
+}): Promise<{ ok: true; messageId: string; waId: string } | { ok: false; error: string }> {
   const components: unknown[] = [];
   if (t.bodyParams.length) components.push({ type: "body", parameters: t.bodyParams.map((text) => ({ type: "text", text: text.slice(0, 1000) })) });
   components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.buttonSuffix }] });
@@ -104,8 +104,8 @@ export async function sendMetaTemplate(t: {
     },
   });
   if (!r.ok) return r;
-  const id = ((r.data as { messages?: { id?: string }[] }).messages ?? [])[0]?.id ?? "";
-  return { ok: true, messageId: id };
+  const d = r.data as { messages?: { id?: string }[]; contacts?: { wa_id?: string }[] };
+  return { ok: true, messageId: d.messages?.[0]?.id ?? "", waId: d.contacts?.[0]?.wa_id ?? "" };
 }
 
 /**
@@ -159,6 +159,25 @@ export async function metaDiagnose(): Promise<{ label: string; ok: boolean; deta
       }
     }
   } // sem permissão de listar empresas: não faz falta, não aparece
+
+  const wabaState = await graph(`${c.waba}?fields=account_review_status,business_verification_status,primary_funding_id`);
+  if (wabaState.ok) {
+    const w = wabaState.data as { account_review_status?: string; business_verification_status?: string; primary_funding_id?: string };
+    out.push({
+      label: "Situação da conta",
+      ok: w.account_review_status === "APPROVED" && Boolean(w.primary_funding_id),
+      detail: `revisão: ${w.account_review_status ?? "?"} · verificação da empresa: ${w.business_verification_status ?? "?"} · forma de pagamento: ${w.primary_funding_id ? "cadastrada" : "NÃO cadastrada"}`,
+    });
+  } else out.push({ label: "Situação da conta", ok: false, detail: wabaState.error });
+  const phState = await graph(`${c.phoneId}?fields=status,account_mode,quality_rating,messaging_limit_tier,name_status,code_verification_status`);
+  if (phState.ok) {
+    const p = phState.data as Record<string, string | undefined>;
+    out.push({
+      label: "Situação do número",
+      ok: p.status === "CONNECTED" && p.account_mode !== "SANDBOX",
+      detail: `status: ${p.status ?? "?"} · modo: ${p.account_mode ?? "?"} · qualidade: ${p.quality_rating ?? "?"} · limite: ${p.messaging_limit_tier ?? "?"} · nome: ${p.name_status ?? "?"}`,
+    });
+  } else out.push({ label: "Situação do número", ok: false, detail: phState.error });
 
   const waba = await graph(`${c.waba}?fields=id,name,owner_business_info`);
   out.push({

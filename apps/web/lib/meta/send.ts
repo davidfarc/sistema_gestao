@@ -19,7 +19,7 @@ export async function sendPurpose(input: {
   familyId?: string;
   cardId?: string;
   sentBy?: string | null;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
   if (!metaConfigured()) return { ok: false, error: "A API oficial do WhatsApp ainda não está configurada (token da Meta)." };
   const db = createAdminClient();
   const { data: use } = await db
@@ -63,11 +63,12 @@ export async function sendPurpose(input: {
     error: r.ok ? null : r.error,
     sent_by: input.sentBy ?? null,
   } as never);
-  return r.ok ? { ok: true } : { ok: false, error: `A Meta recusou: ${r.error}` };
+  // Número que a Meta reconheceu como WhatsApp (pode vir sem o 9 em contas antigas).
+  return r.ok ? { ok: true, to: `+${r.waId || to}` } : { ok: false, error: `A Meta recusou: ${r.error}` };
 }
 
 /** Pesquisa pós-reunião pela Meta (chamada depois que a secretaria confirma o telefone). */
-export async function sendSurveyByMeta(cardId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendSurveyByMeta(cardId: string): Promise<{ ok: true; to?: string } | { ok: false; error: string }> {
   const db = createAdminClient();
   const { data } = await db
     .from("meeting_survey" as never)
