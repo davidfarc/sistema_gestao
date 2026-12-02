@@ -58,7 +58,13 @@ export function OfficialWhatsapp() {
       .then(setData)
       .catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
   useEffect(() => {
-    reload();
+    // Ao abrir, busca na Meta a situação de cada template (aprovação sai em minutos).
+    loadOfficial()
+      .then((d) => {
+        setData(d);
+        if (d.configured) syncTemplates().then((r) => (r.ok ? reload() : undefined)).catch(() => undefined);
+      })
+      .catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
   }, []);
 
   async function sync() {
@@ -233,14 +239,14 @@ function Uses({ data, onSaved }: { data: Data; onSaved: () => void }) {
   return (
     <section className="grid gap-3">
       <h2 className="text-lg text-primary">O que cada envio usa</h2>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {(Object.keys(PURPOSES) as Purpose[]).map((p) => {
           const current = data.uses[p] ?? "";
           const tpl = data.templates.find((t) => t.id === current);
           return (
             <label
               key={p}
-              className="grid gap-1.5 rounded-xl border border-neutral-200 bg-white p-4 text-sm"
+              className="grid min-w-0 gap-1.5 rounded-xl border border-neutral-200 bg-white p-4 text-sm"
             >
               <span className="font-medium text-neutral-900">
                 {PURPOSES[p].label}
@@ -261,7 +267,7 @@ function Uses({ data, onSaved }: { data: Data; onSaved: () => void }) {
                   await setUse(p, id, vars);
                   onSaved();
                 }}
-                className="rounded-lg border border-neutral-300 bg-white px-3 py-2"
+                className="w-full min-w-0 truncate rounded-lg border border-neutral-300 bg-white px-3 py-2"
               >
                 <option value="">
                   {p === "pesquisa_reuniao"
