@@ -160,13 +160,14 @@ export async function metaDiagnose(): Promise<{ label: string; ok: boolean; deta
     }
   } // sem permissão de listar empresas: não faz falta, não aparece
 
-  const wabaState = await graph(`${c.waba}?fields=account_review_status,business_verification_status,primary_funding_id`);
+  const wabaState = await graph(`${c.waba}?fields=account_review_status,business_verification_status`);
   if (wabaState.ok) {
-    const w = wabaState.data as { account_review_status?: string; business_verification_status?: string; primary_funding_id?: string };
+    // A forma de pagamento não aparece por aqui (só para provedores da Meta): conferir no Gerenciador.
+    const w = wabaState.data as { account_review_status?: string; business_verification_status?: string };
     out.push({
       label: "Situação da conta",
-      ok: w.account_review_status === "APPROVED" && Boolean(w.primary_funding_id),
-      detail: `revisão: ${w.account_review_status ?? "?"} · verificação da empresa: ${w.business_verification_status ?? "?"} · forma de pagamento: ${w.primary_funding_id ? "cadastrada" : "NÃO cadastrada"}`,
+      ok: w.account_review_status === "APPROVED",
+      detail: `revisão: ${w.account_review_status ?? "?"} · verificação da empresa: ${w.business_verification_status ?? "?"}`,
     });
   } else out.push({ label: "Situação da conta", ok: false, detail: wabaState.error });
   const phState = await graph(`${c.phoneId}?fields=status,account_mode,quality_rating,messaging_limit_tier,name_status,code_verification_status`);
