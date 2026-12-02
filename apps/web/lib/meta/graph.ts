@@ -158,7 +158,7 @@ export async function metaDiagnose(): Promise<{ label: string; ok: boolean; deta
         });
       }
     }
-  } else out.push({ label: "Empresas do usuário", ok: false, detail: biz.error });
+  } // sem permissão de listar empresas: não faz falta, não aparece
 
   const waba = await graph(`${c.waba}?fields=id,name,owner_business_info`);
   out.push({
