@@ -245,7 +245,7 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
             onClick={async () => {
               setWa({ busy: true });
               const r = await sendEnrollmentLink(familyId).catch(() => ({ ok: false as const, error: "Não foi possível enviar." }));
-              setWa({ busy: false, msg: r.ok ? { ok: true, text: "Enviado pelo WhatsApp oficial." } : { ok: false, text: r.error } });
+              setWa({ busy: false, msg: r.ok ? { ok: true, text: `Aceito pela Meta para ${r.to}. Se não chegar em alguns minutos, confira se esse é o WhatsApp da família.` } : { ok: false, text: r.error } });
             }}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
           >

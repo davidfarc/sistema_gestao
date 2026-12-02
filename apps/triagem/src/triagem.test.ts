@@ -77,3 +77,74 @@ test("áudio da família com o arquivo no webhook: grava e depois transcreve; o 
   assert.equal(a.log.length, 1);
   assert.deepEqual(heard, ["M1"]);
 });
+
+test("Agenda Edu: o diagnóstico mostra só a estrutura, nunca os valores", async () => {
+  const { shape } = await import("./agendaedu.ts");
+  const out = JSON.stringify(shape({ data: [{ id: "944266", attributes: { content: "Meu filho está doente", createdAt: "2026-11-30T10:00:00-03:00", answered: false } }] }));
+  assert.ok(!out.includes("doente"));
+  assert.ok(out.includes('"createdAt":"data"'));
+  assert.ok(out.includes('"content":"texto (21)"'));
+});
+
+test("rotas do Agenda Edu exigem a senha", async () => {
+  const mod = await import("./index.ts");
+  const env = { WEBHOOK_SECRET: "t".repeat(40) } as Env;
+  const res = await mod.default.fetch(new Request("https://x/agendaedu/errada/diagnostico"), env, { waitUntil() {} });
+  assert.equal(res.status, 401);
+  const ok = await mod.default.fetch(new Request(`https://x/agendaedu/${"t".repeat(40)}/diagnostico`), env, { waitUntil() {} });
+  assert.match(await ok.text(), /Faltam os segredos/);
+});
+
+test("Agenda Edu: Ouvidoria de hora em hora no horário comercial; varredura dos outros canais só das 5h às 7h", async () => {
+  const { aeSync, inSweepWindow, hourlyDue } = await import("./aesync.ts");
+  const env = { AGENDAEDU_CLIENT_ID: "i", AGENDAEDU_CLIENT_SECRET: "s", AGENDAEDU_SCHOOL_TOKEN: "t" };
+  const fake = (async (url: string) => {
+    const u = String(url);
+    const j = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (u.includes("/oauth/")) return j({ access_token: "tok" });
+    if (u.endsWith("/v2/channels?page[size]=100")) return j({ data: [{ id: "1", attributes: { name: "Ouvidoria" } }, { id: "2", attributes: { name: "Coord. Fund I" } }] });
+    if (u.includes("/chats?")) {
+      const ch = u.match(/channels\/(\d+)/)![1];
+      return j({
+        data: [{ id: `c${ch}`, attributes: { answered: false, lastMessageId: 7 }, relationships: { studentProfile: { data: { id: "9", type: "studentProfile" } } } }],
+        included: [{ id: "9", type: "studentProfile", attributes: { name: "Ana" } }],
+        meta: { totalPages: 1 },
+      });
+    }
+    if (u.includes("/messages")) return j({ data: [{ id: "7", attributes: { content: "Bom dia" }, relationships: { sender: { data: { type: "responsibleProfile" } } } }, { id: "5", attributes: { content: "Oi" }, relationships: { sender: { data: { type: "schoolUser" } } } }] });
+    return j({});
+  }) as unknown as typeof fetch;
+
+  const calls: [string, any][] = [];
+  const call = async (fn: string, args: any) => {
+    calls.push([fn, args]);
+    if (fn === "triage_ae_state_get") return { first_pass_done: true, channels: [], cursor: 0 };
+    if (fn === "triage_ae_known") return {};
+    return { ok: true };
+  };
+  // 10h de uma terça em Recife: fora da leitura de hora em hora, não faz nada.
+  assert.deepEqual(await aeSync(env, call, new Date("2026-12-01T13:00:00Z"), fake), { ouvidoria: 0, canais: 0, gravadas: 0 });
+  assert.equal(calls.length, 0);
+  // Fora do horário comercial (17h57, sábado) também não.
+  assert.equal(hourlyDue(new Date("2026-12-01T20:57:00Z")), false);
+  assert.equal(hourlyDue(new Date("2026-12-05T13:57:00Z")), false);
+  // 10h57 de uma terça em Recife: só a Ouvidoria.
+  const midday = new Date("2026-12-01T13:57:00Z");
+  assert.equal(hourlyDue(midday), true);
+  assert.equal(inSweepWindow(midday), false);
+  const r1 = await aeSync(env, call, midday, fake);
+  assert.deepEqual(r1, { ouvidoria: 1, canais: 0, gravadas: 1 });
+  const rec = calls.find((c) => c[0] === "triage_record_ae")![1];
+  assert.equal(rec.p_chat.channel, "Ouvidoria");
+  assert.equal(rec.p_chat.student_name, "Ana");
+  assert.equal(rec.p_alert, true);
+  assert.deepEqual(rec.p_messages.map((m: any) => [m.id, m.from_family]), [["5", false], ["7", true]]);
+
+  // 6h de uma quarta em Recife (9h UTC): varre os outros canais e fecha a varredura.
+  calls.length = 0;
+  const early = new Date("2026-12-02T09:00:00Z");
+  assert.equal(inSweepWindow(early), true);
+  const r2 = await aeSync(env, call, early, fake);
+  assert.equal(r2.canais, 2);
+  assert.ok(calls.some((c) => c[0] === "triage_ae_sweep_end"));
+});

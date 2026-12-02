@@ -8,6 +8,8 @@
   //   WEBHOOK_SECRET             senha do webhook da instância Gestão Vila-2 (diferente da do Luix)
   //   SUPABASE_SERVICE_ROLE_KEY  chave de servidor do Supabase
   //   OPENAI_API_KEY             chave da OpenAI (classificação)
+  //   AGENDAEDU_CLIENT_ID, AGENDAEDU_CLIENT_SECRET, AGENDAEDU_SCHOOL_TOKEN
+  //                              credenciais de integração do Agenda Edu (só leitura das mensagens)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ecco-triagem",
   "main": "src/index.ts",
@@ -21,8 +23,11 @@
     // Transcrição dos áudios das famílias (o arquivo vem no webhook: "Webhook Base64" ligado).
     "OPENAI_TRANSCRIBE_MODEL": "gpt-transcribe"
   },
-  // A cada 5 minutos: classifica e roda o relógio das 4 horas úteis.
+  // A cada 5 minutos: classifica e roda o relógio das 4 horas úteis. Na rodada
+  // das :55 (dia útil, 7h às 16h em Recife): avisos P0/P1 de hora em hora à coordenação.
   // 10h30 UTC = 7h30 em São Paulo, de segunda a sexta: resumos.
-  "triggers": { "crons": ["*/5 * * * *", "30 10 * * 1-5"] },
+  // 2, 7, 12… minutos: leitura do Agenda Edu (Ouvidoria só às :57 no horário comercial;
+  // os outros canais das 5h às 7h). Fora disso a rodada termina sem pedir nada.
+  "triggers": { "crons": ["*/5 * * * *", "2-59/5 * * * *", "30 10 * * 1-5"] },
   "observability": { "enabled": true }
 }

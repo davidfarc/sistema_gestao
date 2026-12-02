@@ -1,5 +1,7 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
+import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
+import { aeSync, hourlyDue } from "./aesync.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -11,7 +13,7 @@ import { PROMPT_VERSION } from "./prompt.ts";
  * relógio das 4 horas úteis; às 7h30 dos dias úteis manda os resumos. Os avisos
  * entram na fila do Luix, que os entrega pelo número dele.
  */
-export interface Env {
+export interface Env extends AeEnv {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   WEBHOOK_SECRET: string;
@@ -118,7 +120,7 @@ export async function runTick(
 ): Promise<{ classificadas: number; avisos: number }> {
   let classificadas = 0;
   if (env.OPENAI_API_KEY) {
-    const pending = ((await call("triage_to_classify", { p_limit: 10 })) ?? []) as { episodio: string; upto: string; canal?: unknown; turma?: unknown; turnos?: unknown }[];
+    const pending = ((await call("triage_to_classify", { p_limit: 8 })) ?? []) as { episodio: string; upto: string; canal?: unknown; turma?: unknown; turnos?: unknown }[];
     for (const ep of Array.isArray(pending) ? pending : []) {
       const label = await classifier(env.OPENAI_API_KEY, env.OPENAI_MODEL, ep);
       if (!label) continue;
@@ -136,8 +138,42 @@ export async function runTick(
   return { classificadas, avisos };
 }
 
+/**
+ * Rotas do Agenda Edu, todas atrás da mesma senha do webhook:
+ *   GET  /agendaedu/<senha>/diagnostico      estrutura dos dados (sem valores)
+ *   POST /agendaedu/<senha>                  avisos do Agenda Edu (não cadastrado: só a estrutura no log)
+ *
+ * Decisão do David (02/12): o Agenda Edu NÃO tem aviso em tempo real. A leitura
+ * é feita antes do resumo matinal e entra só no resumo das 7h30.
+ */
+async function agendaEdu(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const m = /^\/agendaedu\/([^/]+)(?:\/(diagnostico))?\/?$/.exec(url.pathname);
+  if (!m) return null;
+  const secret = env.WEBHOOK_SECRET ?? "";
+  if (secret.length < 24 || !safeEqual(decodeURIComponent(m[1] ?? ""), secret)) return text("não autorizado", 401);
+  const json = (v: unknown, status = 200) =>
+    new Response(JSON.stringify(v, null, 2), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+  if (request.method === "GET" && m[2] === "diagnostico") return json(await aeDiagnose(env));
+
+  if (request.method === "POST" && !m[2]) {
+    let payload: unknown = null;
+    try {
+      payload = await request.json();
+    } catch {
+      return text("corpo inválido", 400);
+    }
+    // Fase de descoberta: registra só a estrutura do aviso, para montar a leitura.
+    console.log("agendaedu aviso:", JSON.stringify(shape(payload)).slice(0, 3000));
+    return text("ok");
+  }
+  return text("não encontrado", 404);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const ae = await agendaEdu(request, env, new URL(request.url));
+    if (ae) return ae;
     const key = env.OPENAI_API_KEY;
     return handleRequest(request, {
       webhookSecret: env.WEBHOOK_SECRET ?? "",
@@ -160,11 +196,24 @@ export default {
       // 7h30 em São Paulo: resumo diário e, na segunda, também o semanal (P3).
       const monday = new Date().getUTCDay() === 1;
       const daily = await rpc(env, "triage_digests", { p_weekly: false });
+      // O que já foi no resumo não se repete no aviso de hora em hora.
+      await rpc(env, "triage_coord_alerts", { p_send: false });
       const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
       console.log(`resumos: diário ${String(daily)}, semanal ${String(weekly)}`);
       return;
     }
+    if (event.cron === "2-59/5 * * * *") {
+      // Agenda Edu numa rodada separada: cada rodada tem o seu limite de pedidos.
+      const ae = await aeSync(env, (fn, a) => rpc(env, fn, a));
+      if (ae.gravadas || ae.canais) console.log(`agenda edu: ${ae.gravadas} conversa(s) gravada(s), ${ae.canais} canal(is) varrido(s)`);
+      return;
+    }
     const r = await runTick(env);
     if (r.classificadas || r.avisos) console.log(`triagem: ${r.classificadas} classificada(s), ${r.avisos} aviso(s) pelo relógio`);
+    // De hora em hora, no horário comercial: P0 e P1 novos para a coordenação, numa mensagem só.
+    if (hourlyDue(new Date())) {
+      const n = await rpc(env, "triage_coord_alerts", { p_send: true });
+      if (Number(n)) console.log(`triagem: ${String(n)} aviso(s) de hora em hora para a coordenação`);
+    }
   },
 };

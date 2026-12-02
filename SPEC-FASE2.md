@@ -832,6 +832,24 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > WhatsApp"; a pesquisa pós-reunião sai pela Meta quando tiver template escolhido (senão, pelo Luix).
 > Migration `0073` (templates, usos, registro de envios).
 
+> **02/12 (Agenda Edu, fase 1):** credenciais como segredos do `ecco-triagem`; rotas atrás da senha do
+> webhook: `/agendaedu/<senha>/diagnostico` (estrutura dos canais, conversas, mensagens e atendimentos,
+> sem valores) e o recebimento de avisos (não cadastrado). **Decisão do David:** o Agenda Edu não tem
+> aviso em tempo real nem aviso na hora à coordenação; a leitura é feita antes das 7h30 e entra só no
+> resumo matinal. O WhatsApp da Gestão de Vila segue com os avisos em horário útil.
+
+> **02/12 (triagem v3, regras do David):** níveis P0 (máxima), P1 (grave), P2 (ciência) e, à parte,
+> "atrasada" (WhatsApp: 4 h úteis sem resposta; Agenda Edu: sem resposta desde o dia anterior). Na hora
+> (horário útil): coordenação só P0; direção só mensagem nova na Ouvidoria. Resumo das 7h30: direção
+> P0–P1, coordenação P0–P2 do segmento; semanal desligado. Agenda Edu lido pelo `ecco-triagem` em rodada
+> própria (cron 2-59/5): Ouvidoria sempre; demais canais das 5h às 7h, em partes, só conversas sem
+> resposta. Migration `0074` (testada em Postgres local).
+
+> **01/12 (triagem, de hora em hora):** a Ouvidoria é lida uma vez por hora, só no horário comercial
+> (dia útil, 7h57 às 16h57); a coordenação recebe P0 e P1 numa mensagem só, de hora em hora (7h55 às
+> 16h55), e o que já foi no resumo das 7h30 não se repete. Caso P1 que vira P0 é avisado de novo.
+> Migration `0075` (testada em Postgres local).
+
 ### Banco
 
 | Migration | O que faz | Situação |
