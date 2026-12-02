@@ -850,6 +850,10 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > 16h55), e o que já foi no resumo das 7h30 não se repete. Caso P1 que vira P0 é avisado de novo.
 > Migration `0075` (testada em Postgres local).
 
+> **02/12 (Matrículas, edição pela equipe):** botão "Editar ficha" abre o formulário da família em modo
+> equipe (`?equipe=1`, só para quem tem `salas:manage`); deixa editar também a ficha já enviada, salvando
+> sozinho, sem repetir o envio nem o comprovante.
+
 ### Banco
 
 | Migration | O que faz | Situação |
