@@ -7,11 +7,30 @@ import { opt, t, type Field, type FormDef, type Text } from "./schema";
  */
 
 export const TURMAS = [
-  "Little Kids A", "Little Kids B", "Little Kids C",
-  "Kids 1A", "Kids 1B", "Kids 2A", "Kids 2B", "Kids 3A", "Kids 3B",
-  "Junior 1A", "Junior 1B", "Junior 2A", "Junior 2B", "Junior 3A", "Junior 3B",
-  "Junior 4", "Junior 5", "Junior 6", "Junior 7", "Junior 8", "Junior 9",
-  "Junior 10", "Junior 11", "Junior 12",
+  "Little Kids A",
+  "Little Kids B",
+  "Little Kids C",
+  "Kids 1A",
+  "Kids 1B",
+  "Kids 2A",
+  "Kids 2B",
+  "Kids 3A",
+  "Kids 3B",
+  "Junior 1A",
+  "Junior 1B",
+  "Junior 2A",
+  "Junior 2B",
+  "Junior 3A",
+  "Junior 3B",
+  "Junior 4",
+  "Junior 5",
+  "Junior 6",
+  "Junior 7",
+  "Junior 8",
+  "Junior 9",
+  "Junior 10",
+  "Junior 11",
+  "Junior 12",
 ];
 
 /** Segmento pela turma: a família não precisa saber. */
@@ -22,18 +41,69 @@ export function segmentOf(turma: string): string {
   return n <= 5 ? "Fundamental I" : n <= 9 ? "Fundamental II" : "Ensino Médio";
 }
 
-const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+const UFS = [
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
+];
 const YES_NO = [opt("Sim", "Yes"), opt("Não", "No")];
-const DAYS = [opt("Segunda", "Monday"), opt("Terça", "Tuesday"), opt("Quarta", "Wednesday"), opt("Quinta", "Thursday"), opt("Sexta", "Friday")];
+const DAYS = [
+  opt("Segunda", "Monday"),
+  opt("Terça", "Tuesday"),
+  opt("Quarta", "Wednesday"),
+  opt("Quinta", "Thursday"),
+  opt("Sexta", "Friday"),
+];
 const ESTADO_CIVIL = [
-  opt("Solteiro(a)", "Single"), opt("Casado(a)", "Married"), opt("União estável", "Civil union"),
-  opt("Divorciado(a)", "Divorced"), opt("Separado(a)", "Separated"), opt("Viúvo(a)", "Widowed"),
+  opt("Solteiro(a)", "Single"),
+  opt("Casado(a)", "Married"),
+  opt("União estável", "Civil union"),
+  opt("Divorciado(a)", "Divorced"),
+  opt("Separado(a)", "Separated"),
+  opt("Viúvo(a)", "Widowed"),
 ];
 
 /** Bloco de endereço (família, mãe, pai, responsável financeiro). */
-function address(prefix: string, required: boolean, showIf?: Field["showIf"]): Field[] {
-  const f = (id: string, label: Text, type: Field["type"] = "text", req = required): Field => ({
-    id: `${prefix}${id}`, type, label, required: req, ...(showIf ? { showIf } : {}),
+function address(
+  prefix: string,
+  required: boolean,
+  showIf?: Field["showIf"],
+): Field[] {
+  const f = (
+    id: string,
+    label: Text,
+    type: Field["type"] = "text",
+    req = required,
+  ): Field => ({
+    id: `${prefix}${id}`,
+    type,
+    label,
+    required: req,
+    ...(showIf ? { showIf } : {}),
   });
   return [
     f("cep", t("CEP", "Zip code"), "cep"),
@@ -42,7 +112,14 @@ function address(prefix: string, required: boolean, showIf?: Field["showIf"]): F
     f("complemento", t("Complemento", "Complement"), "text", false),
     f("bairro", t("Bairro", "Neighborhood")),
     f("cidade", t("Cidade", "City")),
-    { id: `${prefix}uf`, type: "select", label: t("UF", "State"), required, options: UFS.map((u) => opt(u)), ...(showIf ? { showIf } : {}) },
+    {
+      id: `${prefix}uf`,
+      type: "select",
+      label: t("UF", "State"),
+      required,
+      options: UFS.map((u) => opt(u)),
+      ...(showIf ? { showIf } : {}),
+    },
   ];
 }
 
@@ -50,36 +127,117 @@ function address(prefix: string, required: boolean, showIf?: Field["showIf"]): F
 function parent(p: "mae" | "pai", who: Text): Field[] {
   const same = `${p}_mesmo_endereco`;
   return [
-    { id: `${p}_nome`, type: "text", label: t(`Nome completo ${who.pt}`, `${who.en} full name`), required: true },
-    { id: `${p}_nacionalidade`, type: "text", label: t("Nacionalidade", "Nationality"), required: true },
-    { id: `${p}_nascimento`, type: "date", label: t("Data de nascimento", "Date of birth"), required: true },
-    { id: `${p}_cpf`, type: "cpf", label: t("CPF (ou passaporte/RNM, se estrangeiro)", "CPF (or passport/RNM, if foreign)"), required: true },
-    { id: `${p}_rg`, type: "text", label: t("Identidade", "ID number"), required: true },
-    { id: `${p}_rg_orgao`, type: "text", label: t("Órgão expedidor", "Issuing body") },
-    { id: `${p}_rg_data`, type: "date", label: t("Data de expedição", "Issue date") },
-    { id: `${p}_estado_civil`, type: "select", label: t("Estado civil", "Marital status"), required: true, options: ESTADO_CIVIL },
-    { id: `${p}_tel_residencial`, type: "phone", label: t("Telefone residencial", "Home phone") },
-    { id: `${p}_celular`, type: "phone", label: t("Celular", "Mobile"), required: true },
-    { id: `${p}_email`, type: "email", label: t("E-mail", "E-mail"), required: true },
-    { id: `${p}_empresa`, type: "text", label: t("Empresa (local de trabalho)", "Company") },
-    { id: `${p}_profissao`, type: "text", label: t("Profissão/cargo", "Occupation") },
+    {
+      id: `${p}_nome`,
+      type: "text",
+      label: t(`Nome completo ${who.pt}`, `${who.en} full name`),
+      required: true,
+    },
+    {
+      id: `${p}_nacionalidade`,
+      type: "text",
+      label: t("Nacionalidade", "Nationality"),
+      required: true,
+    },
+    {
+      id: `${p}_nascimento`,
+      type: "date",
+      label: t("Data de nascimento", "Date of birth"),
+      required: true,
+    },
+    {
+      id: `${p}_cpf`,
+      type: "cpf",
+      label: t(
+        "CPF (ou passaporte/RNM, se estrangeiro)",
+        "CPF (or passport/RNM, if foreign)",
+      ),
+      required: true,
+    },
+    {
+      id: `${p}_rg`,
+      type: "text",
+      label: t("Identidade", "ID number"),
+      required: true,
+    },
+    {
+      id: `${p}_rg_orgao`,
+      type: "text",
+      label: t("Órgão expedidor", "Issuing body"),
+    },
+    {
+      id: `${p}_rg_data`,
+      type: "date",
+      label: t("Data de expedição", "Issue date"),
+    },
+    {
+      id: `${p}_estado_civil`,
+      type: "select",
+      label: t("Estado civil", "Marital status"),
+      required: true,
+      options: ESTADO_CIVIL,
+    },
+    {
+      id: `${p}_tel_residencial`,
+      type: "phone",
+      label: t("Telefone residencial", "Home phone"),
+    },
+    {
+      id: `${p}_celular`,
+      type: "phone",
+      label: t("Celular", "Mobile"),
+      required: true,
+    },
+    {
+      id: `${p}_email`,
+      type: "email",
+      label: t("E-mail", "E-mail"),
+      required: true,
+    },
+    {
+      id: `${p}_empresa`,
+      type: "text",
+      label: t("Empresa (local de trabalho)", "Company"),
+    },
+    {
+      id: `${p}_profissao`,
+      type: "text",
+      label: t("Profissão/cargo", "Occupation"),
+    },
     { id: `${p}_cnpj`, type: "text", label: t("CNPJ", "CNPJ") },
-    { id: `${p}_tel_trabalho`, type: "phone", label: t("Telefone do trabalho", "Work phone") },
-    { id: same, type: "radio", label: t("Mora no mesmo endereço do estudante?", "Same address as the student?"), required: true, options: YES_NO },
+    {
+      id: `${p}_tel_trabalho`,
+      type: "phone",
+      label: t("Telefone do trabalho", "Work phone"),
+    },
+    {
+      id: same,
+      type: "radio",
+      label: t(
+        "Mora no mesmo endereço do estudante?",
+        "Same address as the student?",
+      ),
+      required: true,
+      options: YES_NO,
+    },
     ...address(`${p}_end_`, true, { field: same, in: ["Não"] }),
   ];
 }
 
 const OUTRO_FIN = { field: "fin_quem", in: ["Outra pessoa"] };
-const UNILATERAL = { field: "guarda", in: ["Guarda unilateral da mãe", "Guarda unilateral do pai", "Outro responsável legal"] };
+const UNILATERAL = {
+  field: "guarda",
+  in: [
+    "Guarda unilateral da mãe",
+    "Guarda unilateral do pai",
+    "Outro responsável legal",
+  ],
+};
 
-/**
- * Texto do termo do Requerimento: "texto atual, sem alteração". PENDENTE: a
- * escola precisa enviar o texto oficial; até lá aparece este aviso.
- */
+/** Texto oficial do termo do Requerimento (do formulário atual da escola). */
 export const TERMO_REQUERIMENTO: Text = t(
-  "[Texto do termo de consentimento do Requerimento de Matrícula, a ser enviado pela secretaria.]",
-  "[Enrollment request consent text, to be provided by the school office.]",
+  "Requeiro minha matrícula nesta unidade de ensino educacional, declarando aceitar as disposições expressas no regimento e me responsabilizando pela autenticidade dos documentos entregues no ato!",
+  "I request enrollment at this educational institution, declaring that I accept the provisions set out in its bylaws and taking responsibility for the authenticity of the documents submitted.",
 );
 
 export const TERMO_LGPD: Text = t(
@@ -105,11 +263,71 @@ export const FORM1: FormDef = {
       level: "crianca",
       title: t("Termo e idioma", "Terms and language"),
       fields: [
-        { id: "termo_requerimento_texto", type: "info", label: TERMO_REQUERIMENTO },
-        { id: "termo_requerimento", type: "consent", label: t("Li e concordo com o termo de consentimento descrito acima", "I have read and agree to the consent terms above"), required: true },
+        {
+          id: "termo_requerimento_texto",
+          type: "info",
+          label: TERMO_REQUERIMENTO,
+        },
+        {
+          id: "termo_requerimento",
+          type: "consent",
+          label: t(
+            "Li e concordo com o requerimento acima",
+            "I have read and agree to the request above",
+          ),
+          required: true,
+        },
         { id: "termo_lgpd_texto", type: "info", label: TERMO_LGPD },
-        { id: "termo_lgpd", type: "consent", label: t("Li e concordo com o tratamento dos dados pessoais, incluindo dados de saúde", "I have read and agree to the processing of personal data, including health data"), required: true },
-        { id: "portugues", type: "radio", label: t("Como está o português do estudante?", "How is the student's Portuguese?"), required: true, options: [opt("Fluente", "Fluent"), opt("Em aprendizado", "Learning"), opt("Não fala", "Does not speak")] },
+        {
+          id: "termo_lgpd",
+          type: "consent",
+          label: t("Li e concordo", "I have read and agree"),
+          required: true,
+        },
+        // Ficha de negociação (0079): o sistema põe "negociacao_status" e "negociacao_resumo" nas respostas.
+        {
+          id: "negociacao_resumo",
+          type: "text",
+          derived: true,
+          label: t(
+            "Negociação aceita pelo responsável financeiro",
+            "Negotiation accepted by the financial guardian",
+          ),
+          showIf: { field: "negociacao_status", in: ["aceita"] },
+        },
+        {
+          id: "ciencia_negociacao",
+          type: "consent",
+          label: t(
+            "Declaro ciência da negociação acima, incluindo as condições de validade anual, comportamento e desempenho escolar.",
+            "I acknowledge the negotiation above, including the conditions on annual validity, behavior and school performance.",
+          ),
+          required: true,
+          showIf: { field: "negociacao_status", in: ["aceita"] },
+        },
+        {
+          id: "aviso_negociacao",
+          type: "info",
+          label: t(
+            "A ficha de negociação ainda aguarda o aceite do responsável financeiro (link enviado por e-mail). A ficha só pode ser enviada depois desse aceite.",
+            "The negotiation form is still waiting for the financial guardian's acceptance (link sent by e-mail). This form can only be submitted after that.",
+          ),
+          showIf: { field: "negociacao_status", in: ["enviada", "rascunho"] },
+        },
+        {
+          id: "portugues",
+          type: "radio",
+          label: t(
+            "Como está o português do estudante?",
+            "How is the student's Portuguese?",
+          ),
+          required: true,
+          options: [
+            opt("Fluente", "Fluent"),
+            opt("Em aprendizado", "Learning"),
+            opt("Não fala", "Does not speak"),
+          ],
+        },
       ],
     },
     {
@@ -117,23 +335,120 @@ export const FORM1: FormDef = {
       level: "crianca",
       title: t("Dados do estudante", "Student information"),
       fields: [
-        { id: "ano_letivo", type: "select", label: t("Ano letivo da matrícula", "School year"), required: true, options: [opt("2027")] },
-        { id: "turma", type: "select", label: t("Turma", "Grade"), required: true, options: TURMAS.map((x) => opt(x)) },
-        { id: "segmento", type: "text", derived: true, label: t("Segmento (pela turma)", "Segment (from the grade)") },
-        { id: "prime", type: "radio", label: t("O estudante pretende participar do Prime (turno da tarde)?", "Will the student attend Prime (afternoon)?"), required: true, options: [opt("Sim", "Yes"), opt("Não", "No"), opt("Ainda não sei", "Not sure yet")] },
-        { id: "prime_dias", type: "checks", label: t("Quais dias?", "Which days?"), options: DAYS, showIf: { field: "prime", in: ["Sim"] } },
-        { id: "aluno_nome", type: "text", label: t("Nome do aluno(a)", "Student's full name"), required: true },
-        { id: "aluno_nascimento", type: "date", label: t("Data de nascimento", "Date of birth"), required: true },
-        { id: "aluno_sexo", type: "radio", label: t("Sexo", "Sex"), required: true, options: [opt("Feminino", "Female"), opt("Masculino", "Male")] },
-        { id: "aluno_naturalidade", type: "text", label: t("Naturalidade", "Place of birth"), required: true },
-        { id: "aluno_nacionalidade", type: "text", label: t("Nacionalidade", "Nationality"), required: true },
-        { id: "idiomas_casa", type: "checks", label: t("Quais idiomas são falados em casa?", "Which languages are spoken at home?"), required: true, options: [opt("Português", "Portuguese"), opt("English"), opt("Outro", "Other")] },
-        { id: "idiomas_outro", type: "text", label: t("Qual outro idioma?", "Which other language?"), showIf: { field: "idiomas_casa", in: ["Outro"] } },
-        { id: "aluno_cpf", type: "cpf", label: t("CPF (ou passaporte, se estrangeiro)", "CPF or passport"), required: true },
-        { id: "registro_nascimento", type: "text", label: t("Registro de nascimento", "Birth registration number"), required: true },
+        {
+          id: "ano_letivo",
+          type: "select",
+          label: t("Ano letivo da matrícula", "School year"),
+          required: true,
+          options: [opt("2027")],
+        },
+        {
+          id: "turma",
+          type: "select",
+          label: t("Turma", "Grade"),
+          required: true,
+          options: TURMAS.map((x) => opt(x)),
+        },
+        {
+          id: "segmento",
+          type: "text",
+          derived: true,
+          label: t("Segmento (pela turma)", "Segment (from the grade)"),
+        },
+        {
+          id: "prime",
+          type: "radio",
+          label: t(
+            "O estudante pretende participar do Prime (turno da tarde)?",
+            "Will the student attend Prime (afternoon)?",
+          ),
+          required: true,
+          options: [
+            opt("Sim", "Yes"),
+            opt("Não", "No"),
+            opt("Ainda não sei", "Not sure yet"),
+          ],
+        },
+        {
+          id: "prime_dias",
+          type: "checks",
+          label: t("Quais dias?", "Which days?"),
+          options: DAYS,
+          showIf: { field: "prime", in: ["Sim"] },
+        },
+        {
+          id: "aluno_nome",
+          type: "text",
+          label: t("Nome do aluno(a)", "Student's full name"),
+          required: true,
+        },
+        {
+          id: "aluno_nascimento",
+          type: "date",
+          label: t("Data de nascimento", "Date of birth"),
+          required: true,
+        },
+        {
+          id: "aluno_sexo",
+          type: "radio",
+          label: t("Sexo", "Sex"),
+          required: true,
+          options: [opt("Feminino", "Female"), opt("Masculino", "Male")],
+        },
+        {
+          id: "aluno_naturalidade",
+          type: "text",
+          label: t("Naturalidade", "Place of birth"),
+          required: true,
+        },
+        {
+          id: "aluno_nacionalidade",
+          type: "text",
+          label: t("Nacionalidade", "Nationality"),
+          required: true,
+        },
+        {
+          id: "idiomas_casa",
+          type: "checks",
+          label: t(
+            "Quais idiomas são falados em casa?",
+            "Which languages are spoken at home?",
+          ),
+          required: true,
+          options: [
+            opt("Português", "Portuguese"),
+            opt("English"),
+            opt("Outro", "Other"),
+          ],
+        },
+        {
+          id: "idiomas_outro",
+          type: "text",
+          label: t("Qual outro idioma?", "Which other language?"),
+          showIf: { field: "idiomas_casa", in: ["Outro"] },
+        },
+        {
+          id: "aluno_cpf",
+          type: "cpf",
+          label: t("CPF (ou passaporte, se estrangeiro)", "CPF or passport"),
+          required: true,
+        },
+        {
+          id: "registro_nascimento",
+          type: "text",
+          label: t(
+            "Registro de nascimento (localizado na certidão de nascimento)",
+            "Birth registration number (found on the birth certificate)",
+          ),
+          required: true,
+        },
         { id: "registro_livro", type: "text", label: t("Livro", "Book") },
         { id: "registro_folha", type: "text", label: t("Folha", "Page") },
-        { id: "registro_cartorio", type: "text", label: t("Cartório de registro", "Registry office") },
+        {
+          id: "registro_cartorio",
+          type: "text",
+          label: t("Cartório de registro", "Registry office"),
+        },
       ],
     },
     {
@@ -141,17 +456,76 @@ export const FORM1: FormDef = {
       level: "crianca",
       title: t("Escola anterior", "Previous school"),
       fields: [
-        { id: "ja_frequentou", type: "radio", label: t("Já frequentou alguma escola?", "Has the child ever attended any school?"), required: true, options: [opt("Sim", "Yes"), opt("Não, é a primeira matrícula", "No, this is the first enrollment")] },
+        {
+          id: "ja_frequentou",
+          type: "radio",
+          label: t(
+            "Já frequentou alguma escola?",
+            "Has the child ever attended any school?",
+          ),
+          required: true,
+          options: [
+            opt("Sim", "Yes"),
+            opt(
+              "Não, é a primeira matrícula",
+              "No, this is the first enrollment",
+            ),
+          ],
+        },
         ...(
           [
-            ["ultima_escola", "text", t("Nome da última escola", "Last school's name")],
+            [
+              "ultima_escola",
+              "text",
+              t("Nome da última escola", "Last school's name"),
+            ],
             ["escola_municipio", "text", t("Município", "City")],
           ] as const
-        ).map(([id, type, label]): Field => ({ id, type, label, required: true, showIf: { field: "ja_frequentou", in: ["Sim"] } })),
-        { id: "escola_origem", type: "radio", label: t("Origem", "School type"), required: true, options: [opt("Pública", "Public"), opt("Particular", "Private"), opt("Exterior", "Abroad")], showIf: { field: "ja_frequentou", in: ["Sim"] } },
-        { id: "escolas_tempo", type: "long", label: t("Quais escolas já frequentou e por quanto tempo?", "Which schools and for how long?"), required: true, showIf: { field: "ja_frequentou", in: ["Sim"] } },
-        { id: "motivo_mudanca", type: "long", label: t("Qual o motivo da mudança?", "Reason for the change"), required: true, showIf: { field: "ja_frequentou", in: ["Sim"] } },
-        { id: "adaptacao", type: "long", label: t("Como foi a adaptação?", "How was the adaptation?"), required: true, showIf: { field: "ja_frequentou", in: ["Sim"] } },
+        ).map(
+          ([id, type, label]): Field => ({
+            id,
+            type,
+            label,
+            required: true,
+            showIf: { field: "ja_frequentou", in: ["Sim"] },
+          }),
+        ),
+        {
+          id: "escola_origem",
+          type: "radio",
+          label: t("Origem", "School type"),
+          required: true,
+          options: [
+            opt("Pública", "Public"),
+            opt("Particular", "Private"),
+            opt("Exterior", "Abroad"),
+          ],
+          showIf: { field: "ja_frequentou", in: ["Sim"] },
+        },
+        {
+          id: "escolas_tempo",
+          type: "long",
+          label: t(
+            "Quais escolas já frequentou e por quanto tempo?",
+            "Which schools and for how long?",
+          ),
+          required: true,
+          showIf: { field: "ja_frequentou", in: ["Sim"] },
+        },
+        {
+          id: "motivo_mudanca",
+          type: "long",
+          label: t("Qual o motivo da mudança?", "Reason for the change"),
+          required: true,
+          showIf: { field: "ja_frequentou", in: ["Sim"] },
+        },
+        {
+          id: "adaptacao",
+          type: "long",
+          label: t("Como foi a adaptação?", "How was the adaptation?"),
+          required: true,
+          showIf: { field: "ja_frequentou", in: ["Sim"] },
+        },
       ],
     },
     {
@@ -160,40 +534,158 @@ export const FORM1: FormDef = {
       title: t("Endereço e contato da família", "Family address and contact"),
       fields: [
         ...address("fam_", true),
-        { id: "fam_tel_residencial", type: "phone", label: t("Telefone residencial", "Home phone") },
-        { id: "fam_celular", type: "phone", label: t("Celular principal da família", "Main family mobile"), required: true },
-        { id: "fam_email", type: "email", label: t("E-mail principal da família (recebe o comprovante)", "Main family e-mail (receives the receipt)"), required: true },
+        {
+          id: "fam_tel_residencial",
+          type: "phone",
+          label: t("Telefone residencial", "Home phone"),
+        },
+        {
+          id: "fam_celular",
+          type: "phone",
+          label: t("Celular principal da família", "Main family mobile"),
+          required: true,
+        },
+        {
+          id: "fam_email",
+          type: "email",
+          label: t(
+            "E-mail principal da família (recebe o comprovante)",
+            "Main family e-mail (receives the receipt)",
+          ),
+          required: true,
+        },
       ],
     },
-    { id: "mae", level: "familia", title: t("Dados da mãe", "Mother"), fields: parent("mae", t("da mãe", "Mother's")) },
+    {
+      id: "mae",
+      level: "familia",
+      title: t("Dados da mãe", "Mother"),
+      fields: parent("mae", t("da mãe", "Mother's")),
+    },
     {
       id: "pai",
       level: "familia",
       title: t("Dados do pai", "Father"),
-      intro: t("Obrigatório também quando a guarda não é compartilhada.", "Required even when custody is not shared."),
+      intro: t(
+        "Obrigatório também quando a guarda não é compartilhada.",
+        "Required even when custody is not shared.",
+      ),
       fields: parent("pai", t("do pai", "Father's")),
     },
     {
       id: "financeiro",
       level: "familia",
       title: t("Responsável financeiro", "Financial guardian"),
-      intro: t("Se for a mãe ou o pai, os dados já informados valem para o contrato.", "If it is the mother or the father, the data above is used for the contract."),
+      intro: t(
+        "Se for a mãe ou o pai, os dados já informados valem para o contrato.",
+        "If it is the mother or the father, the data above is used for the contract.",
+      ),
       fields: [
-        { id: "fin_quem", type: "radio", label: t("Quem é o responsável financeiro?", "Who is the financial guardian?"), required: true, options: [opt("Mãe", "Mother"), opt("Pai", "Father"), opt("Outra pessoa", "Someone else")] },
-        { id: "fin_nome", type: "text", label: t("Nome", "Name"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_parentesco", type: "text", label: t("Parentesco", "Relationship"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_nascimento", type: "date", label: t("Data de nascimento", "Date of birth"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_cpf", type: "cpf", label: t("CPF", "CPF"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_rg", type: "text", label: t("Identidade", "ID number"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_rg_orgao", type: "text", label: t("Órgão expedidor", "Issuing body"), showIf: OUTRO_FIN },
-        { id: "fin_rg_data", type: "date", label: t("Data de expedição", "Issue date"), showIf: OUTRO_FIN },
-        { id: "fin_tel_residencial", type: "phone", label: t("Telefone residencial", "Home phone"), showIf: OUTRO_FIN },
-        { id: "fin_celular", type: "phone", label: t("Celular", "Mobile"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_email", type: "email", label: t("E-mail", "E-mail"), required: true, showIf: OUTRO_FIN },
-        { id: "fin_empresa", type: "text", label: t("Empresa", "Company"), showIf: OUTRO_FIN },
-        { id: "fin_profissao", type: "text", label: t("Profissão/cargo", "Occupation"), showIf: OUTRO_FIN },
-        { id: "fin_cnpj", type: "text", label: t("CNPJ", "CNPJ"), showIf: OUTRO_FIN },
-        { id: "fin_tel_trabalho", type: "phone", label: t("Telefone do trabalho", "Work phone"), showIf: OUTRO_FIN },
+        {
+          id: "fin_quem",
+          type: "radio",
+          label: t(
+            "Quem é o responsável financeiro?",
+            "Who is the financial guardian?",
+          ),
+          required: true,
+          options: [
+            opt("Mãe", "Mother"),
+            opt("Pai", "Father"),
+            opt("Outra pessoa", "Someone else"),
+          ],
+        },
+        {
+          id: "fin_nome",
+          type: "text",
+          label: t("Nome", "Name"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_parentesco",
+          type: "text",
+          label: t("Parentesco", "Relationship"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_nascimento",
+          type: "date",
+          label: t("Data de nascimento", "Date of birth"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_cpf",
+          type: "cpf",
+          label: t("CPF", "CPF"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_rg",
+          type: "text",
+          label: t("Identidade", "ID number"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_rg_orgao",
+          type: "text",
+          label: t("Órgão expedidor", "Issuing body"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_rg_data",
+          type: "date",
+          label: t("Data de expedição", "Issue date"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_tel_residencial",
+          type: "phone",
+          label: t("Telefone residencial", "Home phone"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_celular",
+          type: "phone",
+          label: t("Celular", "Mobile"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_email",
+          type: "email",
+          label: t("E-mail", "E-mail"),
+          required: true,
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_empresa",
+          type: "text",
+          label: t("Empresa", "Company"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_profissao",
+          type: "text",
+          label: t("Profissão/cargo", "Occupation"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_cnpj",
+          type: "text",
+          label: t("CNPJ", "CNPJ"),
+          showIf: OUTRO_FIN,
+        },
+        {
+          id: "fin_tel_trabalho",
+          type: "phone",
+          label: t("Telefone do trabalho", "Work phone"),
+          showIf: OUTRO_FIN,
+        },
         ...address("fin_end_", true, OUTRO_FIN),
       ],
     },
@@ -202,11 +694,60 @@ export const FORM1: FormDef = {
       level: "familia",
       title: t("Convivência e guarda", "Living arrangement and custody"),
       fields: [
-        { id: "mora_com", type: "radio", label: t("O(a) estudante mora com", "The student lives with"), required: true, options: [opt("Mãe e pai", "Mother and father"), opt("Mãe", "Mother"), opt("Pai", "Father"), opt("Alterna entre as casas", "Alternates between homes"), opt("Avós", "Grandparents"), opt("Outro", "Other")] },
-        { id: "pais_juntos", type: "radio", label: t("Os pais moram juntos?", "Do the parents live together?"), required: true, options: YES_NO },
-        { id: "nova_uniao_pai", type: "radio", label: t("Existe nova união do pai?", "Does the father have a new relationship?"), options: YES_NO, showIf: { field: "pais_juntos", in: ["Não"] } },
-        { id: "nova_uniao_mae", type: "radio", label: t("Existe nova união da mãe?", "Does the mother have a new relationship?"), options: YES_NO, showIf: { field: "pais_juntos", in: ["Não"] } },
-        { id: "guarda", type: "radio", label: t("Como está definida a guarda?", "Custody arrangement"), required: true, options: [opt("Pais vivem juntos", "Parents live together"), opt("Guarda compartilhada", "Shared custody"), opt("Guarda unilateral da mãe", "Sole custody: mother"), opt("Guarda unilateral do pai", "Sole custody: father"), opt("Outro responsável legal", "Other legal guardian")] },
+        {
+          id: "mora_com",
+          type: "radio",
+          label: t("O(a) estudante mora com", "The student lives with"),
+          required: true,
+          options: [
+            opt("Mãe e pai", "Mother and father"),
+            opt("Mãe", "Mother"),
+            opt("Pai", "Father"),
+            opt("Alterna entre as casas", "Alternates between homes"),
+            opt("Avós", "Grandparents"),
+            opt("Outro", "Other"),
+          ],
+        },
+        {
+          id: "pais_juntos",
+          type: "radio",
+          label: t("Os pais moram juntos?", "Do the parents live together?"),
+          required: true,
+          options: YES_NO,
+        },
+        {
+          id: "nova_uniao_pai",
+          type: "radio",
+          label: t(
+            "Existe nova união do pai?",
+            "Does the father have a new relationship?",
+          ),
+          options: YES_NO,
+          showIf: { field: "pais_juntos", in: ["Não"] },
+        },
+        {
+          id: "nova_uniao_mae",
+          type: "radio",
+          label: t(
+            "Existe nova união da mãe?",
+            "Does the mother have a new relationship?",
+          ),
+          options: YES_NO,
+          showIf: { field: "pais_juntos", in: ["Não"] },
+        },
+        {
+          id: "guarda",
+          type: "radio",
+          label: t("Como está definida a guarda?", "Custody arrangement"),
+          required: true,
+          options: [
+            opt("Pais vivem juntos", "Parents live together"),
+            opt("Guarda compartilhada", "Shared custody"),
+            opt("Guarda unilateral da mãe", "Sole custody: mother"),
+            opt("Guarda unilateral do pai", "Sole custody: father"),
+            opt("Outro responsável legal", "Other legal guardian"),
+          ],
+        },
         {
           id: "aviso_guarda",
           type: "info",
@@ -216,9 +757,36 @@ export const FORM1: FormDef = {
             "Note: even with sole custody, the school is required by law to inform both parents, whether or not they live with the student, about attendance and performance (LDB, art. 12, VII). That is why both parents' details are required. Any restriction on contact or pick-up will only be applied by the school upon a court decision, which must be attached below.",
           ),
         },
-        { id: "decisao_judicial", type: "radio", label: t("Existe decisão judicial que restrinja o contato de alguém com o estudante ou a retirada dele da escola?", "Is there a court decision restricting anyone's contact with the student or picking the student up?"), required: true, options: YES_NO },
-        { id: "restricao_quem", type: "long", label: t("Quem é a pessoa e qual é a restrição?", "Who is the person and what is the restriction?"), required: true, showIf: { field: "decisao_judicial", in: ["Sim"] } },
-        { id: "decisao_arquivo", type: "file", label: t("Anexe a decisão judicial (PDF ou foto)", "Attach the court decision (PDF or photo)"), required: true, showIf: { field: "decisao_judicial", in: ["Sim"] } },
+        {
+          id: "decisao_judicial",
+          type: "radio",
+          label: t(
+            "Existe decisão judicial que restrinja o contato de alguém com o estudante ou a retirada dele da escola?",
+            "Is there a court decision restricting anyone's contact with the student or picking the student up?",
+          ),
+          required: true,
+          options: YES_NO,
+        },
+        {
+          id: "restricao_quem",
+          type: "long",
+          label: t(
+            "Quem é a pessoa e qual é a restrição?",
+            "Who is the person and what is the restriction?",
+          ),
+          required: true,
+          showIf: { field: "decisao_judicial", in: ["Sim"] },
+        },
+        {
+          id: "decisao_arquivo",
+          type: "file",
+          label: t(
+            "Anexe a decisão judicial (PDF ou foto)",
+            "Attach the court decision (PDF or photo)",
+          ),
+          required: true,
+          showIf: { field: "decisao_judicial", in: ["Sim"] },
+        },
       ],
     },
   ],

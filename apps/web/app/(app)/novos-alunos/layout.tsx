@@ -31,6 +31,13 @@ export default async function NovosAlunosLayout({ children }: { children: ReactN
   const psy = user.role === "PSYCHOLOGIST";
 
   const items: TabItem[] = [
+    // Matrículas: o processo geral (fichas, documentos, anamnese…). A anamnese é uma etapa.
+    ...(admin || coord
+      ? ([
+          { href: "/novos-alunos/quadro", label: "Quadro de Matrículas", icon: "board" },
+          { href: "/novos-alunos/matriculas", label: "Fichas", icon: "enroll" },
+        ] as TabItem[])
+      : []),
     { href: "/novos-alunos", label: "Início", icon: "home" },
     { href: "/novos-alunos/agenda", label: "Agenda", icon: "agenda" },
     { href: "/novos-alunos/agendamentos", label: "Agendamentos", icon: "list" },

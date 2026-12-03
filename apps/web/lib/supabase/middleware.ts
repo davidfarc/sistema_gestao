@@ -49,7 +49,10 @@ export async function updateSession(request: NextRequest) {
     // Pesquisa de satisfação da reunião: link único enviado pelo WhatsApp.
     /^\/pesquisa\/[0-9a-f]{64}$/.test(path) ||
     // Fichas de matrícula: link único da família.
-    /^\/matricula\/[0-9a-f]{64}$/.test(path) ||
+    /^\/matricula\/[0-9a-f]{64}(\/estudante)?$/.test(path) ||
+    /^\/negociacao\/[0-9a-f]{64}(\/pdf)?$/.test(path) ||
+    // Documentos enviados pela família (o link vai no corpo do pedido).
+    path === "/api/matricula/familia-documento" ||
     // Manifesto do PWA: o navegador o busca sem os cookies de login.
     path === "/manifest.webmanifest" ||
     // Service worker das notificações: o navegador o rebusca por conta própria.

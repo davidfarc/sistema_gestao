@@ -166,6 +166,8 @@ export async function loadSigaStudents(base: string, token: string, askedYear?: 
 
 export interface SigaGuardian {
   studentId: string;
+  /** id do responsável no ActiveSoft. */
+  guardianId: string;
   slot: 1 | 2 | 3 | 4;
   name: string;
   /** "Filiação 1", "Filiação 2", "Responsável financeiro" ou "Responsável pedagógico". */
@@ -219,6 +221,7 @@ export async function loadSigaGuardians(base: string, token: string, studentIds:
       slot++;
       out.push({
         studentId,
+        guardianId: id,
         slot: slot as 1 | 2 | 3 | 4,
         name: str(r.nome),
         relation,

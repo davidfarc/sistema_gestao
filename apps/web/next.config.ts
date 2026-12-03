@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   // @ecco/core é consumido como código-fonte TS (imports com extensão .ts),
   // então o Next transpila o pacote em vez de exigir build separado.
   transpilePackages: ["@ecco/core"],
+  // Anexos das fichas de matrícula (até 10 MB) passam por server action; o
+  // padrão do Next é 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   // Prisma (Novos alunos): fica fora do bundle do Next; o OpenNext empacota a
   // versão para Workers (guia "Prisma ORM" do @opennextjs/cloudflare).
   // Supabase também fica fora do bundle do Next: dentro dele a biblioteca era

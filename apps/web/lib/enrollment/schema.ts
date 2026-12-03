@@ -63,7 +63,10 @@ export interface FormDef {
 export type Answers = Record<string, string | string[] | boolean | undefined>;
 
 export const t = (pt: string, en: string): Text => ({ pt, en });
-export const opt = (value: string, en?: string) => ({ value, label: t(value, en ?? value) });
+export const opt = (value: string, en?: string) => ({
+  value,
+  label: t(value, en ?? value),
+});
 
 export function visible(field: Field, answers: Answers): boolean {
   if (!field.showIf) return true;
@@ -73,7 +76,13 @@ export function visible(field: Field, answers: Answers): boolean {
 }
 
 const filled = (v: Answers[string]) =>
-  Array.isArray(v) ? v.length > 0 : typeof v === "boolean" ? v : typeof v === "string" ? v.trim() !== "" : false;
+  Array.isArray(v)
+    ? v.length > 0
+    : typeof v === "boolean"
+      ? v
+      : typeof v === "string"
+        ? v.trim() !== ""
+        : false;
 
 /** CPF com dígitos verificadores (11 dígitos). */
 export function validCpf(raw: string): boolean {
@@ -89,28 +98,47 @@ export function validCpf(raw: string): boolean {
 }
 
 /** Problemas de uma seção (campos visíveis e obrigatórios vazios, formatos inválidos). */
-export function sectionErrors(section: Section, answers: Answers, lang: Lang): { field: string; message: string }[] {
+export function sectionErrors(
+  section: Section,
+  answers: Answers,
+  lang: Lang,
+): { field: string; message: string }[] {
   const out: { field: string; message: string }[] = [];
   for (const f of section.fields) {
     if (f.type === "info" || f.derived || !visible(f, answers)) continue;
     const v = answers[f.id];
     if (f.required && !filled(v)) {
-      out.push({ field: f.id, message: lang === "pt" ? "Obrigatório" : "Required" });
+      out.push({
+        field: f.id,
+        message: lang === "pt" ? "Obrigatório" : "Required",
+      });
       continue;
     }
     if (typeof v !== "string" || !v.trim()) continue;
     if (f.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())) {
-      out.push({ field: f.id, message: lang === "pt" ? "E-mail inválido" : "Invalid e-mail" });
+      out.push({
+        field: f.id,
+        message: lang === "pt" ? "E-mail inválido" : "Invalid e-mail",
+      });
     }
     if (f.type === "phone" && v.replace(/\D/g, "").length < 10) {
-      out.push({ field: f.id, message: lang === "pt" ? "Telefone com DDD" : "Phone with area code" });
+      out.push({
+        field: f.id,
+        message: lang === "pt" ? "Telefone com DDD" : "Phone with area code",
+      });
     }
     if (f.type === "cep" && v.replace(/\D/g, "").length !== 8) {
-      out.push({ field: f.id, message: lang === "pt" ? "CEP com 8 dígitos" : "8-digit zip code" });
+      out.push({
+        field: f.id,
+        message: lang === "pt" ? "CEP com 8 dígitos" : "8-digit zip code",
+      });
     }
     // CPF brasileiro conferido; passaporte (com letras) passa.
     if (f.type === "cpf" && /^[\d.\-\s]+$/.test(v) && !validCpf(v)) {
-      out.push({ field: f.id, message: lang === "pt" ? "CPF inválido" : "Invalid CPF" });
+      out.push({
+        field: f.id,
+        message: lang === "pt" ? "CPF inválido" : "Invalid CPF",
+      });
     }
   }
   return out;
@@ -119,6 +147,13 @@ export function sectionErrors(section: Section, answers: Answers, lang: Lang): {
 /** Só as respostas das perguntas visíveis (o que ficou escondido por condição não vai). */
 export function cleanAnswers(sections: Section[], answers: Answers): Answers {
   const out: Answers = {};
-  for (const s of sections) for (const f of s.fields) if (f.type !== "info" && visible(f, answers) && answers[f.id] !== undefined) out[f.id] = answers[f.id];
+  for (const s of sections)
+    for (const f of s.fields)
+      if (
+        f.type !== "info" &&
+        visible(f, answers) &&
+        answers[f.id] !== undefined
+      )
+        out[f.id] = answers[f.id];
   return out;
 }

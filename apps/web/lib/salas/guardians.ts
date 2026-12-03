@@ -28,13 +28,19 @@ export async function importGuardians(
     relation: g.relation,
     phone: g.phone,
     email: g.email,
+    guardian_key: g.guardianId,
     updated_at: startedAt,
   }));
   const db = createAdminClient();
+  let withKey = true; // guardian_key vem da 0077; sem ela, grava sem.
   for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await db
-      .from("student_guardian" as never)
-      .upsert(rows.slice(i, i + 500) as never, { onConflict: "organization_id,student_key,slot" });
+    const chunk = rows.slice(i, i + 500).map((r) => (withKey ? r : { ...r, guardian_key: undefined }));
+    const { error } = await db.from("student_guardian" as never).upsert(chunk as never, { onConflict: "organization_id,student_key,slot" });
+    if (error && withKey && error.message.includes("guardian_key")) {
+      withKey = false;
+      i -= 500;
+      continue;
+    }
     if (error) throw new Error(error.message.includes("student_guardian") ? "Falta aplicar a migration 0063." : error.message);
   }
   // O que não veio nesta importação (aluno que saiu, responsável removido) sai.
@@ -43,6 +49,10 @@ export async function importGuardians(
     .delete()
     .eq("organization_id", organizationId)
     .lt("updated_at", startedAt);
+
+  // Banco de Responsáveis (0077): sem a migration, só não sincroniza.
+  const { error: syncError } = await db.rpc("guardian_sync_activesoft" as never, { p_org: organizationId } as never);
+  if (syncError) console.error("banco de responsáveis:", syncError.message);
 
   const withPhone = new Set(guardians.filter((g) => g.phone).map((g) => g.studentId));
   return { guardians: rows.length, studentsWithoutPhone: current.filter((s) => !withPhone.has(s.id)).length };
