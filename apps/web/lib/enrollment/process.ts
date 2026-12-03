@@ -48,26 +48,36 @@ export const DOCS: TaskDef[] = [
 
 export const STAGES: StageDef[] = [
   {
-    id: "fichas",
-    label: "Fichas",
+    id: "negociacao",
+    label: "Negociação",
     tasks: [
       {
-        key: "ficha1",
-        label: "Ficha 1 (Cadastro de Matrícula) enviada",
-        auto: true,
-      },
-      {
-        key: "ficha2",
-        label: "Ficha 2 (Ficha do Estudante) enviada",
-        auto: true,
+        key: "negociacao",
+        label: "Ficha de negociação aceita",
+        doc: true,
+        optional: true,
+        hint: "Aceite eletrônico pelo link, ou anexe a ficha assinada à mão. Sem desconto: \"não se aplica\".",
       },
     ],
   },
   { id: "documentos", label: "Documentos", tasks: DOCS },
   {
+    id: "fichas",
+    label: "Fichas",
+    tasks: [
+      { key: "ficha1", label: "Ficha 1 (Cadastro de Matrícula) enviada", auto: true },
+      { key: "ficha2", label: "Ficha 2 (Ficha do Estudante) enviada", auto: true },
+    ],
+  },
+  {
+    id: "contrato",
+    label: "Contrato",
+    tasks: [{ key: "contrato", label: "Contrato emitido no ActiveSoft e enviado à família" }],
+  },
+  {
     id: "pagamento",
     label: "Pagamento",
-    tasks: [{ key: "pagamento", label: "Pagamento da matrícula confirmado" }],
+    tasks: [{ key: "pagamento", label: "1ª mensalidade paga" }],
   },
   {
     id: "anamnese",
@@ -78,12 +88,30 @@ export const STAGES: StageDef[] = [
     ],
   },
   {
+    id: "sondagem",
+    label: "Sondagem",
+    tasks: [
+      {
+        key: "sondagem",
+        label: "Sondagem (prova) realizada",
+        optional: true,
+        hint: "Só a partir do Fundamental. Na Educação Infantil fica \"não se aplica\" sozinha.",
+      },
+    ],
+  },
+  {
     id: "devolutiva",
     label: "Devolutiva",
     tasks: [{ key: "devolutiva", label: "Devolutiva feita à família" }],
   },
   { id: "concluido", label: "Concluído", tasks: [] },
 ];
+
+/** Envios das fichas + a turma (da Ficha 1 ou, antes dela, da negociação). */
+export function factsOf(submitted: Record<string, string> | null | undefined, ...turmas: unknown[]): Record<string, string> {
+  const turma = turmas.find((t) => typeof t === "string" && t.trim()) as string | undefined;
+  return { ...(submitted ?? {}), ...(turma ? { turma } : {}) };
+}
 
 export const STAGE_IDS = STAGES.map((s) => s.id);
 export const ALL_TASKS = STAGES.flatMap((s) => s.tasks);
@@ -98,7 +126,12 @@ export type TaskMap = Record<
   }
 >;
 
-/** Situação de uma tarefa: as fichas vêm do envio; o resto, do que a equipe marcou. */
+/**
+ * Situação de uma tarefa. `submitted` traz os envios das fichas
+ * (cadastro_matricula, ficha_estudante) e a turma ("turma"), quando se sabe.
+ * As fichas vêm do envio; a sondagem não se aplica na Educação Infantil; o
+ * resto, do que a equipe (ou o aceite da família) marcou.
+ */
 export function taskState(
   key: string,
   tasks: TaskMap,
@@ -107,6 +140,7 @@ export function taskState(
   if (key === "ficha1")
     return submitted.cadastro_matricula ? "feito" : "pendente";
   if (key === "ficha2") return submitted.ficha_estudante ? "feito" : "pendente";
+  if (key === "sondagem" && !tasks.sondagem && submitted.turma && !/^Junior\b/.test(submitted.turma)) return "na";
   return tasks[key]?.s ?? "pendente";
 }
 

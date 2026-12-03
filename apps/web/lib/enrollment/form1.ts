@@ -106,6 +106,10 @@ export const FORM1: FormDef = {
         { id: "termo_requerimento", type: "consent", label: t("Li e concordo com o requerimento acima", "I have read and agree to the request above"), required: true },
         { id: "termo_lgpd_texto", type: "info", label: TERMO_LGPD },
         { id: "termo_lgpd", type: "consent", label: t("Li e concordo", "I have read and agree"), required: true },
+        // Ficha de negociação (0079): o sistema põe "negociacao_status" e "negociacao_resumo" nas respostas.
+        { id: "negociacao_resumo", type: "text", derived: true, label: t("Negociação aceita pelo responsável financeiro", "Negotiation accepted by the financial guardian"), showIf: { field: "negociacao_status", in: ["aceita"] } },
+        { id: "ciencia_negociacao", type: "consent", label: t("Declaro ciência da negociação acima, incluindo as condições de validade anual, comportamento e desempenho escolar.", "I acknowledge the negotiation above, including the conditions on annual validity, behavior and school performance."), required: true, showIf: { field: "negociacao_status", in: ["aceita"] } },
+        { id: "aviso_negociacao", type: "info", label: t("A ficha de negociação ainda aguarda o aceite do responsável financeiro (link enviado por e-mail). A ficha só pode ser enviada depois desse aceite.", "The negotiation form is still waiting for the financial guardian's acceptance (link sent by e-mail). This form can only be submitted after that."), showIf: { field: "negociacao_status", in: ["enviada", "rascunho"] } },
         { id: "portugues", type: "radio", label: t("Como está o português do estudante?", "How is the student's Portuguese?"), required: true, options: [opt("Fluente", "Fluent"), opt("Em aprendizado", "Learning"), opt("Não fala", "Does not speak")] },
       ],
     },

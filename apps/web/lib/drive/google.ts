@@ -179,3 +179,81 @@ export const folderUrl = (id: string) =>
   `https://drive.google.com/drive/folders/${id}`;
 export const fileUrl = (id: string) =>
   `https://drive.google.com/file/d/${id}/view`;
+
+/**
+ * HTML → PDF pelo próprio Google: o HTML vira um Google Docs temporário
+ * (dentro de `parentId`), exportado como PDF e jogado na lixeira. Evita uma
+ * biblioteca de PDF no Worker (perto do limite de tamanho).
+ */
+export async function htmlToPdf(
+  html: string,
+  name: string,
+  parentId: string,
+): Promise<Uint8Array> {
+  const token = await accessToken();
+  const boundary = `ecco${crypto.randomUUID().replace(/-/g, "")}`;
+  const body =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+    JSON.stringify({
+      name: `${name} (temporário)`,
+      mimeType: "application/vnd.google-apps.document",
+      parents: [parentId],
+    }) +
+    `\r\n--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>\r\n--${boundary}--`;
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`,
+      },
+      body,
+      signal: AbortSignal.timeout(30_000),
+    },
+  );
+  const docId = await idOf(res, "documento");
+  try {
+    const pdf = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${docId}/export?mimeType=application/pdf`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (!pdf.ok) {
+      console.error(
+        "drive: exportar PDF HTTP",
+        pdf.status,
+        (await pdf.text()).slice(0, 200),
+      );
+      throw new Error("O Google Drive não gerou o PDF.");
+    }
+    return new Uint8Array(await pdf.arrayBuffer());
+  } finally {
+    await fetch(
+      `https://www.googleapis.com/drive/v3/files/${docId}?supportsAllDrives=true`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ trashed: true }),
+      },
+    ).catch(() => undefined);
+  }
+}
+
+/** Baixa um arquivo (para a família baixar o PDF dela pelo link). */
+export async function downloadFile(id: string): Promise<Uint8Array | null> {
+  const token = await accessToken();
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30_000),
+    },
+  );
+  return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+}

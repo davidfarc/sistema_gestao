@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { provisionAndGetActor } from "@/lib/actor";
-import {
-  createFolder,
-  driveConfigured,
-  ENROLLMENT_ROOT,
-  uploadFile,
-} from "@/lib/drive/google";
+import { driveConfigured, uploadFile } from "@/lib/drive/google";
+import { ensureStudentFolder } from "@/lib/enrollment/drive-folder";
 import { canManageEnrollment } from "@/lib/enrollment/access";
-import { ALL_TASKS, autoAdvance, type TaskMap } from "@/lib/enrollment/process";
+import { ALL_TASKS, autoAdvance, factsOf, type TaskMap } from "@/lib/enrollment/process";
 import type { Answers } from "@/lib/enrollment/schema";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -60,7 +56,7 @@ export async function POST(request: Request) {
   const { data } = await db
     .from("enrollment_process" as never)
     .select(
-      "id, stage, tasks, drive_folder_id, enrollment_child(data, submitted), enrollment_family(label)",
+      "id, stage, tasks, drive_folder_id, turma, enrollment_child(data, submitted), enrollment_family(label)",
     )
     .eq("id", id)
     .eq("organization_id", actor.organizationId as string)
@@ -70,6 +66,7 @@ export async function POST(request: Request) {
     stage: string;
     tasks: TaskMap;
     drive_folder_id: string;
+    turma: string;
     enrollment_child: {
       data: Record<string, Answers>;
       submitted: Record<string, string>;
@@ -94,18 +91,7 @@ export async function POST(request: Request) {
       .trim();
 
   try {
-    let folder = p.drive_folder_id;
-    if (!folder) {
-      const turma = typeof f1.turma === "string" ? f1.turma : "";
-      folder = await createFolder(
-        clean(`${student}${turma ? ` - ${turma}` : ""} (${p.id.slice(0, 6)})`),
-        ENROLLMENT_ROOT,
-      );
-      await db
-        .from("enrollment_process" as never)
-        .update({ drive_folder_id: folder } as never)
-        .eq("id", p.id);
-    }
+    const folder = await ensureStudentFolder(p, student, typeof f1.turma === "string" ? f1.turma : p.turma);
     const day = new Date()
       .toLocaleDateString("pt-BR", { timeZone: "America/Recife" })
       .replace(/\//g, "-");
@@ -137,7 +123,7 @@ export async function POST(request: Request) {
     const stage = autoAdvance(
       p.stage,
       tasks,
-      p.enrollment_child?.submitted ?? {},
+      factsOf(p.enrollment_child?.submitted, f1.turma, p.turma),
     );
     const now = new Date().toISOString();
     await db
@@ -149,6 +135,14 @@ export async function POST(request: Request) {
         ...(stage !== p.stage ? { moved_at: now } : {}),
       } as never)
       .eq("id", p.id);
+    if (key === "negociacao") {
+      // Ficha de negociação assinada à mão: a negociação em aberto vale como aceita.
+      await db
+        .from("enrollment_negotiation" as never)
+        .update({ status: "aceita", accepted_manual: true, accepted_at: now, pdf_file_id: fileId, updated_at: now } as never)
+        .eq("process_id", p.id)
+        .in("status", ["rascunho", "enviada"]);
+    }
     return NextResponse.json({ ok: true, stage, folder });
   } catch (e) {
     return NextResponse.json(

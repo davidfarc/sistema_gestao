@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import NegotiationPanel from "@/components/enrollment/NegotiationPanel";
 import { STAGES, type TaskState } from "@/lib/enrollment/process";
 import {
   archiveProcess,
@@ -319,6 +320,17 @@ function Detail({
                       </span>
                     )}
                   </h3>
+                  {s.id === "negociacao" && (
+                    <div className="mb-2">
+                      <NegotiationPanel
+                        processId={d.id}
+                        onChanged={() => {
+                          reload();
+                          onChanged();
+                        }}
+                      />
+                    </div>
+                  )}
                   <ul className="space-y-1">
                     {s.tasks.map((t) => {
                       const st = d.tasks[t.key] ?? {

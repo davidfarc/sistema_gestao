@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireEnrollmentActor } from "./access";
 import {
   ALL_TASKS,
+  factsOf,
   autoAdvance,
   pendingBehind,
   STAGE_IDS,
@@ -56,6 +57,7 @@ interface Row {
   stage: string;
   tasks: TaskMap;
   drive_folder_id: string;
+  turma?: string;
   moved_at: string;
   enrollment_family: { label: string; token: string; data: Answers } | null;
   enrollment_child: {
@@ -65,7 +67,7 @@ interface Row {
 }
 
 const SELECT =
-  "id, family_id, child_id, stage, tasks, drive_folder_id, moved_at, enrollment_family(label, token, data), enrollment_child(data, submitted)";
+  "id, family_id, child_id, stage, tasks, drive_folder_id, turma, moved_at, enrollment_family(label, token, data), enrollment_child(data, submitted)";
 const MISSING =
   "O Quadro de Matrículas ainda não está ativo (falta aplicar a migration 0078).";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -75,7 +77,7 @@ function toCard(r: Row): ProcessCard {
   const kid = r.enrollment_child?.data ?? {};
   const f1 = kid.cadastro_matricula ?? {};
   const f2 = kid.ficha_estudante ?? {};
-  const submitted = r.enrollment_child?.submitted ?? {};
+  const submitted = factsOf(r.enrollment_child?.submitted, f1.turma, r.turma);
   const tasks = r.tasks ?? {};
   const docs = STAGES.find((s) => s.id === "documentos")!.tasks;
   return {
@@ -136,7 +138,7 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
   const actor = await requireEnrollmentActor();
   const r = await load(id, actor.organizationId as string);
   if (!r) return null;
-  const submitted = r.enrollment_child?.submitted ?? {};
+  const submitted = factsOf(r.enrollment_child?.submitted, r.enrollment_child?.data?.cadastro_matricula?.turma, r.turma);
   const tasks: ProcessDetail["tasks"] = {};
   for (const t of ALL_TASKS) {
     const v = r.tasks?.[t.key];
@@ -205,7 +207,7 @@ export async function setTask(
   const stage =
     state === "pendente"
       ? r.stage
-      : autoAdvance(r.stage, tasks, r.enrollment_child?.submitted ?? {});
+      : autoAdvance(r.stage, tasks, factsOf(r.enrollment_child?.submitted, r.enrollment_child?.data?.cadastro_matricula?.turma, r.turma));
   const now = new Date().toISOString();
   const { error } = await createAdminClient()
     .from("enrollment_process" as never)
