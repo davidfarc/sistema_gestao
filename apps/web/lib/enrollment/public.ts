@@ -5,6 +5,7 @@ import { guardiansFromFicha1 } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
+import { advanceAfterSubmit } from "./process-auto";
 import { changedFields, currentEditor, logEdit } from "./log";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
@@ -183,6 +184,7 @@ export async function submitChild(
   if (error) return { ok: false, error: "Não foi possível enviar. Tente de novo." };
   await logEdit({ organizationId: f.organization_id, familyId: f.id, childId: c.id, formId, action: "envio", editor: await currentEditor() });
   if (formId === "cadastro_matricula") await guardiansFromFicha1(f.organization_id, c.id, answers);
+  await advanceAfterSubmit(c.id, { ...(c.submitted ?? {}), [formId]: now });
 
   // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
   const to = typeof answers.fam_email === "string" ? answers.fam_email.trim() : "";
