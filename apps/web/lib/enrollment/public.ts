@@ -4,6 +4,7 @@ import { sendMail } from "@/lib/anamnese/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
+import { changedFields, currentEditor, logEdit } from "./log";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
 /**
@@ -64,12 +65,15 @@ export async function saveFamily(token: string, formId: string, patch: Record<st
   const form = FORMS[formId];
   const f = await family(token);
   if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
-  const data = { ...(f.data ?? {}), ...pick(patch, fieldIds(form, "familia")) };
+  const picked = pick(patch, fieldIds(form, "familia"));
+  const data = { ...(f.data ?? {}), ...picked };
   const { error } = await createAdminClient()
     .from("enrollment_family" as never)
     .update({ data, updated_at: new Date().toISOString() } as never)
     .eq("id", f.id);
-  return error ? { ok: false, error: "Não foi possível salvar. Confira a internet." } : { ok: true };
+  if (error) return { ok: false, error: "Não foi possível salvar. Confira a internet." };
+  await logEdit({ organizationId: f.organization_id, familyId: f.id, formId, action: "edicao", fields: changedFields(f.data ?? {}, picked), editor: await currentEditor() });
+  return { ok: true };
 }
 
 async function child(familyId: string, childId: string) {
@@ -90,12 +94,17 @@ export async function saveChild(token: string, formId: string, childId: string, 
   const c = await child(f.id, childId);
   if (!c) return { ok: false, error: "Ficha não encontrada." };
   const current = c.data ?? {};
-  const data = { ...current, [formId]: { ...(current[formId] ?? {}), ...pick(patch, fieldIds(form, "crianca")) } };
+  const picked = pick(patch, fieldIds(form, "crianca"));
+  const data = { ...current, [formId]: { ...(current[formId] ?? {}), ...picked } };
   const { error } = await createAdminClient()
     .from("enrollment_child" as never)
     .update({ data, updated_at: new Date().toISOString() } as never)
     .eq("id", c.id);
-  return error ? { ok: false, error: "Não foi possível salvar. Confira a internet." } : { ok: true };
+  if (error) return { ok: false, error: "Não foi possível salvar. Confira a internet." };
+  // Compara com o que a pessoa via (inclui o que veio pré-preenchido da Ficha 1).
+  const before = formAnswers(formId, {}, current);
+  await logEdit({ organizationId: f.organization_id, familyId: f.id, childId: c.id, formId, action: "edicao", fields: changedFields(before, picked), editor: await currentEditor() });
+  return { ok: true };
 }
 
 /** Mais um filho na mesma família: só a parte da criança começa em branco. */
@@ -111,7 +120,9 @@ export async function addChild(token: string): Promise<Result<{ id: string }>> {
     .select("id")
     .single();
   if (error || !data) return { ok: false, error: "Não foi possível adicionar. Tente de novo." };
-  return { ok: true, id: (data as { id: string }).id };
+  const id = (data as { id: string }).id;
+  await logEdit({ organizationId: f.organization_id, familyId: f.id, childId: id, formId: "cadastro_matricula", action: "novo_filho", editor: await currentEditor() });
+  return { ok: true, id };
 }
 
 const DOC_TYPES: Record<string, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp" };
@@ -169,6 +180,7 @@ export async function submitChild(
     } as never)
     .eq("id", c.id);
   if (error) return { ok: false, error: "Não foi possível enviar. Tente de novo." };
+  await logEdit({ organizationId: f.organization_id, familyId: f.id, childId: c.id, formId, action: "envio", editor: await currentEditor() });
 
   // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
   const to = typeof answers.fam_email === "string" ? answers.fam_email.trim() : "";

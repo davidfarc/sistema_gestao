@@ -11,12 +11,14 @@ import { sendEnrollmentLink } from "@/lib/meta/actions";
 import {
   createFamily,
   familyDetail,
+  familyHistory,
   familyLink,
   listFamilies,
   searchAnamnese,
   type AnamneseHit,
   type FamilyDetail,
   type FamilyRow,
+  type HistoryRow,
 } from "@/lib/enrollment/staff";
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Recife" });
@@ -314,6 +316,7 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
           docs={d.docs}
         />
       ))}
+      <History familyId={familyId} />
     </section>
   );
 }
@@ -368,6 +371,52 @@ function ChildAnswers({
             </div>
           );
         })}
+      </div>
+    </details>
+  );
+}
+
+const ACTION: Record<HistoryRow["action"], string> = {
+  criacao: "criou a ficha",
+  edicao: "editou",
+  envio: "enviou a ficha",
+  novo_filho: "adicionou um filho",
+};
+
+/** Histórico de edições: quem, quando e quais campos (só os nomes, sem os valores). */
+function History({ familyId }: { familyId: string }) {
+  const [rows, setRows] = useState<HistoryRow[] | null | undefined>(undefined);
+  const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Recife", dateStyle: "short", timeStyle: "short" });
+  return (
+    <details
+      className="rounded-lg border border-neutral-200"
+      onToggle={(e) => {
+        if ((e.target as HTMLDetailsElement).open) familyHistory(familyId).then(setRows).catch(() => setRows(null));
+      }}
+    >
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-primary">Histórico de edições</summary>
+      <div className="px-4 pb-4 text-sm">
+        {rows === undefined ? (
+          <p className="text-secondary">Carregando…</p>
+        ) : rows === null ? (
+          <p className="text-red-700">Histórico indisponível (falta aplicar a migration 0076).</p>
+        ) : rows.length === 0 ? (
+          <p className="text-secondary">Nenhuma edição registrada ainda.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {rows.map((r, i) => (
+              <li key={i} className="grid gap-0.5 border-b border-neutral-100 pb-2 last:border-0">
+                <span>
+                  <strong>{r.who}</strong> {ACTION[r.action]} · {r.form} · {r.child}
+                </span>
+                <span className="text-xs text-secondary">
+                  {r.startedAt !== r.at ? `${when(r.startedAt)} até ${when(r.at)}` : when(r.at)}
+                </span>
+                {r.fields.length > 0 && <span className="text-xs text-neutral-700">Campos: {r.fields.join(" · ")}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </details>
   );

@@ -854,6 +854,12 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > equipe (`?equipe=1`, só para quem tem `salas:manage`); deixa editar também a ficha já enviada, salvando
 > sozinho, sem repetir o envio nem o comprovante.
 
+> **03/12 (Fichas):** Ficha 2 (Ficha do Estudante) no ar em `/matricula/<token>/estudante`, com a
+> identificação pré-preenchida da Ficha 1; Matrículas com abas Ficha 1/Ficha 2. Termos oficiais do
+> Requerimento e LGPD na Ficha 1. Histórico de edições (migration `0076`): quem (família pelo link ou
+> usuário da equipe), quando e quais campos, sem os valores; mudanças seguidas em até 30 min viram uma
+> linha. Pendente: texto oficial do termo de transporte e retirada (Ficha 2).
+
 ### Banco
 
 | Migration | O que faz | Situação |

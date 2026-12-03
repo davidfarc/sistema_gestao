@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TURMAS } from "./form1";
 import { FORMS } from "./forms";
+import { logEdit } from "./log";
 import type { Answers } from "./schema";
 
 /**
@@ -139,6 +140,15 @@ export async function createFamily(input: {
     position: 0,
     data: { cadastro_matricula: child },
   } as never);
+  await logEdit({
+    organizationId: actor.organizationId as string,
+    familyId: id,
+    formId: "cadastro_matricula",
+    action: "criacao",
+    // O que veio da anamnese entra como preenchido pelo sistema.
+    fields: [...Object.keys(family), ...Object.keys(child)],
+    editor: { kind: "equipe", userId: actor.userId as string },
+  });
   return { ok: true, id, link: linkOf(token) };
 }
 
@@ -204,4 +214,58 @@ export async function familyDetail(familyId: string, formId = "cadastro_matricul
     }
   }
   return { label: fam.label, family: fam.data ?? {}, children, docs };
+}
+
+export interface HistoryRow {
+  at: string;
+  startedAt: string;
+  who: string;
+  action: "criacao" | "edicao" | "envio" | "novo_filho";
+  form: string;
+  child: string;
+  fields: string[];
+}
+
+/** Histórico de edições da família (quem, quando, quais campos), mais recente primeiro. */
+export async function familyHistory(familyId: string): Promise<HistoryRow[] | null> {
+  const actor = await requireActor("salas:manage");
+  const db = createAdminClient();
+  const { data, error } = await db
+    .from("enrollment_edit_log" as never)
+    .select("at, started_at, action, form_id, child_id, editor_kind, editor_name, fields")
+    .eq("family_id", familyId)
+    .eq("organization_id", actor.organizationId as string)
+    .order("at", { ascending: false })
+    .limit(200);
+  if (error) return null; // migration 0076 ainda não aplicada
+  const { data: kids } = await db.from("enrollment_child" as never).select("id, position, data").eq("family_id", familyId);
+  const childName = new Map(
+    ((kids ?? []) as unknown as { id: string; position: number; data: Record<string, Answers> }[]).map((k) => [
+      k.id,
+      String(k.data?.cadastro_matricula?.aluno_nome ?? "").split(" ")[0] || `Filho ${k.position + 1}`,
+    ]),
+  );
+  return ((data ?? []) as unknown as {
+    at: string;
+    started_at: string;
+    action: HistoryRow["action"];
+    form_id: string;
+    child_id: string | null;
+    editor_kind: string;
+    editor_name: string;
+    fields: string[];
+  }[]).map((r) => {
+    const form = FORMS[r.form_id];
+    const labels = new Map<string, string>();
+    for (const s of form?.sections ?? []) for (const f of s.fields) labels.set(f.id, f.label.pt);
+    return {
+      at: r.at,
+      startedAt: r.started_at,
+      who: r.editor_kind === "familia" ? "Família (pelo link)" : r.editor_kind === "sistema" ? "Sistema" : r.editor_name || "Equipe",
+      action: r.action,
+      form: r.form_id === "ficha_estudante" ? "Ficha 2" : "Ficha 1",
+      child: r.child_id ? (childName.get(r.child_id) ?? "") : "dados da família",
+      fields: (r.fields ?? []).map((f) => labels.get(f) ?? f),
+    };
+  });
 }
