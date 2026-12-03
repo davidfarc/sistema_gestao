@@ -37,13 +37,14 @@ function yesThen(id: string, label: Text, detail: Text, type: Field["type"] = "t
   ];
 }
 
-/**
- * Termo da Ficha de Rotina sobre transporte e retirada: "texto atual, sem
- * alteração". PENDENTE: a escola precisa enviar o texto oficial.
- */
+/** Termos da Ficha de Rotina (texto oficial da escola). */
+export const TERMO_ATUALIZACAO: Text = t(
+  "Estou ciente de que sou responsável pela atualização das informações a seguir e que qualquer alteração feita deverá ser informada ao gestor da vila e entrará em vigor após 48 horas úteis.",
+  "I understand that I am responsible for keeping the following information up to date and that any change must be reported to the school unit manager and will take effect after 48 business hours.",
+);
 export const TERMO_RETIRADA: Text = t(
-  "[Texto do termo de ciência sobre transporte e retirada das crianças, a ser enviado pela secretaria.]",
-  "[Notice about school transport and child pick-up, to be provided by the school office.]",
+  "Estou ciente de que precisarei informar a gestão da vila, com antecedência, sobre qualquer eventual alteração no responsável pela retirada da criança. Tanto para autorização como para desautorização.",
+  "I understand that I must inform the school unit management in advance of any change in who picks up the child, both to authorize and to withdraw authorization.",
 );
 
 export const FORM2: FormDef = {
@@ -78,6 +79,8 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Retirada e emergência", "Pick-up and emergency"),
       fields: [
+        { id: "termo_atualizacao_texto", type: "info", label: TERMO_ATUALIZACAO },
+        { id: "termo_atualizacao", type: "consent", label: t("Li e estou ciente", "I have read and understood"), required: true },
         { id: "busca_principal", type: "text", label: t("Quem será o principal responsável por buscar a criança na escola? (nome e parentesco)", "Who will usually pick up the child? (name and relationship)"), required: true },
         { id: "autorizado_1", type: "text", label: t("Pessoa autorizada a buscar 1: nome, parentesco e celular", "Authorized person 1: name, relationship and mobile"), required: true },
         { id: "autorizado_2", type: "text", label: t("Pessoa autorizada a buscar 2", "Authorized person 2") },

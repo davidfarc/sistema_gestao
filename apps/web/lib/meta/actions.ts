@@ -1,6 +1,7 @@
 "use server";
 
 import { requireActor } from "@/lib/actor";
+import { requireEnrollmentActor } from "@/lib/enrollment/access";
 import { FORM_PATH } from "@/lib/enrollment/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -307,7 +308,7 @@ export async function sendEnrollmentLink(
   familyId: string,
   formId: "cadastro_matricula" | "ficha_estudante" = "cadastro_matricula",
 ): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data: f } = await db
     .from("enrollment_family" as never)

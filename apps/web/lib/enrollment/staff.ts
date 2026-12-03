@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 
-import { requireActor } from "@/lib/actor";
+import { requireEnrollmentActor } from "./access";
 import { prisma } from "@/lib/anamnese/db";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -41,7 +41,7 @@ const appUrl = () => (process.env.APP_URL ?? "https://gestao.eccoprime.com.br").
 const linkOf = (token: string) => `${appUrl()}/matricula/${token}`;
 
 export async function listFamilies(): Promise<FamilyRow[]> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data: fams } = await db
     .from("enrollment_family" as never)
@@ -67,7 +67,7 @@ export async function listFamilies(): Promise<FamilyRow[]> {
 
 /** Procura agendamentos de anamnese (nome do aluno ou do responsável) para aproveitar os dados. */
 export async function searchAnamnese(q: string): Promise<AnamneseHit[]> {
-  await requireActor("salas:manage");
+  await requireEnrollmentActor();
   const term = q.trim();
   if (term.length < 3) return [];
   const rows = await prisma.appointment.findMany({
@@ -93,7 +93,7 @@ export async function createFamily(input: {
   label: string;
   appointmentId?: string;
 }): Promise<{ ok: true; id: string; link: string } | { ok: false; error: string }> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   let label = input.label.trim();
   const family: Answers = {};
   const child: Answers = { ano_letivo: "2027" };
@@ -154,7 +154,7 @@ export async function createFamily(input: {
 
 /** Link da família (e mais 30 dias de prazo, se pedido). */
 export async function familyLink(familyId: string, renew = false): Promise<{ ok: true; link: string; expiresAt: string } | { ok: false; error: string }> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   if (renew) {
     await db
@@ -182,7 +182,7 @@ export interface FamilyDetail {
 }
 
 export async function familyDetail(familyId: string, formId = "cadastro_matricula"): Promise<FamilyDetail | null> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data: f } = await db
     .from("enrollment_family" as never)
@@ -228,7 +228,7 @@ export interface HistoryRow {
 
 /** Histórico de edições da família (quem, quando, quais campos), mais recente primeiro. */
 export async function familyHistory(familyId: string): Promise<HistoryRow[] | null> {
-  const actor = await requireActor("salas:manage");
+  const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data, error } = await db
     .from("enrollment_edit_log" as never)

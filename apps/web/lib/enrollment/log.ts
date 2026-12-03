@@ -3,6 +3,8 @@ import "server-only";
 import { provisionAndGetActor } from "@/lib/actor";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { canManageEnrollment } from "./access";
+
 import type { Answers } from "./schema";
 
 /**
@@ -16,8 +18,8 @@ export type Editor = { kind: "familia" | "equipe" | "sistema"; userId?: string; 
 /** Quem está salvando: um usuário logado da equipe (Gestão de Vila) ou a família pelo link. */
 export async function currentEditor(): Promise<Editor> {
   const actor = await provisionAndGetActor().catch(() => null);
-  if (!actor?.permissions.has("salas:manage")) return { kind: "familia" };
-  return { kind: "equipe", userId: actor.userId as string };
+  if (!canManageEnrollment(actor)) return { kind: "familia" };
+  return { kind: "equipe", userId: actor!.userId as string };
 }
 
 /** Campos cujo valor mudou de fato. */

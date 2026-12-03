@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { provisionAndGetActor } from "@/lib/actor";
+import { canManageEnrollment } from "@/lib/enrollment/access";
 import { FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { familyDetail } from "@/lib/enrollment/staff";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   const actor = await provisionAndGetActor();
-  if (!actor?.permissions.has("salas:manage")) return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
+  if (!canManageEnrollment(actor)) return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
   const url = new URL(request.url);
   const familyId = url.searchParams.get("familia") ?? "";
   const formId = url.searchParams.get("ficha") ?? "cadastro_matricula";

@@ -860,6 +860,18 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > usuário da equipe), quando e quais campos, sem os valores; mudanças seguidas em até 30 min viram uma
 > linha. Pendente: texto oficial do termo de transporte e retirada (Ficha 2).
 
+> **03/12 (Matrículas, arquitetura combinada com o David):** Matrículas saem de Gestão de Vila e viram o
+> primeiro submenu de Novos alunos (acesso: quem acessa Novos alunos; por transição, também quem tem Gestão
+> de Vila). Plano: (1) menu ✔; (2) Banco de Responsáveis em Gestão de Vila (pessoa + vínculo com aluno com
+> vários tipos: pai, mãe, legal, financeiro, pedagógico; fora de Gestão de Vila só aparece como busca ao
+> cadastrar, com trava contra duplicidade por CPF/celular e confirmação forte por nome parecido; entra do
+> ActiveSoft e da Ficha 1); (3) Quadro de Matrículas, 1 card por aluno, etapas Fichas → Documentos
+> (checklist de 11 documentos) → Pagamento → Anamnese agendada → Devolutiva → Concluído; ordem editável;
+> (4) etapas NÃO lineares: o card pode avançar à mão e cada etapa tem situação própria (feita/pendente); a
+> automação marca a tarefa como feita e só empurra o card para frente, nunca para trás; pendências de
+> etapas puladas aparecem no card; (5) anamnese com irmãos opcional (só se mesmo horário/psicóloga);
+> (6) travas depois. Ficha 2: termos oficiais de atualização (48 h úteis) e de retirada.
+
 ### Banco
 
 | Migration | O que faz | Situação |
