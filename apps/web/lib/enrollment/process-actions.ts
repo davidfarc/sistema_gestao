@@ -37,7 +37,16 @@ export interface ProcessCard {
 }
 
 export interface ProcessDetail extends ProcessCard {
-  tasks: Record<string, { state: TaskState; at?: string; by?: string }>;
+  tasks: Record<
+    string,
+    {
+      state: TaskState;
+      at?: string;
+      by?: string;
+      files?: { url: string; name: string }[];
+    }
+  >;
+  folderUrl: string;
 }
 
 interface Row {
@@ -46,6 +55,7 @@ interface Row {
   child_id: string;
   stage: string;
   tasks: TaskMap;
+  drive_folder_id: string;
   moved_at: string;
   enrollment_family: { label: string; token: string; data: Answers } | null;
   enrollment_child: {
@@ -55,7 +65,7 @@ interface Row {
 }
 
 const SELECT =
-  "id, family_id, child_id, stage, tasks, moved_at, enrollment_family(label, token, data), enrollment_child(data, submitted)";
+  "id, family_id, child_id, stage, tasks, drive_folder_id, moved_at, enrollment_family(label, token, data), enrollment_child(data, submitted)";
 const MISSING =
   "O Quadro de Matrículas ainda não está ativo (falta aplicar a migration 0078).";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -140,9 +150,19 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
             ? submitted.ficha_estudante
             : undefined),
       by: v?.by,
+      files: v?.files?.map((f) => ({
+        name: f.name,
+        url: `https://drive.google.com/file/d/${f.id}/view`,
+      })),
     };
   }
-  return { ...toCard(r), tasks };
+  return {
+    ...toCard(r),
+    tasks,
+    folderUrl: r.drive_folder_id
+      ? `https://drive.google.com/drive/folders/${r.drive_folder_id}`
+      : "",
+  };
 }
 
 async function editorName(userId: string): Promise<string> {
@@ -177,6 +197,7 @@ export async function setTask(
   if (state === "pendente") delete tasks[key];
   else
     tasks[key] = {
+      ...tasks[key],
       s: state,
       at: new Date().toISOString(),
       by: await editorName(actor.userId as string),

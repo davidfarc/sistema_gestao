@@ -94,8 +94,7 @@ export type TaskMap = Record<
     s: "feito" | "na";
     at?: string;
     by?: string;
-    file?: string;
-    fileName?: string;
+    files?: { id: string; name: string }[];
   }
 >;
 

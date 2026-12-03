@@ -239,7 +239,7 @@ export function EnrollmentApp({
             ))}
           </div>
         </div>
-        <h1 className="text-2xl text-white">{FORM.title[lang]}</h1>
+        <h1 className="text-2xl" style={{ color: "#fff" }}>{FORM.title[lang]}</h1>
         {step === 0 && !submittedAt && <p className="text-sm text-white/90">{FORM.opening[lang]}</p>}
       </header>
 

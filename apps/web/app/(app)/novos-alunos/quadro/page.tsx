@@ -6,6 +6,8 @@ import {
   AlertTriangle,
   Check,
   ExternalLink,
+  FolderOpen,
+  Paperclip,
   FileText,
   Minus,
   Plus,
@@ -286,6 +288,17 @@ function Detail({
                 </>
               )}
             </div>
+            {d.folderUrl && (
+              <a
+                href={d.folderUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mb-3 inline-flex items-center gap-1.5 text-sm text-primary underline"
+              >
+                <FolderOpen className="h-4 w-4" aria-hidden="true" /> Pasta do
+                aluno no Google Drive
+              </a>
+            )}
             {msg && (
               <p
                 role="status"
@@ -338,6 +351,17 @@ function Detail({
                                 {st.at ? ` em ${fmt(st.at)}` : ""}
                               </span>
                             )}
+                            {st.files?.map((f) => (
+                              <a
+                                key={f.url}
+                                href={f.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block truncate text-xs text-primary underline"
+                              >
+                                {f.name}
+                              </a>
+                            ))}
                           </span>
                           {t.auto ? (
                             <StateTag state={st.state} />
@@ -361,6 +385,18 @@ function Detail({
                               >
                                 <Check className="h-4 w-4" aria-hidden="true" />
                               </TaskButton>
+                              {t.doc && (
+                                <UploadButton
+                                  processId={d.id}
+                                  task={t.key}
+                                  label={t.label}
+                                  onDone={(m) => {
+                                    setMsg(m);
+                                    reload();
+                                    onChanged();
+                                  }}
+                                />
+                              )}
                               {t.optional && (
                                 <TaskButton
                                   label="Não se aplica"
@@ -459,5 +495,65 @@ function TaskButton({
     >
       {children}
     </button>
+  );
+}
+
+function UploadButton({
+  processId,
+  task,
+  label,
+  onDone,
+}: {
+  processId: string;
+  task: string;
+  label: string;
+  onDone: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label
+      title="Anexar ao Google Drive"
+      className={
+        busy
+          ? "cursor-wait rounded-lg border border-neutral-300 p-1.5 text-secondary opacity-50"
+          : "cursor-pointer rounded-lg border border-neutral-300 p-1.5 text-secondary hover:text-primary"
+      }
+    >
+      <Paperclip className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">Anexar {label}</span>
+      <input
+        type="file"
+        accept="application/pdf,image/*"
+        className="sr-only"
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          const fd = new FormData();
+          fd.set("process", processId);
+          fd.set("task", task);
+          fd.set("file", file);
+          const r: { ok?: boolean; error?: string } = await fetch(
+            "/api/matricula/documento",
+            {
+              method: "POST",
+              body: fd,
+            },
+          )
+            .then((x) => x.json() as Promise<{ ok?: boolean; error?: string }>)
+            .catch(() => ({
+              error: "Não foi possível enviar. Tente de novo.",
+            }));
+          setBusy(false);
+          onDone(
+            r.ok
+              ? `${label}: enviado para a pasta do aluno no Drive.`
+              : (r.error ?? "Erro ao enviar."),
+          );
+        }}
+      />
+    </label>
   );
 }
