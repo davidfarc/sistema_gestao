@@ -872,6 +872,8 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 > etapas puladas aparecem no card; (5) anamnese com irmãos opcional (só se mesmo horário/psicóloga);
 > (6) travas depois. Ficha 2: termos oficiais de atualização (48 h úteis) e de retirada.
 
+- **Banco de Responsáveis (03/12, migration 0077).** Tabelas `guardian` (pessoa: nome, CPF, celular, e-mail; pode não ter aluno), `student` (aluno do ActiveSoft ou da matrícula) e `guardian_student` (papéis por ligação, vários: pai, mãe, responsável legal, financeiro, pedagógico). Fontes: a sincronização do ActiveSoft (`guardian_sync_activesoft`, chamada depois de cada importação; casa pelo id do responsável no ActiveSoft, guardado em `student_guardian.guardian_key`) e a Ficha 1 enviada (mãe, pai e financeiro, com os papéis tirados da guarda e de "quem é o financeiro"). Nada é apagado: aluno que sai do ActiveSoft fica inativo. Tela em Gestão de Vila → Responsáveis (busca por nome, aluno, celular ou CPF; filtro por papel; edição; papéis por aluno; ligar a aluno; arquivar). Quem não tem Gestão de Vila usa o banco só pelo autocompletar (`GuardianPicker`, hoje em Novos alunos → Matrículas → Nova ficha), com celular mascarado. Trava de duplicidade: CPF ou celular repetido bloqueia (com "usar este cadastro"); nome parecido exige marcar "é outra pessoa".
+
 ### Banco
 
 | Migration | O que faz | Situação |

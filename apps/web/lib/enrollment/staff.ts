@@ -92,6 +92,7 @@ function matchTurma(raw: string | null | undefined): string {
 export async function createFamily(input: {
   label: string;
   appointmentId?: string;
+  guardianId?: string;
 }): Promise<{ ok: true; id: string; link: string } | { ok: false; error: string }> {
   const actor = await requireEnrollmentActor();
   let label = input.label.trim();
@@ -112,6 +113,22 @@ export async function createFamily(input: {
       const turma = matchTurma(a.studentClass);
       if (turma) child.turma = turma;
       if (!label) label = `${a.studentName} (resp.: ${a.guardianName})`;
+    }
+  }
+  if (input.guardianId) {
+    // Responsável escolhido no Banco de Responsáveis (0077).
+    const { data } = await createAdminClient()
+      .from("guardian" as never)
+      .select("name, phone, email")
+      .eq("id", input.guardianId)
+      .eq("organization_id", actor.organizationId as string)
+      .maybeSingle();
+    const g = data as { name: string; phone: string; email: string } | null;
+    if (g) {
+      family.contato_nome = family.contato_nome || g.name;
+      family.fam_celular = family.fam_celular || g.phone;
+      family.fam_email = family.fam_email || g.email;
+      if (!label) label = `Família de ${g.name}`;
     }
   }
   if (!label) return { ok: false, error: "Dê um nome para identificar a família (ex.: Família Arcoverde)." };

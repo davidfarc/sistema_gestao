@@ -1,5 +1,6 @@
 "use client";
 
+import GuardianPicker, { type PickedGuardian } from "@/components/guardians/GuardianPicker";
 import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -138,6 +139,7 @@ function NewFamily({ onCreated }: { onCreated: (id: string) => void }) {
   const [hits, setHits] = useState<AnamneseHit[]>([]);
   const [picked, setPicked] = useState<AnamneseHit | null>(null);
   const [label, setLabel] = useState("");
+  const [guardian, setGuardian] = useState<PickedGuardian | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,8 +183,9 @@ function NewFamily({ onCreated }: { onCreated: (id: string) => void }) {
           </button>
         </p>
       )}
+      {!picked && <GuardianPicker label="Responsável da família (opcional)" onPick={setGuardian} />}
       <label className="grid gap-1.5 text-sm">
-        <span className="font-medium">Nome para identificar a família {picked ? "(opcional)" : ""}</span>
+        <span className="font-medium">Nome para identificar a família {picked || guardian ? "(opcional)" : ""}</span>
         <input id="rotulo-familia" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex.: Família Arcoverde" className="rounded-lg border border-neutral-300 px-3 py-2" />
       </label>
       {error && <p className="text-sm text-red-700">{error}</p>}
@@ -192,7 +195,7 @@ function NewFamily({ onCreated }: { onCreated: (id: string) => void }) {
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const r = await createFamily({ label, appointmentId: picked?.id }).catch(() => ({ ok: false as const, error: "Não foi possível criar." }));
+          const r = await createFamily({ label, appointmentId: picked?.id, guardianId: picked ? undefined : guardian?.id }).catch(() => ({ ok: false as const, error: "Não foi possível criar." }));
           setBusy(false);
           if (r.ok) onCreated(r.id);
           else setError(r.error);

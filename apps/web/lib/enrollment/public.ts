@@ -1,6 +1,7 @@
 "use server";
 
 import { sendMail } from "@/lib/anamnese/mail";
+import { guardiansFromFicha1 } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
@@ -181,6 +182,7 @@ export async function submitChild(
     .eq("id", c.id);
   if (error) return { ok: false, error: "Não foi possível enviar. Tente de novo." };
   await logEdit({ organizationId: f.organization_id, familyId: f.id, childId: c.id, formId, action: "envio", editor: await currentEditor() });
+  if (formId === "cadastro_matricula") await guardiansFromFicha1(f.organization_id, c.id, answers);
 
   // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
   const to = typeof answers.fam_email === "string" ? answers.fam_email.trim() : "";
