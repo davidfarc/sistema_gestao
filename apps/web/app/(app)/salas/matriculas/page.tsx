@@ -4,8 +4,9 @@ import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, Re
 import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
-import { derive } from "@/lib/enrollment/forms";
-import { visible, type Answers } from "@/lib/enrollment/schema";
+import { FORM2 } from "@/lib/enrollment/form2";
+import { FORM_PATH, FORMS, formAnswers } from "@/lib/enrollment/forms";
+import { visible, type Answers, type FormDef } from "@/lib/enrollment/schema";
 import { sendEnrollmentLink } from "@/lib/meta/actions";
 import {
   createFamily,
@@ -92,11 +93,18 @@ export default function MatriculasPage() {
                     <ul className="grid gap-0.5">
                       {r.children.map((c) => (
                         <li key={c.id} className="flex items-center gap-1.5">
-                          {c.submitted[FORM1.id] ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-700" aria-label="Enviada" />
-                          ) : (
-                            <span className="h-3.5 w-3.5 rounded-full border border-neutral-300" aria-label="Pendente" />
-                          )}
+                          {[FORM1, FORM2].map((fm, n) => (
+                            <span
+                              key={fm.id}
+                              title={`Ficha ${n + 1}: ${c.submitted[fm.id] ? "enviada" : "pendente"}`}
+                              className={
+                                "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-semibold " +
+                                (c.submitted[fm.id] ? "bg-emerald-100 text-emerald-800" : "border border-neutral-300 text-neutral-500")
+                              }
+                            >
+                              {n + 1}
+                            </span>
+                          ))}
                           {c.name || "Sem nome"} {c.turma && <span className="text-secondary">({c.turma})</span>}
                         </li>
                       ))}
@@ -200,6 +208,9 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
   const [link, setLink] = useState<{ link: string; expiresAt: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [wa, setWa] = useState<{ busy: boolean; msg?: { ok: boolean; text: string } }>({ busy: false });
+  const [formId, setFormId] = useState<string>(FORM1.id);
+  const form = FORMS[formId] ?? FORM1;
+  const formLink = link ? `${link.link}${FORM_PATH[formId] ?? ""}` : "";
 
   useEffect(() => {
     setD(null);
@@ -210,11 +221,11 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
   async function copy() {
     if (!link) return;
     try {
-      await navigator.clipboard.writeText(link.link);
+      await navigator.clipboard.writeText(formLink);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Copie o link:", link.link);
+      window.prompt("Copie o link:", formLink);
     }
   }
 
@@ -224,10 +235,29 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
     <section className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg text-primary">{d.label}</h2>
+        <div role="tablist" aria-label="Ficha" className="flex rounded-lg border border-neutral-300 p-0.5 text-sm">
+          {[FORM1, FORM2].map((fm, n) => (
+            <button
+              key={fm.id}
+              type="button"
+              role="tab"
+              aria-selected={formId === fm.id}
+              onClick={() => {
+                setFormId(fm.id);
+                setWa({ busy: false });
+              }}
+              className={"min-h-9 rounded-md px-3 font-medium " + (formId === fm.id ? "bg-primary text-white" : "text-neutral-700")}
+            >
+              Ficha {n + 1} · {n === 0 ? "Cadastro" : "Estudante"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {link && (
             <a
-              href={`${link.link}?equipe=1`}
+              href={`${formLink}?equipe=1`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm"
@@ -236,7 +266,7 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
             </a>
           )}
           <button type="button" onClick={copy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm">
-            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />} {copied ? "Copiado" : "Copiar link da família"}
+            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />} {copied ? "Copiado" : "Copiar link desta ficha"}
           </button>
           <button
             type="button"
@@ -254,14 +284,14 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
             disabled={wa.busy}
             onClick={async () => {
               setWa({ busy: true });
-              const r = await sendEnrollmentLink(familyId).catch(() => ({ ok: false as const, error: "Não foi possível enviar." }));
+              const r = await sendEnrollmentLink(familyId, formId as "cadastro_matricula" | "ficha_estudante").catch(() => ({ ok: false as const, error: "Não foi possível enviar." }));
               setWa({ busy: false, msg: r.ok ? { ok: true, text: `Aceito pela Meta para ${r.to}. Se não chegar em alguns minutos, confira se esse é o WhatsApp da família.` } : { ok: false, text: r.error } });
             }}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" /> {wa.busy ? "Enviando…" : "Enviar pelo WhatsApp"}
           </button>
-          <a href={`/api/matricula/export?familia=${familyId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm">
+          <a href={`/api/matricula/export?familia=${familyId}&ficha=${formId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm">
             <Download className="h-4 w-4" aria-hidden="true" /> Baixar dados (JSON)
           </a>
         </div>
@@ -275,13 +305,32 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
       )}
 
       {d.children.map((c, i) => (
-        <ChildAnswers key={c.id} title={`Filho ${i + 1}`} answers={derive({ ...d.family, ...c.data })} submittedAt={c.submitted[FORM1.id]} docs={d.docs} />
+        <ChildAnswers
+          key={`${formId}-${c.id}`}
+          title={`Filho ${i + 1}`}
+          form={form}
+          answers={formAnswers(formId, d.family, c.allData)}
+          submittedAt={c.submitted[formId]}
+          docs={d.docs}
+        />
       ))}
     </section>
   );
 }
 
-function ChildAnswers({ title, answers, submittedAt, docs }: { title: string; answers: Answers; submittedAt?: string; docs: FamilyDetail["docs"] }) {
+function ChildAnswers({
+  title,
+  form,
+  answers,
+  submittedAt,
+  docs,
+}: {
+  title: string;
+  form: FormDef;
+  answers: Answers;
+  submittedAt?: string;
+  docs: FamilyDetail["docs"];
+}) {
   const name = typeof answers.aluno_nome === "string" && answers.aluno_nome ? answers.aluno_nome : title;
   const show = (v: Answers[string]) => (Array.isArray(v) ? v.join(", ") : v === true ? "Sim" : v === false ? "Não" : (v ?? ""));
   return (
@@ -290,7 +339,7 @@ function ChildAnswers({ title, answers, submittedAt, docs }: { title: string; an
         {name} · {submittedAt ? `enviada em ${fmt(submittedAt)}` : "ainda não enviada (o que já foi preenchido aparece abaixo)"}
       </summary>
       <div className="grid gap-4 px-4 pb-4">
-        {FORM1.sections.map((s) => {
+        {form.sections.map((s) => {
           const items = s.fields.filter((f) => f.type !== "info" && visible(f, answers) && show(answers[f.id]) !== "");
           if (!items.length) return null;
           return (

@@ -166,7 +166,7 @@ export async function familyLink(familyId: string, renew = false): Promise<{ ok:
 export interface FamilyDetail {
   label: string;
   family: Answers;
-  children: { id: string; data: Answers; submitted: Record<string, string> }[];
+  children: { id: string; data: Answers; allData: Record<string, Answers>; submitted: Record<string, string> }[];
   /** Documentos anexados: link temporário (10 minutos). */
   docs: Record<string, { name: string; url: string }>;
 }
@@ -186,6 +186,7 @@ export async function familyDetail(familyId: string, formId = "cadastro_matricul
   const children = ((kids ?? []) as unknown as { id: string; data: Record<string, Answers>; submitted: Record<string, string> }[]).map((k) => ({
     id: k.id,
     data: k.data?.[formId] ?? {},
+    allData: k.data ?? {},
     submitted: k.submitted ?? {},
   }));
   const docs: FamilyDetail["docs"] = {};

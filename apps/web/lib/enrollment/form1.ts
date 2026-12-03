@@ -73,13 +73,10 @@ function parent(p: "mae" | "pai", who: Text): Field[] {
 const OUTRO_FIN = { field: "fin_quem", in: ["Outra pessoa"] };
 const UNILATERAL = { field: "guarda", in: ["Guarda unilateral da mãe", "Guarda unilateral do pai", "Outro responsável legal"] };
 
-/**
- * Texto do termo do Requerimento: "texto atual, sem alteração". PENDENTE: a
- * escola precisa enviar o texto oficial; até lá aparece este aviso.
- */
+/** Texto oficial do termo do Requerimento (do formulário atual da escola). */
 export const TERMO_REQUERIMENTO: Text = t(
-  "[Texto do termo de consentimento do Requerimento de Matrícula, a ser enviado pela secretaria.]",
-  "[Enrollment request consent text, to be provided by the school office.]",
+  "Requeiro minha matrícula nesta unidade de ensino educacional, declarando aceitar as disposições expressas no regimento e me responsabilizando pela autenticidade dos documentos entregues no ato!",
+  "I request enrollment at this educational institution, declaring that I accept the provisions set out in its bylaws and taking responsibility for the authenticity of the documents submitted.",
 );
 
 export const TERMO_LGPD: Text = t(
@@ -106,9 +103,9 @@ export const FORM1: FormDef = {
       title: t("Termo e idioma", "Terms and language"),
       fields: [
         { id: "termo_requerimento_texto", type: "info", label: TERMO_REQUERIMENTO },
-        { id: "termo_requerimento", type: "consent", label: t("Li e concordo com o termo de consentimento descrito acima", "I have read and agree to the consent terms above"), required: true },
+        { id: "termo_requerimento", type: "consent", label: t("Li e concordo com o requerimento acima", "I have read and agree to the request above"), required: true },
         { id: "termo_lgpd_texto", type: "info", label: TERMO_LGPD },
-        { id: "termo_lgpd", type: "consent", label: t("Li e concordo com o tratamento dos dados pessoais, incluindo dados de saúde", "I have read and agree to the processing of personal data, including health data"), required: true },
+        { id: "termo_lgpd", type: "consent", label: t("Li e concordo", "I have read and agree"), required: true },
         { id: "portugues", type: "radio", label: t("Como está o português do estudante?", "How is the student's Portuguese?"), required: true, options: [opt("Fluente", "Fluent"), opt("Em aprendizado", "Learning"), opt("Não fala", "Does not speak")] },
       ],
     },
@@ -130,7 +127,7 @@ export const FORM1: FormDef = {
         { id: "idiomas_casa", type: "checks", label: t("Quais idiomas são falados em casa?", "Which languages are spoken at home?"), required: true, options: [opt("Português", "Portuguese"), opt("English"), opt("Outro", "Other")] },
         { id: "idiomas_outro", type: "text", label: t("Qual outro idioma?", "Which other language?"), showIf: { field: "idiomas_casa", in: ["Outro"] } },
         { id: "aluno_cpf", type: "cpf", label: t("CPF (ou passaporte, se estrangeiro)", "CPF or passport"), required: true },
-        { id: "registro_nascimento", type: "text", label: t("Registro de nascimento", "Birth registration number"), required: true },
+        { id: "registro_nascimento", type: "text", label: t("Registro de nascimento (localizado na certidão de nascimento)", "Birth registration number (found on the birth certificate)"), required: true },
         { id: "registro_livro", type: "text", label: t("Livro", "Book") },
         { id: "registro_folha", type: "text", label: t("Folha", "Page") },
         { id: "registro_cartorio", type: "text", label: t("Cartório de registro", "Registry office") },

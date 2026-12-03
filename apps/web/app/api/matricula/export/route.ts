@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { provisionAndGetActor } from "@/lib/actor";
-import { FORMS } from "@/lib/enrollment/forms";
+import { FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { familyDetail } from "@/lib/enrollment/staff";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const registros = d.children.map((c) => ({
     crianca_id: c.id,
     enviada_em: c.submitted[formId] ?? null,
-    respostas: { ...d.family, ...c.data },
+    respostas: formAnswers(formId, d.family, c.allData),
   }));
   return new NextResponse(JSON.stringify({ familia: d.label, ficha: form.id, versao: form.version, rotulos: labels, registros }, null, 2), {
     headers: {

@@ -4,11 +4,9 @@ import { Check, ChevronLeft, ChevronRight, Loader2, Paperclip, Plus, Users } fro
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
+import { FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { addChild, saveChild, saveFamily, submitChild, uploadDoc, type FamilyView } from "@/lib/enrollment/public";
 import { sectionErrors, visible, type Answers, type Field, type Lang, type Section } from "@/lib/enrollment/schema";
-import { segmentOf } from "@/lib/enrollment/form1";
-
-const FORM = FORM1;
 type Child = FamilyView["children"][number];
 
 const UI = {
@@ -59,7 +57,20 @@ const UI = {
  * editar mesmo a ficha já enviada; as mudanças salvam sozinhas, sem reenviar o
  * comprovante para a família.
  */
-export function EnrollmentApp({ token, initial, staff = false }: { token: string; initial: FamilyView; staff?: boolean }) {
+export function EnrollmentApp({
+  token,
+  initial,
+  staff = false,
+  formId = FORM1.id,
+}: {
+  token: string;
+  initial: FamilyView;
+  staff?: boolean;
+  formId?: string;
+}) {
+  const FORM = FORMS[formId] ?? FORM1;
+  // Só a Ficha 1 cadastra filhos; a Ficha 2 é de quem já está matriculado.
+  const canAddChild = FORM.id === FORM1.id;
   const [lang, setLang] = useState<Lang>("pt");
   const [family, setFamily] = useState<Answers>(initial.family);
   const [children, setChildren] = useState<Child[]>(initial.children);
@@ -83,11 +94,7 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
   }, [children.length, token]);
 
   const child = children.find((c) => c.id === active) ?? null;
-  const childAnswers: Answers = child?.data[FORM.id] ?? {};
-  const answers: Answers = useMemo(() => {
-    const a = { ...family, ...childAnswers };
-    return { ...a, segmento: segmentOf(typeof a.turma === "string" ? a.turma : "") };
-  }, [family, childAnswers]);
+  const answers: Answers = useMemo(() => formAnswers(FORM.id, family, child?.data ?? {}), [FORM.id, family, child]);
   const sections = FORM.sections;
   const section = sections[step]!;
   const submittedAt = child?.submitted[FORM.id];
@@ -105,7 +112,7 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
       Object.keys(ch).length && active ? saveChild(token, FORM.id, active, ch) : Promise.resolve({ ok: true as const }),
     ]).catch(() => [{ ok: false as const, error: "" }]);
     setStatus(results.every((r) => r.ok) ? "saved" : "error");
-  }, [token, active]);
+  }, [token, active, FORM.id]);
 
   function set(field: Field, value: Answers[string]) {
     const level = section.level;
@@ -203,7 +210,7 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
   }
 
   const childName = (c: Child, i: number) => {
-    const n = c.data[FORM.id]?.aluno_nome;
+    const n = c.data[FORM.id]?.aluno_nome ?? c.data[FORM1.id]?.aluno_nome;
     return typeof n === "string" && n.trim() ? n.trim().split(" ")[0] : `${ui.child} ${i + 1}`;
   };
 
@@ -232,7 +239,7 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
             ))}
           </div>
         </div>
-        <h1 className="text-2xl">{FORM.title[lang]}</h1>
+        <h1 className="text-2xl text-white">{FORM.title[lang]}</h1>
         {step === 0 && !submittedAt && <p className="text-sm text-white/90">{FORM.opening[lang]}</p>}
       </header>
 
@@ -259,9 +266,9 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
               {childName(c, i)}
             </button>
           ))}
-          <button type="button" onClick={newChild} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-4 text-sm font-medium text-primary">
+          {canAddChild && <button type="button" onClick={newChild} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-4 text-sm font-medium text-primary">
             <Plus className="h-4 w-4" aria-hidden="true" /> {ui.addChild}
-          </button>
+          </button>}
         </nav>
       )}
 
@@ -271,7 +278,7 @@ export function EnrollmentApp({ token, initial, staff = false }: { token: string
             <Check className="h-5 w-5" aria-hidden="true" /> {ui.sent(new Date(submittedAt).toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { timeZone: "America/Recife" }))}
           </p>
           <p className="text-neutral-700">{FORM.closing[lang]}</p>
-          <p className="text-sm text-neutral-600">{ui.sentOther}</p>
+          {canAddChild && <p className="text-sm text-neutral-600">{ui.sentOther}</p>}
         </section>
       ) : child ? (
         <>
@@ -398,6 +405,7 @@ function FieldInput({
     <span className="font-medium text-neutral-900">
       {f.label[lang]}
       {f.required && <span className="text-red-700" aria-label={ui.required}> *</span>}
+      {f.help && <span className="mt-0.5 block text-sm font-normal text-neutral-600">{f.help[lang]}</span>}
     </span>
   );
 

@@ -3,7 +3,7 @@
 import { sendMail } from "@/lib/anamnese/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { derive, fieldIds, FORMS, sanitize } from "./forms";
+import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
 /**
@@ -146,7 +146,7 @@ export async function submitChild(
   if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
   const c = await child(f.id, childId);
   if (!c) return { ok: false, error: "Ficha não encontrada." };
-  const answers = derive({ ...(f.data ?? {}), ...((c.data ?? {})[formId] ?? {}) });
+  const answers = formAnswers(formId, f.data ?? {}, c.data ?? {});
 
   const problems = form.sections
     .map((s) => ({ id: s.id, fields: sectionErrors(s, answers, lang).map((e) => e.field) }))

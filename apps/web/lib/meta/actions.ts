@@ -1,6 +1,7 @@
 "use server";
 
 import { requireActor } from "@/lib/actor";
+import { FORM_PATH } from "@/lib/enrollment/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
@@ -356,7 +357,8 @@ export async function sendEnrollmentLink(
       responsavel: responsavel.split(" ")[0] ?? "",
       aluno: aluno.split(" ")[0] ?? "",
     },
-    buttonSuffix: fam.token,
+    // A Ficha 2 é o mesmo link da família com /estudante no fim.
+    buttonSuffix: `${fam.token}${FORM_PATH[formId] ?? ""}`,
     familyId,
     sentBy: actor.userId as string,
   });
