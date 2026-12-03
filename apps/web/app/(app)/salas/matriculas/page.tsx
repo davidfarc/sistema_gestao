@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download, FileText, Link2, MessageCircle, Plus, RefreshCw, Search } from "lucide-react";
+import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
@@ -225,6 +225,16 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg text-primary">{d.label}</h2>
         <div className="flex flex-wrap gap-2">
+          {link && (
+            <a
+              href={`${link.link}?equipe=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm"
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" /> Editar ficha
+            </a>
+          )}
           <button type="button" onClick={copy} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm">
             {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />} {copied ? "Copiado" : "Copiar link da família"}
           </button>

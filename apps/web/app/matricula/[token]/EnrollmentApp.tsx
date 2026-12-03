@@ -54,7 +54,12 @@ const UI = {
   },
 };
 
-export function EnrollmentApp({ token, initial }: { token: string; initial: FamilyView }) {
+/**
+ * staff: aberto pela equipe (Gestão de Vila → Matrículas → Editar ficha). Deixa
+ * editar mesmo a ficha já enviada; as mudanças salvam sozinhas, sem reenviar o
+ * comprovante para a família.
+ */
+export function EnrollmentApp({ token, initial, staff = false }: { token: string; initial: FamilyView; staff?: boolean }) {
   const [lang, setLang] = useState<Lang>("pt");
   const [family, setFamily] = useState<Answers>(initial.family);
   const [children, setChildren] = useState<Child[]>(initial.children);
@@ -204,6 +209,12 @@ export function EnrollmentApp({ token, initial }: { token: string; initial: Fami
 
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 pb-20 pt-6">
+      {staff && (
+        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Modo equipe:</strong> você está editando a ficha da família. Cada mudança é salva sozinha
+          {submittedAt ? " (a ficha já foi enviada; o envio e o comprovante não se repetem)" : ""}. Feche a aba quando terminar.
+        </p>
+      )}
       <header className="grid gap-3 rounded-2xl bg-gradient-to-br from-primary to-primary-high p-5 text-white">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium uppercase tracking-wide text-white/80">Escola Eccoprime</p>
@@ -254,7 +265,7 @@ export function EnrollmentApp({ token, initial }: { token: string; initial: Fami
         </nav>
       )}
 
-      {child && submittedAt ? (
+      {child && submittedAt && !staff ? (
         <section className="grid gap-3 rounded-2xl border border-neutral-200 bg-white p-6">
           <p className="flex items-center gap-2 text-lg font-semibold text-primary">
             <Check className="h-5 w-5" aria-hidden="true" /> {ui.sent(new Date(submittedAt).toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { timeZone: "America/Recife" }))}
@@ -303,6 +314,8 @@ export function EnrollmentApp({ token, initial }: { token: string; initial: Fami
               <button type="button" onClick={() => go(1)} className="inline-flex min-h-12 items-center gap-1 rounded-xl bg-primary px-5 font-semibold text-white">
                 {ui.next} <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
+            ) : staff && submittedAt ? (
+              <span className="inline-flex min-h-12 items-center text-sm text-neutral-600">{status === "saving" ? ui.saving : "Alterações salvas."}</span>
             ) : (
               <button type="button" onClick={send} disabled={sending} className="min-h-12 rounded-xl bg-primary px-5 font-semibold text-white disabled:opacity-60">
                 {sending ? ui.saving : ui.send}
