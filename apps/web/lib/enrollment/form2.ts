@@ -11,8 +11,16 @@ import { opt, t, type Field, type FormDef, type Text } from "./schema";
  */
 
 const YES_NO = [opt("Sim", "Yes"), opt("Não", "No")];
-const DAYS = [opt("Segunda", "Monday"), opt("Terça", "Tuesday"), opt("Quarta", "Wednesday"), opt("Quinta", "Thursday"), opt("Sexta", "Friday")];
-const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((x) => opt(x)).concat(opt("Não sei", "Don't know"));
+const DAYS = [
+  opt("Segunda", "Monday"),
+  opt("Terça", "Tuesday"),
+  opt("Quarta", "Wednesday"),
+  opt("Quinta", "Thursday"),
+  opt("Sexta", "Friday"),
+];
+const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+  .map((x) => opt(x))
+  .concat(opt("Não sei", "Don't know"));
 const PROFISSIONAIS = [
   opt("Fonoaudiólogo", "Speech therapist"),
   opt("Psicólogo", "Psychologist"),
@@ -22,7 +30,10 @@ const PROFISSIONAIS = [
   opt("Psicopedagogo", "Educational psychologist"),
   opt("Outro", "Other"),
 ];
-const ALGUM_PROFISSIONAL = { field: "acompanhamento", in: PROFISSIONAIS.map((p) => p.value) };
+const ALGUM_PROFISSIONAL = {
+  field: "acompanhamento",
+  in: PROFISSIONAIS.map((p) => p.value),
+};
 
 const RECEITA = t(
   "Sujeito à entrega prévia de receita médica válida à enfermaria.",
@@ -30,10 +41,22 @@ const RECEITA = t(
 );
 
 /** Pergunta Sim/Não com a pergunta de detalhe que aparece no "Sim". */
-function yesThen(id: string, label: Text, detail: Text, type: Field["type"] = "text", required = true): Field[] {
+function yesThen(
+  id: string,
+  label: Text,
+  detail: Text,
+  type: Field["type"] = "text",
+  required = true,
+): Field[] {
   return [
     { id, type: "radio", label, required: true, options: YES_NO },
-    { id: `${id}_qual`, type, label: detail, required, showIf: { field: id, in: ["Sim"] } },
+    {
+      id: `${id}_qual`,
+      type,
+      label: detail,
+      required,
+      showIf: { field: id, in: ["Sim"] },
+    },
   ];
 }
 
@@ -64,14 +87,59 @@ export const FORM2: FormDef = {
       id: "identificacao",
       level: "crianca",
       title: t("Identificação", "Identification"),
-      intro: t("Já vem preenchido do cadastro de matrícula. Confira e corrija se precisar.", "Already filled in from the enrollment form. Check and correct if needed."),
+      intro: t(
+        "Já vem preenchido do cadastro de matrícula. Confira e corrija se precisar.",
+        "Already filled in from the enrollment form. Check and correct if needed.",
+      ),
       fields: [
-        { id: "aluno_nome", type: "text", label: t("Nome do aluno(a)", "Student's name"), required: true },
-        { id: "aluno_nascimento", type: "date", label: t("Data de nascimento", "Date of birth"), required: true },
-        { id: "turma", type: "select", label: t("Turma", "Grade"), required: true, options: TURMAS.map((x) => opt(x)) },
-        { id: "segmento", type: "text", derived: true, label: t("Segmento (pela turma)", "Segment (from the grade)") },
-        { id: "prime", type: "radio", label: t("Participa do Prime (turno da tarde)?", "Attends Prime (afternoon)?"), required: true, options: [opt("Sim", "Yes"), opt("Não", "No"), opt("Ainda não sei", "Not sure yet")] },
-        { id: "resp_preenchimento", type: "text", label: t("Nome do responsável que está preenchendo", "Name of the guardian filling in"), required: true },
+        {
+          id: "aluno_nome",
+          type: "text",
+          label: t("Nome do aluno(a)", "Student's name"),
+          required: true,
+        },
+        {
+          id: "aluno_nascimento",
+          type: "date",
+          label: t("Data de nascimento", "Date of birth"),
+          required: true,
+        },
+        {
+          id: "turma",
+          type: "select",
+          label: t("Turma", "Grade"),
+          required: true,
+          options: TURMAS.map((x) => opt(x)),
+        },
+        {
+          id: "segmento",
+          type: "text",
+          derived: true,
+          label: t("Segmento (pela turma)", "Segment (from the grade)"),
+        },
+        {
+          id: "prime",
+          type: "radio",
+          label: t(
+            "Participa do Prime (turno da tarde)?",
+            "Attends Prime (afternoon)?",
+          ),
+          required: true,
+          options: [
+            opt("Sim", "Yes"),
+            opt("Não", "No"),
+            opt("Ainda não sei", "Not sure yet"),
+          ],
+        },
+        {
+          id: "resp_preenchimento",
+          type: "text",
+          label: t(
+            "Nome do responsável que está preenchendo",
+            "Name of the guardian filling in",
+          ),
+          required: true,
+        },
       ],
     },
     {
@@ -79,29 +147,117 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Retirada e emergência", "Pick-up and emergency"),
       fields: [
-        { id: "termo_atualizacao_texto", type: "info", label: TERMO_ATUALIZACAO },
-        { id: "termo_atualizacao", type: "consent", label: t("Li e estou ciente", "I have read and understood"), required: true },
-        { id: "busca_principal", type: "text", label: t("Quem será o principal responsável por buscar a criança na escola? (nome e parentesco)", "Who will usually pick up the child? (name and relationship)"), required: true },
-        { id: "autorizado_1", type: "text", label: t("Pessoa autorizada a buscar 1: nome, parentesco e celular", "Authorized person 1: name, relationship and mobile"), required: true },
-        { id: "autorizado_2", type: "text", label: t("Pessoa autorizada a buscar 2", "Authorized person 2") },
-        { id: "autorizado_3", type: "text", label: t("Pessoa autorizada a buscar 3", "Authorized person 3") },
-        { id: "autorizado_4", type: "text", label: t("Pessoa autorizada a buscar 4", "Authorized person 4") },
-        ...yesThen("transporte", t("O estudante utiliza transporte escolar?", "Does the student use school transport?"), t("Nome e celular do motorista ou da empresa", "Driver's or company's name and phone")),
-        { id: "emergencia_1", type: "text", label: t("Contato de emergência 1: nome (parentesco) e celular", "Emergency contact 1: name (relationship) and mobile"), required: true },
-        { id: "emergencia_2", type: "text", label: t("Contato de emergência 2: nome (parentesco) e celular", "Emergency contact 2: name (relationship) and mobile"), required: true },
+        {
+          id: "termo_atualizacao_texto",
+          type: "info",
+          label: TERMO_ATUALIZACAO,
+        },
+        {
+          id: "termo_atualizacao",
+          type: "consent",
+          label: t("Li e estou ciente", "I have read and understood"),
+          required: true,
+        },
+        {
+          id: "busca_principal",
+          type: "text",
+          label: t(
+            "Quem será o principal responsável por buscar a criança na escola? (nome e parentesco)",
+            "Who will usually pick up the child? (name and relationship)",
+          ),
+          required: true,
+        },
+        {
+          id: "autorizado_1",
+          type: "text",
+          label: t(
+            "Pessoa autorizada a buscar 1: nome, parentesco e celular",
+            "Authorized person 1: name, relationship and mobile",
+          ),
+          required: true,
+        },
+        {
+          id: "autorizado_2",
+          type: "text",
+          label: t("Pessoa autorizada a buscar 2", "Authorized person 2"),
+        },
+        {
+          id: "autorizado_3",
+          type: "text",
+          label: t("Pessoa autorizada a buscar 3", "Authorized person 3"),
+        },
+        {
+          id: "autorizado_4",
+          type: "text",
+          label: t("Pessoa autorizada a buscar 4", "Authorized person 4"),
+        },
+        ...yesThen(
+          "transporte",
+          t(
+            "O estudante utiliza transporte escolar?",
+            "Does the student use school transport?",
+          ),
+          t(
+            "Nome e celular do motorista ou da empresa",
+            "Driver's or company's name and phone",
+          ),
+        ),
+        {
+          id: "emergencia_1",
+          type: "text",
+          label: t(
+            "Contato de emergência 1: nome (parentesco) e celular",
+            "Emergency contact 1: name (relationship) and mobile",
+          ),
+          required: true,
+        },
+        {
+          id: "emergencia_2",
+          type: "text",
+          label: t(
+            "Contato de emergência 2: nome (parentesco) e celular",
+            "Emergency contact 2: name (relationship) and mobile",
+          ),
+          required: true,
+        },
         { id: "termo_retirada_texto", type: "info", label: TERMO_RETIRADA },
-        { id: "termo_retirada", type: "consent", label: t("Li e estou ciente", "I have read and understood"), required: true },
+        {
+          id: "termo_retirada",
+          type: "consent",
+          label: t("Li e estou ciente", "I have read and understood"),
+          required: true,
+        },
       ],
     },
     {
       id: "rotina",
       level: "crianca",
       title: t("Rotina", "Routine"),
-      intro: t("Marque os dias em que seu(sua) filho(a) estará na Eccoprime. Deixe em branco se não fica.", "Mark the days your child will be at Eccoprime. Leave blank if not applicable."),
+      intro: t(
+        "Marque os dias em que seu(sua) filho(a) estará na Eccoprime. Deixe em branco se não fica.",
+        "Mark the days your child will be at Eccoprime. Leave blank if not applicable.",
+      ),
       fields: [
-        { id: "rotina_almoco", type: "checks", label: t("Almoço", "Lunch"), options: DAYS },
-        { id: "rotina_prime", type: "checks", label: t("Prime", "Prime"), options: DAYS },
-        { id: "rotina_obs", type: "text", label: t("Alguma informação importante sobre a rotina?", "Any important information about the routine?") },
+        {
+          id: "rotina_almoco",
+          type: "checks",
+          label: t("Almoço", "Lunch"),
+          options: DAYS,
+        },
+        {
+          id: "rotina_prime",
+          type: "checks",
+          label: t("Prime", "Prime"),
+          options: DAYS,
+        },
+        {
+          id: "rotina_obs",
+          type: "text",
+          label: t(
+            "Alguma informação importante sobre a rotina?",
+            "Any important information about the routine?",
+          ),
+        },
       ],
     },
     {
@@ -109,39 +265,148 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Saúde", "Health"),
       fields: [
-        { id: "tipo_sanguineo", type: "select", label: t("Tipo sanguíneo", "Blood type"), required: true, options: BLOOD },
-        { id: "peso", type: "text", label: t("Peso atual", "Present weight"), required: true },
-        { id: "altura", type: "text", label: t("Altura atual", "Present height"), required: true },
-        { id: "parto", type: "radio", label: t("Parto", "Childbirth"), options: [opt("Normal"), opt("Cesárea", "C-section"), opt("Não sei", "Don't know")] },
-        { id: "medico", type: "text", label: t("Médico pediatra ou de referência (fone). Ex.: Paulo (81 99999-0000)", "Pediatrician or physician (phone)"), required: true },
-        { id: "dentista", type: "text", label: t("Dentista (fone)", "Dentist (phone)") },
-        { id: "alergico", type: "radio", label: t("É alérgico?", "Is the child allergic?"), required: true, options: YES_NO },
-        { id: "alergia_qual", type: "long", label: t("A quê?", "To what?"), required: true, showIf: { field: "alergico", in: ["Sim"] } },
+        {
+          id: "tipo_sanguineo",
+          type: "select",
+          label: t("Tipo sanguíneo", "Blood type"),
+          required: true,
+          options: BLOOD,
+        },
+        {
+          id: "peso",
+          type: "text",
+          label: t("Peso atual", "Present weight"),
+          required: true,
+        },
+        {
+          id: "altura",
+          type: "text",
+          label: t("Altura atual", "Present height"),
+          required: true,
+        },
+        {
+          id: "parto",
+          type: "radio",
+          label: t("Parto", "Childbirth"),
+          options: [
+            opt("Normal"),
+            opt("Cesárea", "C-section"),
+            opt("Não sei", "Don't know"),
+          ],
+        },
+        {
+          id: "medico",
+          type: "text",
+          label: t(
+            "Médico pediatra ou de referência (fone). Ex.: Paulo (81 99999-0000)",
+            "Pediatrician or physician (phone)",
+          ),
+          required: true,
+        },
+        {
+          id: "dentista",
+          type: "text",
+          label: t("Dentista (fone)", "Dentist (phone)"),
+        },
+        {
+          id: "alergico",
+          type: "radio",
+          label: t("É alérgico?", "Is the child allergic?"),
+          required: true,
+          options: YES_NO,
+        },
+        {
+          id: "alergia_qual",
+          type: "long",
+          label: t("A quê?", "To what?"),
+          required: true,
+          showIf: { field: "alergico", in: ["Sim"] },
+        },
         {
           id: "alergia_medicamento",
           type: "text",
-          label: t("Em caso de crise alérgica, não sendo localizados os pais ou responsáveis, qual medicamento/dose deverá ser ministrado?", "In case of an allergic reaction, if parents cannot be reached, which medicine/dose should be given?"),
+          label: t(
+            "Em caso de crise alérgica, não sendo localizados os pais ou responsáveis, qual medicamento/dose deverá ser ministrado?",
+            "In case of an allergic reaction, if parents cannot be reached, which medicine/dose should be given?",
+          ),
           help: RECEITA,
           required: true,
           showIf: { field: "alergico", in: ["Sim"] },
         },
-        ...yesThen("restricao_alimentar", t("Tem alguma restrição alimentar que não seja alergia (intolerância, opção da família, religião)?", "Any dietary restriction other than allergy (intolerance, family choice, religion)?"), t("Qual restrição e o que não pode ser servido?", "Which restriction, and what must not be served?"), "long"),
-        ...yesThen("problema_saude", t("Tem algum problema de saúde?", "Any health problem?"), t("Qual?", "Which one?")),
-        ...yesThen("medicamento", t("Toma algum medicamento?", "Does the child take any medicine?"), t("Qual?", "Which one?")),
-        ...yesThen("fratura", t("Já teve alguma fratura?", "Any fracture?"), t("Onde?", "Where?")),
-        ...yesThen("convulsoes", t("Já teve convulsões?", "Any seizures?"), t("Por quê?", "Why?")),
-        ...yesThen("cirurgia", t("Foi submetido a alguma cirurgia?", "Any surgery?"), t("Qual?", "Which one?")),
-        ...yesThen("restricao_fisica", t("Tem alguma restrição a atividade física?", "Any restriction on physical activity?"), t("Qual?", "Which one?")),
+        ...yesThen(
+          "restricao_alimentar",
+          t(
+            "Tem alguma restrição alimentar que não seja alergia (intolerância, opção da família, religião)?",
+            "Any dietary restriction other than allergy (intolerance, family choice, religion)?",
+          ),
+          t(
+            "Qual restrição e o que não pode ser servido?",
+            "Which restriction, and what must not be served?",
+          ),
+          "long",
+        ),
+        ...yesThen(
+          "problema_saude",
+          t("Tem algum problema de saúde?", "Any health problem?"),
+          t("Qual?", "Which one?"),
+        ),
+        ...yesThen(
+          "medicamento",
+          t("Toma algum medicamento?", "Does the child take any medicine?"),
+          t("Qual?", "Which one?"),
+        ),
+        ...yesThen(
+          "fratura",
+          t("Já teve alguma fratura?", "Any fracture?"),
+          t("Onde?", "Where?"),
+        ),
+        ...yesThen(
+          "convulsoes",
+          t("Já teve convulsões?", "Any seizures?"),
+          t("Por quê?", "Why?"),
+        ),
+        ...yesThen(
+          "cirurgia",
+          t("Foi submetido a alguma cirurgia?", "Any surgery?"),
+          t("Qual?", "Which one?"),
+        ),
+        ...yesThen(
+          "restricao_fisica",
+          t(
+            "Tem alguma restrição a atividade física?",
+            "Any restriction on physical activity?",
+          ),
+          t("Qual?", "Which one?"),
+        ),
         {
           id: "febre_medicamento",
           type: "text",
-          label: t("Em caso de febre alta, não sendo localizados os pais ou responsáveis, qual medicamento/dose deverá ser ministrado?", "In case of high fever, if parents cannot be reached, which medicine/dose should be given?"),
+          label: t(
+            "Em caso de febre alta, não sendo localizados os pais ou responsáveis, qual medicamento/dose deverá ser ministrado?",
+            "In case of high fever, if parents cannot be reached, which medicine/dose should be given?",
+          ),
           help: RECEITA,
           required: true,
         },
-        { id: "hospital", type: "text", label: t("Encaminhar para qual hospital?", "Which hospital should we take the child to?"), required: true },
-        ...yesThen("convenio", t("Possui convênio médico?", "Health insurance?"), t("Qual?", "Which one?")),
-        { id: "saude_outras", type: "long", label: t("Outras informações de saúde", "Other health information") },
+        {
+          id: "hospital",
+          type: "text",
+          label: t(
+            "Encaminhar para qual hospital?",
+            "Which hospital should we take the child to?",
+          ),
+          required: true,
+        },
+        ...yesThen(
+          "convenio",
+          t("Possui convênio médico?", "Health insurance?"),
+          t("Qual?", "Which one?"),
+        ),
+        {
+          id: "saude_outras",
+          type: "long",
+          label: t("Outras informações de saúde", "Other health information"),
+        },
       ],
     },
     {
@@ -149,11 +414,60 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Desenvolvimento e acompanhamento", "Development and support"),
       fields: [
-        { id: "necessidade_especial", type: "radio", label: t("É pessoa com necessidade especial?", "Does the child have special needs?"), required: true, options: [opt("Sim", "Yes"), opt("Não", "No"), opt("Em investigação", "Under investigation")] },
-        { id: "necessidade_qual", type: "text", label: t("Qual?", "Which one?"), required: true, showIf: { field: "necessidade_especial", in: ["Sim", "Em investigação"] } },
-        { id: "acompanhamento", type: "checks", label: t("A criança faz algum tipo de acompanhamento?", "Is the child seeing any therapist?"), required: true, options: [...PROFISSIONAIS, opt("Nenhum", "None")] },
-        { id: "profissionais", type: "long", label: t("Nome e telefone de cada profissional", "Name and phone of each professional"), required: true, showIf: ALGUM_PROFISSIONAL },
-        { id: "tratamento", type: "long", label: t("Que tipo de tratamento/acompanhamento já tem ou faz?", "What kind of treatment or support does the child have?"), required: true, showIf: ALGUM_PROFISSIONAL },
+        {
+          id: "necessidade_especial",
+          type: "radio",
+          label: t(
+            "É pessoa com necessidade especial?",
+            "Does the child have special needs?",
+          ),
+          required: true,
+          options: [
+            opt("Sim", "Yes"),
+            opt("Não", "No"),
+            opt("Em investigação", "Under investigation"),
+          ],
+        },
+        {
+          id: "necessidade_qual",
+          type: "text",
+          label: t("Qual?", "Which one?"),
+          required: true,
+          showIf: {
+            field: "necessidade_especial",
+            in: ["Sim", "Em investigação"],
+          },
+        },
+        {
+          id: "acompanhamento",
+          type: "checks",
+          label: t(
+            "A criança faz algum tipo de acompanhamento?",
+            "Is the child seeing any therapist?",
+          ),
+          required: true,
+          options: [...PROFISSIONAIS, opt("Nenhum", "None")],
+        },
+        {
+          id: "profissionais",
+          type: "long",
+          label: t(
+            "Nome e telefone de cada profissional",
+            "Name and phone of each professional",
+          ),
+          required: true,
+          showIf: ALGUM_PROFISSIONAL,
+        },
+        {
+          id: "tratamento",
+          type: "long",
+          label: t(
+            "Que tipo de tratamento/acompanhamento já tem ou faz?",
+            "What kind of treatment or support does the child have?",
+          ),
+          required: true,
+          showIf: ALGUM_PROFISSIONAL,
+        },
       ],
     },
     {
@@ -161,21 +475,125 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Família e estudante", "Family and student"),
       fields: [
-        { id: "religiao", type: "radio", label: t("A família tem religião?", "Does the family have a religion?"), options: YES_NO },
-        { id: "religiao_qual", type: "text", label: t("Qual?", "Which one?"), showIf: { field: "religiao", in: ["Sim"] } },
-        { id: "quem_cuida", type: "text", label: t("Se os pais trabalham, com quem fica a criança? (fone)", "If parents work, who looks after the child? (phone)"), required: true },
-        ...yesThen("outro_participa", t("Alguém mais participa da educação da criança?", "Does anybody else play an important role in the child's education?"), t("Quem?", "Who?")),
-        { id: "irmaos", type: "radio", label: t("A criança tem irmãos?", "Does the child have siblings?"), required: true, options: YES_NO },
-        { id: "irmao_1", type: "text", label: t("Irmão 1: nome, idade e escola", "Sibling 1: name, age and school"), required: true, showIf: { field: "irmaos", in: ["Sim"] } },
-        { id: "irmao_2", type: "text", label: t("Irmão 2: nome, idade e escola", "Sibling 2: name, age and school"), showIf: { field: "irmaos", in: ["Sim"] } },
-        { id: "irmao_3", type: "text", label: t("Irmão 3: nome, idade e escola", "Sibling 3: name, age and school"), showIf: { field: "irmaos", in: ["Sim"] } },
-        { id: "irmaos_relacao", type: "long", label: t("Como se relaciona com eles?", "How is the relationship with them?"), showIf: { field: "irmaos", in: ["Sim"] } },
-        { id: "tempo_livre", type: "long", label: t("O que o(a) estudante mais gosta de fazer no tempo livre?", "What does the student like doing in free time?") },
-        { id: "brincar", type: "text", label: t("Tem preferência por brincar de quê?", "What does the child prefer to play?") },
-        { id: "amigos_perto", type: "radio", label: t("Tem amigos perto de casa?", "Friends living nearby?"), options: YES_NO },
-        { id: "lazer", type: "text", label: t("Quanto tempo é reservado por dia para lazer?", "How much time a day is reserved for fun?") },
-        ...yesThen("esporte", t("Pratica algum esporte?", "Does the student practice any sports?"), t("Qual(is)?", "Which?")),
-        { id: "atividades_extras", type: "text", label: t("Que atividades extras faz durante a semana?", "Any extra activities during the week?") },
+        {
+          id: "religiao",
+          type: "radio",
+          label: t(
+            "A família tem religião?",
+            "Does the family have a religion?",
+          ),
+          options: YES_NO,
+        },
+        {
+          id: "religiao_qual",
+          type: "text",
+          label: t("Qual?", "Which one?"),
+          showIf: { field: "religiao", in: ["Sim"] },
+        },
+        {
+          id: "quem_cuida",
+          type: "text",
+          label: t(
+            "Se os pais trabalham, com quem fica a criança? (fone)",
+            "If parents work, who looks after the child? (phone)",
+          ),
+          required: true,
+        },
+        ...yesThen(
+          "outro_participa",
+          t(
+            "Alguém mais participa da educação da criança?",
+            "Does anybody else play an important role in the child's education?",
+          ),
+          t("Quem?", "Who?"),
+        ),
+        {
+          id: "irmaos",
+          type: "radio",
+          label: t("A criança tem irmãos?", "Does the child have siblings?"),
+          required: true,
+          options: YES_NO,
+        },
+        {
+          id: "irmao_1",
+          type: "text",
+          label: t(
+            "Irmão 1: nome, idade e escola",
+            "Sibling 1: name, age and school",
+          ),
+          required: true,
+          showIf: { field: "irmaos", in: ["Sim"] },
+        },
+        {
+          id: "irmao_2",
+          type: "text",
+          label: t(
+            "Irmão 2: nome, idade e escola",
+            "Sibling 2: name, age and school",
+          ),
+          showIf: { field: "irmaos", in: ["Sim"] },
+        },
+        {
+          id: "irmao_3",
+          type: "text",
+          label: t(
+            "Irmão 3: nome, idade e escola",
+            "Sibling 3: name, age and school",
+          ),
+          showIf: { field: "irmaos", in: ["Sim"] },
+        },
+        {
+          id: "irmaos_relacao",
+          type: "long",
+          label: t(
+            "Como se relaciona com eles?",
+            "How is the relationship with them?",
+          ),
+          showIf: { field: "irmaos", in: ["Sim"] },
+        },
+        {
+          id: "tempo_livre",
+          type: "long",
+          label: t(
+            "O que o(a) estudante mais gosta de fazer no tempo livre?",
+            "What does the student like doing in free time?",
+          ),
+        },
+        {
+          id: "brincar",
+          type: "text",
+          label: t(
+            "Tem preferência por brincar de quê?",
+            "What does the child prefer to play?",
+          ),
+        },
+        {
+          id: "amigos_perto",
+          type: "radio",
+          label: t("Tem amigos perto de casa?", "Friends living nearby?"),
+          options: YES_NO,
+        },
+        {
+          id: "lazer",
+          type: "text",
+          label: t(
+            "Quanto tempo é reservado por dia para lazer?",
+            "How much time a day is reserved for fun?",
+          ),
+        },
+        ...yesThen(
+          "esporte",
+          t("Pratica algum esporte?", "Does the student practice any sports?"),
+          t("Qual(is)?", "Which?"),
+        ),
+        {
+          id: "atividades_extras",
+          type: "text",
+          label: t(
+            "Que atividades extras faz durante a semana?",
+            "Any extra activities during the week?",
+          ),
+        },
       ],
     },
     {
@@ -183,12 +601,29 @@ export const FORM2: FormDef = {
       level: "crianca",
       title: t("Fechamento", "Closing"),
       fields: [
-        { id: "entrada_facil", type: "long", label: t("O que mais gostaria que soubéssemos para tornar mais fácil a entrada da criança na escola?", "What else would you like us to know to make the child's start at school smooth?") },
-        { id: "info_relevante", type: "long", label: t("Existe mais alguma informação que você ache relevante a escola estar ciente?", "Any other information you think the school should know?") },
+        {
+          id: "entrada_facil",
+          type: "long",
+          label: t(
+            "O que mais gostaria que soubéssemos para tornar mais fácil a entrada da criança na escola?",
+            "What else would you like us to know to make the child's start at school smooth?",
+          ),
+        },
+        {
+          id: "info_relevante",
+          type: "long",
+          label: t(
+            "Existe mais alguma informação que você ache relevante a escola estar ciente?",
+            "Any other information you think the school should know?",
+          ),
+        },
         {
           id: "declaracao",
           type: "consent",
-          label: t("Declaro que as informações desta ficha são verdadeiras e que avisarei a escola caso alguma mude ao longo do ano.", "I declare that the information in this form is true and that I will inform the school if any of it changes during the year."),
+          label: t(
+            "Declaro que as informações desta ficha são verdadeiras e que avisarei a escola caso alguma mude ao longo do ano.",
+            "I declare that the information in this form is true and that I will inform the school if any of it changes during the year.",
+          ),
           required: true,
         },
       ],

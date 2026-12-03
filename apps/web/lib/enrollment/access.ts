@@ -11,11 +11,15 @@ import { requireActor } from "@/lib/actor";
  */
 export function canManageEnrollment(actor: Actor | null | undefined): boolean {
   const p = actor?.permissions;
-  return Boolean(p && (p.has("novos:access") || p.has("novos:manage") || p.has("salas:manage")));
+  return Boolean(
+    p &&
+    (p.has("novos:access") || p.has("novos:manage") || p.has("salas:manage")),
+  );
 }
 
 export async function requireEnrollmentActor(): Promise<Actor> {
   const actor = await requireActor();
-  if (!canManageEnrollment(actor)) throw new ForbiddenError("Sem acesso às matrículas.");
+  if (!canManageEnrollment(actor))
+    throw new ForbiddenError("Sem acesso às matrículas.");
   return actor;
 }

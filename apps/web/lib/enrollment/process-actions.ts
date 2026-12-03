@@ -6,6 +6,7 @@ import { requireEnrollmentActor } from "./access";
 import {
   ALL_TASKS,
   factsOf,
+  fichasReleased,
   autoAdvance,
   pendingBehind,
   STAGE_IDS,
@@ -48,6 +49,7 @@ export interface ProcessDetail extends ProcessCard {
     }
   >;
   folderUrl: string;
+  released: { on: boolean; by?: string; at?: string; auto: boolean };
 }
 
 interface Row {
@@ -138,7 +140,11 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
   const actor = await requireEnrollmentActor();
   const r = await load(id, actor.organizationId as string);
   if (!r) return null;
-  const submitted = factsOf(r.enrollment_child?.submitted, r.enrollment_child?.data?.cadastro_matricula?.turma, r.turma);
+  const submitted = factsOf(
+    r.enrollment_child?.submitted,
+    r.enrollment_child?.data?.cadastro_matricula?.turma,
+    r.turma,
+  );
   const tasks: ProcessDetail["tasks"] = {};
   for (const t of ALL_TASKS) {
     const v = r.tasks?.[t.key];
@@ -164,6 +170,12 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
     folderUrl: r.drive_folder_id
       ? `https://drive.google.com/drive/folders/${r.drive_folder_id}`
       : "",
+    released: {
+      on: Boolean(r.tasks?.fichas_liberadas),
+      by: r.tasks?.fichas_liberadas?.by,
+      at: r.tasks?.fichas_liberadas?.at,
+      auto: fichasReleased(r.tasks ?? {}) && !r.tasks?.fichas_liberadas,
+    },
   };
 }
 
@@ -207,7 +219,15 @@ export async function setTask(
   const stage =
     state === "pendente"
       ? r.stage
-      : autoAdvance(r.stage, tasks, factsOf(r.enrollment_child?.submitted, r.enrollment_child?.data?.cadastro_matricula?.turma, r.turma));
+      : autoAdvance(
+          r.stage,
+          tasks,
+          factsOf(
+            r.enrollment_child?.submitted,
+            r.enrollment_child?.data?.cadastro_matricula?.turma,
+            r.turma,
+          ),
+        );
   const now = new Date().toISOString();
   const { error } = await createAdminClient()
     .from("enrollment_process" as never)
@@ -244,5 +264,28 @@ export async function archiveProcess(
     .update({ archived_at: new Date().toISOString() } as never)
     .eq("id", id)
     .eq("organization_id", actor.organizationId as string);
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** Libera as fichas para a família sem esperar todos os documentos (para não travar). */
+export async function releaseFichas(
+  id: string,
+  on: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const actor = await requireEnrollmentActor();
+  const r = await load(id, actor.organizationId as string);
+  if (!r) return { ok: false, error: "Card não encontrado." };
+  const tasks: TaskMap = { ...(r.tasks ?? {}) };
+  if (on)
+    tasks.fichas_liberadas = {
+      s: "feito",
+      at: new Date().toISOString(),
+      by: await editorName(actor.userId as string),
+    };
+  else delete tasks.fichas_liberadas;
+  const { error } = await createAdminClient()
+    .from("enrollment_process" as never)
+    .update({ tasks, updated_at: new Date().toISOString() } as never)
+    .eq("id", r.id);
   return error ? { ok: false, error: error.message } : { ok: true };
 }

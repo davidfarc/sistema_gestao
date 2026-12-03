@@ -21,6 +21,7 @@ import {
   listProcesses,
   moveProcess,
   processDetail,
+  releaseFichas,
   setTask,
   type ProcessCard,
   type ProcessDetail,
@@ -320,6 +321,54 @@ function Detail({
                       </span>
                     )}
                   </h3>
+                  {s.id === "documentos" && (
+                    <div className="mb-2 rounded-lg border border-outline-variant px-3 py-2 text-sm">
+                      {d.released.auto ? (
+                        <p className="text-on-surface-variant">
+                          Documentos resolvidos: as fichas já estão liberadas
+                          para a família.
+                        </p>
+                      ) : d.released.on ? (
+                        <p>
+                          Fichas liberadas sem esperar os documentos
+                          {d.released.by ? ` por ${d.released.by}` : ""}
+                          {d.released.at
+                            ? ` em ${fmt(d.released.at)}`
+                            : ""}.{" "}
+                          <button
+                            type="button"
+                            className="font-semibold text-primary underline"
+                            onClick={async () => {
+                              await releaseFichas(d.id, false);
+                              reload();
+                              onChanged();
+                            }}
+                          >
+                            Desfazer
+                          </button>
+                        </p>
+                      ) : (
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="text-on-surface-variant">
+                            A família só vê as fichas depois de resolver todos
+                            os documentos.
+                          </span>
+                          <button
+                            type="button"
+                            className="rounded-lg border border-primary px-2.5 py-1 font-semibold text-primary"
+                            onClick={async () => {
+                              const r = await releaseFichas(d.id, true);
+                              if (!r.ok) setMsg(r.error ?? "Erro.");
+                              reload();
+                              onChanged();
+                            }}
+                          >
+                            Liberar fichas sem esperar os documentos
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {s.id === "negociacao" && (
                     <div className="mb-2">
                       <NegotiationPanel

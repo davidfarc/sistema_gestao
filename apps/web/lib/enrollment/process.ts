@@ -13,6 +13,8 @@ export interface TaskDef {
   optional?: boolean;
   /** Documento (vai para a pasta do aluno no Drive). */
   doc?: boolean;
+  /** A família pode dizer que "não se aplica" (ex.: documentos da escola anterior). */
+  familyNA?: boolean;
   hint?: string;
 }
 export interface StageDef {
@@ -36,13 +38,29 @@ export const DOCS: TaskDef[] = [
     key: "doc_parecer",
     label: "Parecer oftalmológico e pediátrico (com avaliação dermatológica)",
   },
-  { key: "doc_quitacao", label: "Declaração de quitação" },
-  { key: "doc_vinculo", label: "Declaração de vínculo escolar" },
-  { key: "doc_historico", label: "Transferência / histórico escolar" },
+  {
+    key: "doc_quitacao",
+    label: "Declaração de quitação",
+    familyNA: true,
+    hint: "Da escola anterior.",
+  },
+  {
+    key: "doc_vinculo",
+    label: "Declaração de vínculo escolar",
+    familyNA: true,
+    hint: "Da escola anterior.",
+  },
+  {
+    key: "doc_historico",
+    label: "Transferência / histórico escolar",
+    familyNA: true,
+    hint: "Da escola anterior.",
+  },
   {
     key: "doc_pastor",
     label: "Declaração de Pastor e Missionário",
     hint: "Para o desconto de 50%.",
+    familyNA: true,
   },
 ].map((d) => ({ ...d, doc: true, optional: true }));
 
@@ -56,7 +74,7 @@ export const STAGES: StageDef[] = [
         label: "Ficha de negociação aceita",
         doc: true,
         optional: true,
-        hint: "Aceite eletrônico pelo link, ou anexe a ficha assinada à mão. Sem desconto: \"não se aplica\".",
+        hint: 'Aceite eletrônico pelo link, ou anexe a ficha assinada à mão. Sem desconto: "não se aplica".',
       },
     ],
   },
@@ -65,14 +83,27 @@ export const STAGES: StageDef[] = [
     id: "fichas",
     label: "Fichas",
     tasks: [
-      { key: "ficha1", label: "Ficha 1 (Cadastro de Matrícula) enviada", auto: true },
-      { key: "ficha2", label: "Ficha 2 (Ficha do Estudante) enviada", auto: true },
+      {
+        key: "ficha1",
+        label: "Ficha 1 (Cadastro de Matrícula) enviada",
+        auto: true,
+      },
+      {
+        key: "ficha2",
+        label: "Ficha 2 (Ficha do Estudante) enviada",
+        auto: true,
+      },
     ],
   },
   {
     id: "contrato",
     label: "Contrato",
-    tasks: [{ key: "contrato", label: "Contrato emitido no ActiveSoft e enviado à família" }],
+    tasks: [
+      {
+        key: "contrato",
+        label: "Contrato emitido no ActiveSoft e enviado à família",
+      },
+    ],
   },
   {
     id: "pagamento",
@@ -95,7 +126,7 @@ export const STAGES: StageDef[] = [
         key: "sondagem",
         label: "Sondagem (prova) realizada",
         optional: true,
-        hint: "Só a partir do Fundamental. Na Educação Infantil fica \"não se aplica\" sozinha.",
+        hint: 'Só a partir do Fundamental. Na Educação Infantil fica "não se aplica" sozinha.',
       },
     ],
   },
@@ -108,8 +139,13 @@ export const STAGES: StageDef[] = [
 ];
 
 /** Envios das fichas + a turma (da Ficha 1 ou, antes dela, da negociação). */
-export function factsOf(submitted: Record<string, string> | null | undefined, ...turmas: unknown[]): Record<string, string> {
-  const turma = turmas.find((t) => typeof t === "string" && t.trim()) as string | undefined;
+export function factsOf(
+  submitted: Record<string, string> | null | undefined,
+  ...turmas: unknown[]
+): Record<string, string> {
+  const turma = turmas.find((t) => typeof t === "string" && t.trim()) as
+    | string
+    | undefined;
   return { ...(submitted ?? {}), ...(turma ? { turma } : {}) };
 }
 
@@ -140,7 +176,13 @@ export function taskState(
   if (key === "ficha1")
     return submitted.cadastro_matricula ? "feito" : "pendente";
   if (key === "ficha2") return submitted.ficha_estudante ? "feito" : "pendente";
-  if (key === "sondagem" && !tasks.sondagem && submitted.turma && !/^Junior\b/.test(submitted.turma)) return "na";
+  if (
+    key === "sondagem" &&
+    !tasks.sondagem &&
+    submitted.turma &&
+    !/^Junior\b/.test(submitted.turma)
+  )
+    return "na";
   return tasks[key]?.s ?? "pendente";
 }
 
@@ -179,4 +221,12 @@ export function autoAdvance(
   if (i < 0) return stage;
   while (i < STAGES.length - 1 && stageDone(STAGES[i]!, tasks, submitted)) i++;
   return STAGE_IDS[i] ?? stage;
+}
+
+/**
+ * Fichas liberadas para a família: todos os documentos resolvidos (enviados
+ * ou "não se aplica"), ou a equipe liberou sem esperar (para não travar).
+ */
+export function fichasReleased(tasks: TaskMap): boolean {
+  return Boolean(tasks.fichas_liberadas) || DOCS.every((d) => tasks[d.key]);
 }

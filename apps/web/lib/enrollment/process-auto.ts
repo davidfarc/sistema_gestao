@@ -20,9 +20,18 @@ export async function advanceAfterSubmit(
       .select("id, stage, tasks, turma")
       .eq("child_id", childId)
       .maybeSingle();
-    const p = data as { id: string; stage: string; tasks: TaskMap; turma: string } | null;
+    const p = data as {
+      id: string;
+      stage: string;
+      tasks: TaskMap;
+      turma: string;
+    } | null;
     if (!p) return;
-    const stage = autoAdvance(p.stage, p.tasks ?? {}, factsOf(submitted, turma, p.turma));
+    const stage = autoAdvance(
+      p.stage,
+      p.tasks ?? {},
+      factsOf(submitted, turma, p.turma),
+    );
     if (stage === p.stage) return;
     const now = new Date().toISOString();
     await db

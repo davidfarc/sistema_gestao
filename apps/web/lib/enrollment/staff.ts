@@ -24,7 +24,12 @@ export interface FamilyRow {
   label: string;
   createdAt: string;
   expiresAt: string;
-  children: { id: string; name: string; turma: string; submitted: Record<string, string> }[];
+  children: {
+    id: string;
+    name: string;
+    turma: string;
+    submitted: Record<string, string>;
+  }[];
 }
 
 export interface AnamneseHit {
@@ -37,7 +42,11 @@ export interface AnamneseHit {
   startsAt: string;
 }
 
-const appUrl = () => (process.env.APP_URL ?? "https://gestao.eccoprime.com.br").replace(/\/+$/, "");
+const appUrl = () =>
+  (process.env.APP_URL ?? "https://gestao.eccoprime.com.br").replace(
+    /\/+$/,
+    "",
+  );
 const linkOf = (token: string) => `${appUrl()}/matricula/${token}`;
 
 export async function listFamilies(): Promise<FamilyRow[]> {
@@ -49,20 +58,44 @@ export async function listFamilies(): Promise<FamilyRow[]> {
     .eq("organization_id", actor.organizationId as string)
     .order("created_at", { ascending: false })
     .limit(300);
-  const list = (fams ?? []) as unknown as { id: string; label: string; created_at: string; expires_at: string }[];
+  const list = (fams ?? []) as unknown as {
+    id: string;
+    label: string;
+    created_at: string;
+    expires_at: string;
+  }[];
   if (!list.length) return [];
   const { data: kids } = await db
     .from("enrollment_child" as never)
     .select("id, family_id, position, data, submitted")
-    .in("family_id", list.map((f) => f.id))
+    .in(
+      "family_id",
+      list.map((f) => f.id),
+    )
     .order("position");
   const byFamily = new Map<string, FamilyRow["children"]>();
-  for (const k of (kids ?? []) as unknown as { id: string; family_id: string; data: Record<string, Answers>; submitted: Record<string, string> }[]) {
+  for (const k of (kids ?? []) as unknown as {
+    id: string;
+    family_id: string;
+    data: Record<string, Answers>;
+    submitted: Record<string, string>;
+  }[]) {
     const a = k.data?.cadastro_matricula ?? {};
-    const row = { id: k.id, name: String(a.aluno_nome ?? ""), turma: String(a.turma ?? ""), submitted: k.submitted ?? {} };
+    const row = {
+      id: k.id,
+      name: String(a.aluno_nome ?? ""),
+      turma: String(a.turma ?? ""),
+      submitted: k.submitted ?? {},
+    };
     byFamily.set(k.family_id, [...(byFamily.get(k.family_id) ?? []), row]);
   }
-  return list.map((f) => ({ id: f.id, label: f.label, createdAt: f.created_at, expiresAt: f.expires_at, children: byFamily.get(f.id) ?? [] }));
+  return list.map((f) => ({
+    id: f.id,
+    label: f.label,
+    createdAt: f.created_at,
+    expiresAt: f.expires_at,
+    children: byFamily.get(f.id) ?? [],
+  }));
 }
 
 /** Procura agendamentos de anamnese (nome do aluno ou do responsável) para aproveitar os dados. */
@@ -73,11 +106,22 @@ export async function searchAnamnese(q: string): Promise<AnamneseHit[]> {
   const rows = await prisma.appointment.findMany({
     where: {
       anonymizedAt: null,
-      OR: [{ studentName: { contains: term, mode: "insensitive" } }, { guardianName: { contains: term, mode: "insensitive" } }],
+      OR: [
+        { studentName: { contains: term, mode: "insensitive" } },
+        { guardianName: { contains: term, mode: "insensitive" } },
+      ],
     },
     orderBy: { startsAt: "desc" },
     take: 8,
-    select: { id: true, guardianName: true, studentName: true, studentClass: true, phone: true, email: true, startsAt: true },
+    select: {
+      id: true,
+      guardianName: true,
+      studentName: true,
+      studentClass: true,
+      phone: true,
+      email: true,
+      startsAt: true,
+    },
   });
   return rows.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }));
 }
@@ -93,7 +137,9 @@ export async function createFamily(input: {
   label: string;
   appointmentId?: string;
   guardianId?: string;
-}): Promise<{ ok: true; id: string; link: string } | { ok: false; error: string }> {
+}): Promise<
+  { ok: true; id: string; link: string } | { ok: false; error: string }
+> {
   const actor = await requireEnrollmentActor();
   let label = input.label.trim();
   const family: Answers = {};
@@ -102,7 +148,13 @@ export async function createFamily(input: {
   if (input.appointmentId) {
     const a = await prisma.appointment.findUnique({
       where: { id: input.appointmentId },
-      select: { guardianName: true, studentName: true, studentClass: true, phone: true, email: true },
+      select: {
+        guardianName: true,
+        studentName: true,
+        studentClass: true,
+        phone: true,
+        email: true,
+      },
     });
     if (a) {
       family.fam_celular = a.phone;
@@ -131,7 +183,11 @@ export async function createFamily(input: {
       if (!label) label = `Família de ${g.name}`;
     }
   }
-  if (!label) return { ok: false, error: "Dê um nome para identificar a família (ex.: Família Arcoverde)." };
+  if (!label)
+    return {
+      ok: false,
+      error: "Dê um nome para identificar a família (ex.: Família Arcoverde).",
+    };
 
   const token = randomBytes(32).toString("hex");
   const db = createAdminClient();
@@ -148,7 +204,12 @@ export async function createFamily(input: {
     .select("id")
     .single();
   if (error || !data) {
-    return { ok: false, error: error?.message.includes("enrollment_family") ? "Falta aplicar a migration 0072." : "Não foi possível criar." };
+    return {
+      ok: false,
+      error: error?.message.includes("enrollment_family")
+        ? "Falta aplicar a migration 0072."
+        : "Não foi possível criar.",
+    };
   }
   const id = (data as { id: string }).id;
   await db.from("enrollment_child" as never).insert({
@@ -170,13 +231,20 @@ export async function createFamily(input: {
 }
 
 /** Link da família (e mais 30 dias de prazo, se pedido). */
-export async function familyLink(familyId: string, renew = false): Promise<{ ok: true; link: string; expiresAt: string } | { ok: false; error: string }> {
+export async function familyLink(
+  familyId: string,
+  renew = false,
+): Promise<
+  { ok: true; link: string; expiresAt: string } | { ok: false; error: string }
+> {
   const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   if (renew) {
     await db
       .from("enrollment_family" as never)
-      .update({ expires_at: new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString() } as never)
+      .update({
+        expires_at: new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString(),
+      } as never)
       .eq("id", familyId)
       .eq("organization_id", actor.organizationId as string);
   }
@@ -187,18 +255,28 @@ export async function familyLink(familyId: string, renew = false): Promise<{ ok:
     .eq("organization_id", actor.organizationId as string)
     .maybeSingle();
   const f = data as { token: string; expires_at: string } | null;
-  return f ? { ok: true, link: linkOf(f.token), expiresAt: f.expires_at } : { ok: false, error: "Família não encontrada." };
+  return f
+    ? { ok: true, link: linkOf(f.token), expiresAt: f.expires_at }
+    : { ok: false, error: "Família não encontrada." };
 }
 
 export interface FamilyDetail {
   label: string;
   family: Answers;
-  children: { id: string; data: Answers; allData: Record<string, Answers>; submitted: Record<string, string> }[];
+  children: {
+    id: string;
+    data: Answers;
+    allData: Record<string, Answers>;
+    submitted: Record<string, string>;
+  }[];
   /** Documentos anexados: link temporário (10 minutos). */
   docs: Record<string, { name: string; url: string }>;
 }
 
-export async function familyDetail(familyId: string, formId = "cadastro_matricula"): Promise<FamilyDetail | null> {
+export async function familyDetail(
+  familyId: string,
+  formId = "cadastro_matricula",
+): Promise<FamilyDetail | null> {
   const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data: f } = await db
@@ -209,8 +287,18 @@ export async function familyDetail(familyId: string, formId = "cadastro_matricul
     .maybeSingle();
   if (!f) return null;
   const fam = f as unknown as { label: string; data: Answers };
-  const { data: kids } = await db.from("enrollment_child" as never).select("id, data, submitted").eq("family_id", familyId).order("position");
-  const children = ((kids ?? []) as unknown as { id: string; data: Record<string, Answers>; submitted: Record<string, string> }[]).map((k) => ({
+  const { data: kids } = await db
+    .from("enrollment_child" as never)
+    .select("id, data, submitted")
+    .eq("family_id", familyId)
+    .order("position");
+  const children = (
+    (kids ?? []) as unknown as {
+      id: string;
+      data: Record<string, Answers>;
+      submitted: Record<string, string>;
+    }[]
+  ).map((k) => ({
     id: k.id,
     data: k.data?.[formId] ?? {},
     allData: k.data ?? {},
@@ -225,8 +313,11 @@ export async function familyDetail(familyId: string, formId = "cadastro_matricul
         const v = source?.[fd.id];
         if (typeof v !== "string" || !v.includes("|")) continue;
         const [path, name] = v.split("|");
-        const { data: signed } = await db.storage.from("enrollment-docs").createSignedUrl(path!, 600);
-        if (signed?.signedUrl) docs[v] = { name: name ?? "arquivo", url: signed.signedUrl };
+        const { data: signed } = await db.storage
+          .from("enrollment-docs")
+          .createSignedUrl(path!, 600);
+        if (signed?.signedUrl)
+          docs[v] = { name: name ?? "arquivo", url: signed.signedUrl };
       }
     }
   }
@@ -244,44 +335,68 @@ export interface HistoryRow {
 }
 
 /** Histórico de edições da família (quem, quando, quais campos), mais recente primeiro. */
-export async function familyHistory(familyId: string): Promise<HistoryRow[] | null> {
+export async function familyHistory(
+  familyId: string,
+): Promise<HistoryRow[] | null> {
   const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data, error } = await db
     .from("enrollment_edit_log" as never)
-    .select("at, started_at, action, form_id, child_id, editor_kind, editor_name, fields")
+    .select(
+      "at, started_at, action, form_id, child_id, editor_kind, editor_name, fields",
+    )
     .eq("family_id", familyId)
     .eq("organization_id", actor.organizationId as string)
     .order("at", { ascending: false })
     .limit(200);
   if (error) return null; // migration 0076 ainda não aplicada
-  const { data: kids } = await db.from("enrollment_child" as never).select("id, position, data").eq("family_id", familyId);
+  const { data: kids } = await db
+    .from("enrollment_child" as never)
+    .select("id, position, data")
+    .eq("family_id", familyId);
   const childName = new Map(
-    ((kids ?? []) as unknown as { id: string; position: number; data: Record<string, Answers> }[]).map((k) => [
+    (
+      (kids ?? []) as unknown as {
+        id: string;
+        position: number;
+        data: Record<string, Answers>;
+      }[]
+    ).map((k) => [
       k.id,
-      String(k.data?.cadastro_matricula?.aluno_nome ?? "").split(" ")[0] || `Filho ${k.position + 1}`,
+      String(k.data?.cadastro_matricula?.aluno_nome ?? "").split(" ")[0] ||
+        `Filho ${k.position + 1}`,
     ]),
   );
-  return ((data ?? []) as unknown as {
-    at: string;
-    started_at: string;
-    action: HistoryRow["action"];
-    form_id: string;
-    child_id: string | null;
-    editor_kind: string;
-    editor_name: string;
-    fields: string[];
-  }[]).map((r) => {
+  return (
+    (data ?? []) as unknown as {
+      at: string;
+      started_at: string;
+      action: HistoryRow["action"];
+      form_id: string;
+      child_id: string | null;
+      editor_kind: string;
+      editor_name: string;
+      fields: string[];
+    }[]
+  ).map((r) => {
     const form = FORMS[r.form_id];
     const labels = new Map<string, string>();
-    for (const s of form?.sections ?? []) for (const f of s.fields) labels.set(f.id, f.label.pt);
+    for (const s of form?.sections ?? [])
+      for (const f of s.fields) labels.set(f.id, f.label.pt);
     return {
       at: r.at,
       startedAt: r.started_at,
-      who: r.editor_kind === "familia" ? "Família (pelo link)" : r.editor_kind === "sistema" ? "Sistema" : r.editor_name || "Equipe",
+      who:
+        r.editor_kind === "familia"
+          ? "Família (pelo link)"
+          : r.editor_kind === "sistema"
+            ? "Sistema"
+            : r.editor_name || "Equipe",
       action: r.action,
       form: r.form_id === "ficha_estudante" ? "Ficha 2" : "Ficha 1",
-      child: r.child_id ? (childName.get(r.child_id) ?? "") : "dados da família",
+      child: r.child_id
+        ? (childName.get(r.child_id) ?? "")
+        : "dados da família",
       fields: (r.fields ?? []).map((f) => labels.get(f) ?? f),
     };
   });

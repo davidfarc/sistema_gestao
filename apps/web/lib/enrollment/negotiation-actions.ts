@@ -80,9 +80,7 @@ async function processOf(processId: string, org: string) {
 }
 
 /** A negociação valendo do card (ou um rascunho novo, já preenchido com o que se sabe) e as versões antigas. */
-export async function getNegotiation(
-  processId: string,
-): Promise<
+export async function getNegotiation(processId: string): Promise<
   | {
       ok: true;
       current: NegotiationView | null;

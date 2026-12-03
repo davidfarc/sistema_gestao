@@ -9,8 +9,10 @@ import {
   negotiationSummary,
   type NegotiationData,
 } from "./negotiation";
+import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
 import { advanceAfterSubmit } from "./process-auto";
+import { DOCS, type TaskMap } from "./process";
 import { changedFields, currentEditor, logEdit } from "./log";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
@@ -31,6 +33,7 @@ export interface FamilyView {
     position: number;
     data: Record<string, Answers>;
     submitted: Record<string, string>;
+    journey?: Journey;
   }[];
 }
 
@@ -108,7 +111,10 @@ export async function loadFamily(
       family: f.data ?? {},
       children: await (async () => {
         const kids = (data ?? []) as unknown as FamilyView["children"];
-        const neg = await negotiationAnswers(kids.map((c) => c.id));
+        const [neg, paths] = await Promise.all([
+          negotiationAnswers(kids.map((c) => c.id)),
+          journeys(kids.map((c) => c.id)),
+        ]);
         return kids.map((c) => {
           const d = c.data ?? {};
           const n = neg.get(c.id);
@@ -121,6 +127,7 @@ export async function loadFamily(
                 }
               : d,
             submitted: c.submitted ?? {},
+            journey: paths.get(c.id),
           };
         });
       })(),
@@ -216,7 +223,9 @@ export async function saveChild(
 }
 
 /** Mais um filho na mesma família: só a parte da criança começa em branco. */
-export async function addChild(token: string): Promise<Result<{ id: string }>> {
+export async function addChild(
+  token: string,
+): Promise<Result<{ id: string; journey?: Journey }>> {
   const f = await family(token);
   if (!f) return { ok: false, error: "Link inválido ou vencido." };
   const db = createAdminClient();
@@ -249,7 +258,7 @@ export async function addChild(token: string): Promise<Result<{ id: string }>> {
     action: "novo_filho",
     editor: await currentEditor(),
   });
-  return { ok: true, id };
+  return { ok: true, id, journey: (await journeys([id])).get(id) };
 }
 
 const DOC_TYPES: Record<string, string> = {
@@ -307,6 +316,22 @@ export async function submitChild(
   if (!form || !f) return { ok: false, error: "Link inválido ou vencido." };
   const c = await child(f.id, childId);
   if (!c) return { ok: false, error: "Ficha não encontrada." };
+  // Caminho da família: negociação aceita e documentos resolvidos antes das fichas (a equipe pode liberar).
+  const path = (await journeys([c.id])).get(c.id);
+  if (
+    path &&
+    (!path.released || waitsNegotiation(path)) &&
+    (await currentEditor()).kind === "familia"
+  ) {
+    return {
+      ok: false,
+      error:
+        lang === "pt"
+          ? "Antes das fichas, conclua a negociação e o envio dos documentos."
+          : "Before the forms, complete the negotiation and the documents.",
+      sections: [],
+    };
+  }
   const neg =
     formId === "cadastro_matricula"
       ? (await negotiationAnswers([c.id])).get(c.id)
@@ -397,4 +422,50 @@ export async function submitChild(
     );
   }
   return { ok: true };
+}
+
+/** A família diz que um documento "não se aplica" (só os documentos que permitem) ou desfaz. */
+export async function setFamilyDocNA(
+  token: string,
+  childId: string,
+  key: string,
+  na: boolean,
+): Promise<Result<{ journey: Journey | null }>> {
+  const f = await family(token);
+  if (!f) return { ok: false, error: "Link inválido ou vencido." };
+  const c = await child(f.id, childId);
+  if (!c) return { ok: false, error: "Ficha não encontrada." };
+  const def = DOCS.find((d) => d.key === key);
+  if (!def?.familyNA)
+    return { ok: false, error: "Este documento é obrigatório." };
+  const db = createAdminClient();
+  const { data } = await db
+    .from("enrollment_process" as never)
+    .select("id, tasks")
+    .eq("child_id", c.id)
+    .maybeSingle();
+  const p = data as { id: string; tasks: TaskMap } | null;
+  if (!p) return { ok: false, error: "Não foi possível salvar." };
+  const tasks: TaskMap = { ...(p.tasks ?? {}) };
+  if (tasks[key]?.files?.length)
+    return { ok: false, error: "Este documento já foi enviado." };
+  if (na) tasks[key] = { s: "na", at: new Date().toISOString(), by: "família" };
+  else delete tasks[key];
+  const { error } = await db
+    .from("enrollment_process" as never)
+    .update({ tasks, updated_at: new Date().toISOString() } as never)
+    .eq("id", p.id);
+  if (error) return { ok: false, error: "Não foi possível salvar." };
+  return { ok: true, journey: (await journeys([c.id])).get(c.id) ?? null };
+}
+
+/** Caminho atualizado de um filho (depois de enviar um documento). */
+export async function childJourney(
+  token: string,
+  childId: string,
+): Promise<Journey | null> {
+  const f = await family(token);
+  if (!f) return null;
+  const c = await child(f.id, childId);
+  return c ? ((await journeys([c.id])).get(c.id) ?? null) : null;
 }
