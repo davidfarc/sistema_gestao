@@ -72,7 +72,7 @@ export const TERMO_RETIRADA: Text = t(
 
 export const FORM2: FormDef = {
   id: "ficha_estudante",
-  version: "2027-v2",
+  version: "2027-v3",
   title: t("Ficha do Estudante 2027", "Student Form 2027"),
   opening: t(
     "Esta ficha reúne o que a escola precisa para cuidar bem do(a) seu(sua) filho(a): saúde, quem pode buscá-lo(a), contatos de emergência, rotina e um pouco sobre a família. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
@@ -413,13 +413,22 @@ export const FORM2: FormDef = {
       id: "desenvolvimento",
       level: "crianca",
       title: t("Desenvolvimento e acompanhamento", "Development and support"),
+      intro: t(
+        "Estamos nos preparando para a anamnese e a sondagem do(a) estudante. As informações abaixo são importantes para que a escola esteja preparada com antecedência e possa acolher sua família com o máximo cuidado e atenção às suas necessidades.",
+        "We are getting ready for the student's intake interview and placement assessment. The information below helps the school prepare in advance and welcome your family with the utmost care and attention to your needs.",
+      ),
       fields: [
         {
+          // O id fica o mesmo para não perder as respostas já dadas.
           id: "necessidade_especial",
           type: "radio",
           label: t(
-            "É pessoa com necessidade especial?",
-            "Does the child have special needs?",
+            "Tem alguma necessidade específica?",
+            "Does the student have any specific needs?",
+          ),
+          help: t(
+            "Por exemplo: dislexia, discalculia, TDAH (déficit de atenção e hiperatividade), TEA (autismo), deficiência intelectual, deficiência visual ou auditiva, ou outra condição que exija atenção especial na aprendizagem.",
+            "For example: dyslexia, dyscalculia, ADHD, autism (ASD), intellectual disability, visual or hearing impairment, or another condition that calls for special attention in learning.",
           ),
           required: true,
           options: [

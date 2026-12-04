@@ -248,7 +248,7 @@ export const TERMO_LGPD: Text = t(
 
 export const FORM1: FormDef = {
   id: "cadastro_matricula",
-  version: "2027-v2",
+  version: "2027-v3",
   title: t("Cadastro de Matrícula 2027", "Enrollment Form 2027"),
   opening: t(
     "Bem-vindos à Eccoprime! Este é o cadastro oficial de matrícula. Tenha em mãos a certidão de nascimento e o CPF do estudante e os documentos dos pais. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
@@ -262,7 +262,7 @@ export const FORM1: FormDef = {
     {
       id: "termos",
       level: "crianca",
-      title: t("Termo e idioma", "Terms and language"),
+      title: t("Termos", "Terms"),
       fields: [
         {
           id: "termo_requerimento_texto",
@@ -314,20 +314,6 @@ export const FORM1: FormDef = {
             "The negotiation form is still waiting for the financial guardian's acceptance (link sent by e-mail). This form can only be submitted after that.",
           ),
           showIf: { field: "negociacao_status", in: ["enviada", "rascunho"] },
-        },
-        {
-          id: "portugues",
-          type: "radio",
-          label: t(
-            "Como está o português do estudante?",
-            "How is the student's Portuguese?",
-          ),
-          required: true,
-          options: [
-            opt("Fluente", "Fluent"),
-            opt("Em aprendizado", "Learning"),
-            opt("Não fala", "Does not speak"),
-          ],
         },
       ],
     },
@@ -430,6 +416,25 @@ export const FORM1: FormDef = {
           showIf: { field: "idiomas_casa", in: ["Outro"] },
         },
         {
+          // Só para quem fala outro idioma em casa ("fluente" era lido como nota em Português).
+          id: "portugues",
+          type: "radio",
+          label: t(
+            "O estudante fala e entende português?",
+            "Does the student speak and understand Portuguese?",
+          ),
+          required: true,
+          options: [
+            opt("Sim, com facilidade", "Yes, easily"),
+            opt(
+              "Entende, mas ainda fala pouco",
+              "Understands, but speaks little",
+            ),
+            opt("Ainda não fala", "Does not speak it yet"),
+          ],
+          showIf: { field: "idiomas_casa", in: ["English", "Outro"] },
+        },
+        {
           id: "aluno_cpf",
           type: "cpf",
           label: t("CPF (ou passaporte, se estrangeiro)", "CPF or passport"),
@@ -512,6 +517,7 @@ export const FORM1: FormDef = {
             "Which schools and for how long?",
           ),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
         {
@@ -519,6 +525,7 @@ export const FORM1: FormDef = {
           type: "long",
           label: t("Qual o motivo da mudança?", "Reason for the change"),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
         {
@@ -526,6 +533,7 @@ export const FORM1: FormDef = {
           type: "long",
           label: t("Como foi a adaptação?", "How was the adaptation?"),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
       ],

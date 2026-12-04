@@ -41,7 +41,12 @@ export interface Field {
   showIf?: Condition;
   /** Calculado pelo sistema (não é perguntado; só exibido). */
   derived?: boolean;
+  /** Texto longo com a caixinha "Não se aplica" (grava NA_VALUE). */
+  allowNA?: boolean;
 }
+
+/** Valor gravado quando a família marca "Não se aplica" num campo com allowNA. */
+export const NA_VALUE = "Não se aplica";
 
 export interface Section {
   id: string;

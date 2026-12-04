@@ -48,6 +48,14 @@ const T = {
     anDone: "Anamnese realizada.",
     anBookedPlain:
       "Anamnese já combinada com a escola. Para remarcar, fale com a secretaria.",
+    showSteps: "Ver etapas",
+    hideSteps: "Recolher etapas",
+    cNeg: "Negociação",
+    cDocs: (a: number, b: number) => `Documentos ${a} de ${b}`,
+    cForms: "Fichas: preencha abaixo",
+    cAnOpen: "Anamnese: escolha o horário",
+    cAnBooked: "Anamnese marcada",
+    cAnDone: "Anamnese realizada",
   },
   en: {
     title: "Enrollment steps",
@@ -82,6 +90,14 @@ const T = {
     anDone: "Intake interview done.",
     anBookedPlain:
       "Intake interview already arranged with the school. To reschedule, contact the school office.",
+    showSteps: "Show steps",
+    hideSteps: "Collapse steps",
+    cNeg: "Negotiation",
+    cDocs: (a: number, b: number) => `Documents ${a} of ${b}`,
+    cForms: "Forms: fill them in below",
+    cAnOpen: "Intake interview: pick a time",
+    cAnBooked: "Intake interview booked",
+    cAnDone: "Intake interview done",
   },
 };
 
@@ -169,6 +185,44 @@ export function FamilyJourney({
     </span>
   );
 
+  // Fichas liberadas: as etapas viram uma linha só, para não empurrar a ficha para baixo.
+  const compact = journey.released && !negPending;
+  if (compact && !open) {
+    const ok = (txt: string) => (
+      <span className="inline-flex items-center gap-1">
+        <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+        {txt}
+      </span>
+    );
+    return (
+      <section
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-700"
+        aria-label={t.title}
+      >
+        {neg && ok(t.cNeg)}
+        {done === journey.docs.length ? (
+          ok(t.cDocs(done, journey.docs.length))
+        ) : (
+          <span>{t.cDocs(done, journey.docs.length)}</span>
+        )}
+        <span className="font-semibold text-primary">{t.cForms}</span>
+        {an?.state === "open" && (
+          <span className="font-semibold text-primary">{t.cAnOpen}</span>
+        )}
+        {an?.state === "booked" && ok(t.cAnBooked)}
+        {an?.state === "done" && ok(t.cAnDone)}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="ml-auto font-semibold text-primary underline"
+        >
+          {t.showSteps}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       className="grid gap-4 rounded-2xl border border-neutral-200 bg-white p-5"
@@ -182,7 +236,7 @@ export function FamilyJourney({
       >
         <h2 className="text-lg text-primary">{t.title}</h2>
         <span className="text-sm text-neutral-600">
-          {t.progress(done, journey.docs.length)}
+          {compact ? t.hideSteps : t.progress(done, journey.docs.length)}
         </span>
       </button>
       {open && (
