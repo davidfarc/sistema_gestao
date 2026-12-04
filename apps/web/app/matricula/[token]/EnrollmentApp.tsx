@@ -21,6 +21,7 @@ import {
   type FamilyView,
 } from "@/lib/enrollment/public";
 import {
+  NA_VALUE,
   sectionErrors,
   visible,
   type Answers,
@@ -50,6 +51,7 @@ const UI = {
     attached: "Arquivo anexado",
     cepHint: "Digite o CEP: o endereço é preenchido sozinho.",
     fixFirst: "Responda as perguntas marcadas para continuar.",
+    na: "Não se aplica",
   },
   en: {
     child: "Child",
@@ -70,6 +72,7 @@ const UI = {
     attached: "File attached",
     cepHint: "Type the zip code: the address fills in automatically.",
     fixFirst: "Answer the highlighted questions to continue.",
+    na: "Not applicable",
   },
 };
 
@@ -706,18 +709,33 @@ function FieldInput({
     );
   }
   if (f.type === "long") {
+    const na = Boolean(f.allowNA) && str === NA_VALUE;
     return (
-      <label className="grid gap-1.5">
-        {label}
-        <textarea
-          id={id}
-          value={str}
-          rows={3}
-          maxLength={4000}
-          onChange={(e) => onChange(e.target.value)}
-          className={box}
-        />
-      </label>
+      <div className="grid gap-1.5">
+        <label className="grid gap-1.5">
+          {label}
+          <textarea
+            id={id}
+            value={na ? "" : str}
+            rows={3}
+            maxLength={4000}
+            disabled={na}
+            onChange={(e) => onChange(e.target.value)}
+            className={box + (na ? " bg-neutral-100" : "")}
+          />
+        </label>
+        {f.allowNA && (
+          <label className="flex w-fit items-center gap-2 text-sm text-neutral-700">
+            <input
+              type="checkbox"
+              checked={na}
+              onChange={(e) => onChange(e.target.checked ? NA_VALUE : "")}
+              className="h-5 w-5"
+            />
+            {ui.na}
+          </label>
+        )}
+      </div>
     );
   }
   const inputType =

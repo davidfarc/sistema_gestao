@@ -517,6 +517,7 @@ export const FORM1: FormDef = {
             "Which schools and for how long?",
           ),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
         {
@@ -524,6 +525,7 @@ export const FORM1: FormDef = {
           type: "long",
           label: t("Qual o motivo da mudança?", "Reason for the change"),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
         {
@@ -531,6 +533,7 @@ export const FORM1: FormDef = {
           type: "long",
           label: t("Como foi a adaptação?", "How was the adaptation?"),
           required: true,
+          allowNA: true,
           showIf: { field: "ja_frequentou", in: ["Sim"] },
         },
       ],
