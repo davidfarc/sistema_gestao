@@ -103,6 +103,7 @@ export async function bookSlot(input: BookInput): Promise<Appointment> {
           segmentId: slot.segmentId,
           startsAt: slot.startsAt,
           endsAt: slot.endsAt,
+          kind: slot.kind,
           guardianName: input.guardianName,
           studentName: input.studentName,
           studentClass: input.studentClass || null,
