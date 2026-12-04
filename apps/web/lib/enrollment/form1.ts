@@ -300,8 +300,8 @@ export const FORM1: FormDef = {
           id: "ciencia_negociacao",
           type: "consent",
           label: t(
-            "Declaro ciência da negociação acima, incluindo as condições de validade anual, comportamento e desempenho escolar.",
-            "I acknowledge the negotiation above, including the conditions on annual validity, behavior and school performance.",
+            "Declaro ciência da negociação acima, incluindo as condições de validade anual, pontualidade, comportamento e desempenho escolar.",
+            "I acknowledge the negotiation above, including the conditions on annual validity, on-time payment, behavior and school performance.",
           ),
           required: true,
           showIf: { field: "negociacao_status", in: ["aceita"] },

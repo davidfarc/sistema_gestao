@@ -97,6 +97,11 @@ export function negotiationTerms(
       text: `Estou ciente de que os valores e descontos aqui negociados não são vitalícios e valem para o ano letivo de ${ano}. A negociação é revista anualmente, antes do início de cada ano letivo: por iniciativa da escola, a Direção ou o Departamento Financeiro pode convidar o responsável financeiro, antes do início do próximo ano letivo, para reajustar a negociação. Não havendo esse convite, a negociação continua vigente.`,
     },
     {
+      id: "pontualidade",
+      title: "Pontualidade",
+      text: "Estou ciente de que os descontos estão condicionados ao pagamento das mensalidades até a data de vencimento. A mensalidade paga após o vencimento perde o desconto e é cobrada pelo valor integral, acrescida dos encargos previstos no contrato.",
+    },
+    {
       id: "comportamento",
       title: "Comportamento",
       text: `Estou ciente de que os descontos estão condicionados ao bom comportamento do(a) estudante e à ausência de ocorrências disciplinares. ${DESCUMPRIMENTO}`,
