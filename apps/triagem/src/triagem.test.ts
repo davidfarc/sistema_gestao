@@ -62,7 +62,7 @@ test("rodada: classifica o pendente, grava com a versão do prompt e roda o rel�
   );
   assert.deepEqual(r, { classificadas: 1, avisos: 2 });
   assert.deepEqual(calls.map((c) => c[0]), ["triage_to_classify", "triage_save", "triage_tick"]);
-  assert.equal(calls[1]![1].p_version, "v3.2-wa");
+  assert.equal(calls[1]![1].p_version, "v3.3-wa");
 });
 
 test("áudio da família com o arquivo no webhook: grava e depois transcreve; o da equipe não", async () => {
