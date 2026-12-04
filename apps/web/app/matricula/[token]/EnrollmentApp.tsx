@@ -263,7 +263,7 @@ export function EnrollmentApp({
   const childName = (c: Child, i: number) => {
     const n = c.data[FORM.id]?.aluno_nome ?? c.data[FORM1.id]?.aluno_nome;
     return typeof n === "string" && n.trim()
-      ? n.trim().split(" ")[0]
+      ? n.trim().replace(/\s+/g, " ")
       : `${ui.child} ${i + 1}`;
   };
 

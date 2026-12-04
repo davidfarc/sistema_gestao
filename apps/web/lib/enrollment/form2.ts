@@ -301,7 +301,6 @@ export const FORM2: FormDef = {
             "Médico pediatra ou de referência (fone). Ex.: Paulo (81 99999-0000)",
             "Pediatrician or physician (phone)",
           ),
-          required: true,
         },
         {
           id: "dentista",
