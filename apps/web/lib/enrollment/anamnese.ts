@@ -323,8 +323,8 @@ export async function autoLinkBooking(appointmentId: string): Promise<void> {
 export const familyMayBook = (tasks: TaskMap) =>
   Boolean(
     tasks.contrato?.s === "feito" ||
-      tasks.pagamento?.s === "feito" ||
-      tasks.anamnese_liberada,
+    tasks.pagamento?.s === "feito" ||
+    tasks.anamnese_liberada,
   );
 
 /** Matrículas abertas sem anamnese (para o "Novo agendamento pela equipe"). */

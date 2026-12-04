@@ -30,6 +30,8 @@ export interface Journey {
   negotiation: { status: string; token: string | null } | null;
   docs: JourneyDoc[];
   released: boolean;
+  /** Contrato enviado (marcado pela equipe): abre o agendamento da anamnese. */
+  contrato: boolean;
   anamnese: JourneyAnamnese;
 }
 
@@ -81,6 +83,7 @@ export async function journeys(
         files: (tasks[d.key]?.files ?? []).map((f) => f.name),
       })),
       released: fichasReleased(tasks),
+      contrato: tasks.contrato?.s === "feito",
       anamnese: await anamneseOf(r.appointment_id, tasks),
     });
   }
