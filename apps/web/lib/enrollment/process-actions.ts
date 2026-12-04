@@ -105,27 +105,6 @@ function toCard(r: Row): ProcessCard {
   };
 }
 
-export async function listProcesses(): Promise<
-  { ok: true; cards: ProcessCard[] } | { ok: false; error: string }
-> {
-  const actor = await requireEnrollmentActor();
-  const { data, error } = await createAdminClient()
-    .from("enrollment_process" as never)
-    .select(SELECT)
-    .eq("organization_id", actor.organizationId as string)
-    .is("archived_at", null)
-    .order("moved_at", { ascending: false })
-    .limit(500);
-  if (error)
-    return {
-      ok: false,
-      error: error.message.includes("enrollment_process")
-        ? MISSING
-        : error.message,
-    };
-  return { ok: true, cards: ((data ?? []) as unknown as Row[]).map(toCard) };
-}
-
 async function load(id: string, org: string): Promise<Row | null> {
   const { data } = await createAdminClient()
     .from("enrollment_process" as never)
@@ -255,18 +234,6 @@ export async function moveProcess(id: string, stage: string): Promise<R> {
   return error ? { ok: false, error: error.message } : { ok: true, stage };
 }
 
-export async function archiveProcess(
-  id: string,
-): Promise<{ ok: boolean; error?: string }> {
-  const actor = await requireEnrollmentActor();
-  const { error } = await createAdminClient()
-    .from("enrollment_process" as never)
-    .update({ archived_at: new Date().toISOString() } as never)
-    .eq("id", id)
-    .eq("organization_id", actor.organizationId as string);
-  return error ? { ok: false, error: error.message } : { ok: true };
-}
-
 /** Libera as fichas para a família sem esperar todos os documentos (para não travar). */
 export async function releaseFichas(
   id: string,
@@ -288,4 +255,29 @@ export async function releaseFichas(
     .update({ tasks, updated_at: new Date().toISOString() } as never)
     .eq("id", r.id);
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** A matrícula ligada a este card do pipeline "Matrículas" (migration 0080), se houver e se a pessoa tiver acesso. */
+export async function processForCard(cardId: string): Promise<string | null> {
+  const actor = await requireEnrollmentActor().catch(() => null);
+  if (!actor) return null;
+  const { data } = await createAdminClient()
+    .from("enrollment_process" as never)
+    .select("id")
+    .eq("card_id", cardId)
+    .eq("organization_id", actor.organizationId as string)
+    .maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** O pipeline "Matrículas" da organização (criado pela migration 0080). */
+export async function enrollmentBoardId(): Promise<string | null> {
+  const actor = await requireEnrollmentActor();
+  const { data } = await createAdminClient()
+    .from("board")
+    .select("id")
+    .eq("organization_id", actor.organizationId as string)
+    .eq("system_kind" as never, "matriculas" as never)
+    .maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
 }

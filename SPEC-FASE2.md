@@ -880,6 +880,8 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 
 - **Caminho da família no link** (sem migration nova; depende de 0078/0079): no link da matrícula a família vê as etapas 1. Negociação (link para o aceite) → 2. Documentos (envio de cada documento direto para a pasta do aluno no Drive, por `/api/matricula/familia-documento`; "não se aplica" para os documentos da escola anterior e a declaração do pastor) → 3. Fichas. As fichas abrem quando todos os documentos estão resolvidos ou quando a equipe clica em "Liberar fichas sem esperar os documentos" no card do Quadro (`tasks.fichas_liberadas`). Envio pela equipe e pela família usam o mesmo `storeEnrollmentDoc`.
 
+- **Quadro de Matrículas virou pipeline em Quadros** (migration 0080): pipeline "Matrículas" por organização (`board.system_kind='matriculas'`), colunas ligadas às etapas por `stage.system_key` (não podem ser removidas; renomear pode). Cada `enrollment_process` tem um card comum (`card_id`), criado por gatilho; mover o card muda a etapa da matrícula e vice-versa; arquivar um arquiva o outro; o título acompanha o nome do aluno enquanto não for renomeado à mão. Dentro do card, o painel "Matrícula" (`components/enrollment/ProcessPanel.tsx`, via `EnrollmentSlot`) traz etapa, fichas, pasta do Drive, negociação, documentos e tarefas. O card não pode ser enviado a outro pipeline. "Quadro de Matrículas" em Novos alunos virou atalho para o pipeline. Membros iniciais: quem tem acesso a Novos alunos.
+
 ### Banco
 
 | Migration | O que faz | Situação |

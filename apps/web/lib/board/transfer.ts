@@ -189,6 +189,13 @@ export async function transferCard(
   } catch {
     return { ok: false, error: "Você não pode enviar cards para este pipeline." };
   }
+  // O card de uma matrícula fica no pipeline "Matrículas" (as etapas andam juntas).
+  const { data: linked } = await createAdminClient()
+    .from("enrollment_process" as never)
+    .select("id")
+    .eq("card_id", cardId)
+    .maybeSingle();
+  if (linked) return { ok: false, error: "O card de uma matrícula não sai do pipeline Matrículas." };
   const clean = (Array.isArray(map) ? map : [])
     .filter((m) => m && typeof m.from === "string")
     .slice(0, 200)

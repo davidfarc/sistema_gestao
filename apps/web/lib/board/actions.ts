@@ -1916,6 +1916,11 @@ export async function deleteStage(stageId: string): Promise<void> {
   const actor = await requireActor("stage:manage");
   await assertStageScope(actor, stageId);
   const db = createAdminClient();
+  // Colunas do pipeline "Matrículas" (migration 0080) são as etapas da matrícula.
+  const { data: sys } = await db.from("stage").select("system_key" as never).eq("id", stageId).maybeSingle();
+  if ((sys as { system_key?: string | null } | null)?.system_key) {
+    throw new Error("Esta etapa faz parte das matrículas e não pode ser removida (renomear pode).");
+  }
   const { count } = await db
     .from("card")
     .select("id", { count: "exact", head: true })
