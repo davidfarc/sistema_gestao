@@ -137,7 +137,19 @@ export const STAGES: StageDef[] = [
   {
     id: "devolutiva",
     label: "Devolutiva",
-    tasks: [{ key: "devolutiva", label: "Devolutiva feita à família" }],
+    tasks: [
+      {
+        key: "devolutiva_agendada",
+        label: "Devolutiva agendada",
+        nonBlocking: true,
+        hint: "A família agenda pelo link depois da prova de sondagem (30 min, online pelo Google Meet).",
+      },
+      {
+        key: "devolutiva",
+        label: "Devolutiva feita à família",
+        hint: 'Na Educação Infantil não há devolutiva: fica "não se aplica" sozinha.',
+      },
+    ],
   },
   { id: "concluido", label: "Concluído", tasks: [] },
 ];
@@ -182,8 +194,10 @@ export function taskState(
     return submitted.cadastro_matricula ? "feito" : "pendente";
   if (key === "ficha2") return submitted.ficha_estudante ? "feito" : "pendente";
   if (
-    key === "sondagem" &&
-    !tasks.sondagem &&
+    (key === "sondagem" ||
+      key === "devolutiva" ||
+      key === "devolutiva_agendada") &&
+    !tasks[key] &&
     submitted.turma &&
     !/^Junior\b/.test(submitted.turma)
   )

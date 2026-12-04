@@ -73,7 +73,7 @@ const editSchema = z.object({
   studentClass: optionalClassSchema,
   phone: phoneSchema,
   email: emailSchema,
-  status: z.enum(["CONFIRMED", "COMPLETED", "NO_SHOW"]),
+  status: z.enum(["CONFIRMED", "COMPLETED", "NO_SHOW"]).optional(),
 });
 
 export async function updateAppointmentAction(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -82,7 +82,7 @@ export async function updateAppointmentAction(_p: ActionState, fd: FormData): Pr
     if (appt.status === "CANCELLED") throw new ActionError("Agendamentos cancelados não podem ser editados.");
     const d = editSchema.parse({
       guardianName: str(fd, "guardianName"), studentName: str(fd, "studentName"), studentClass: str(fd, "studentClass"),
-      phone: str(fd, "phone"), email: str(fd, "email"), status: str(fd, "status"),
+      phone: str(fd, "phone"), email: str(fd, "email"), status: str(fd, "status") || undefined,
     });
     await prisma.$transaction([
       prisma.appointment.update({ where: { id: appt.id }, data: d }),
@@ -94,6 +94,52 @@ export async function updateAppointmentAction(_p: ActionState, fd: FormData): Pr
     await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
     return { ok: true, message: "Agendamento atualizado." };
+  });
+}
+
+/**
+ * Botões da psicóloga (salvam no clique): tipo (anamnese ou devolutiva),
+ * situação (confirmado, realizado, não compareceu) e "prova de sondagem feita".
+ * Na Educação Infantil não há devolutiva nem sondagem.
+ */
+export async function quickAppointmentAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { me, appt } = await loadManaged(fd);
+    if (appt.status === "CANCELLED") throw new ActionError("Agendamento cancelado: não dá para mudar.");
+    const seg = await prisma.schoolSegment.findUnique({ where: { id: appt.segmentId }, select: { slug: true } });
+    const infantil = seg?.slug === "educacao-infantil";
+    const field = str(fd, "field");
+    const value = str(fd, "value");
+    const data: { kind?: "ANAMNESE" | "DEVOLUTIVA"; status?: "CONFIRMED" | "COMPLETED" | "NO_SHOW"; sondagemAt?: Date | null } = {};
+    let message = "Salvo.";
+    if (field === "kind") {
+      const kind = z.enum(["ANAMNESE", "DEVOLUTIVA"]).parse(value);
+      if (kind === "DEVOLUTIVA" && infantil) throw new ActionError("Na Educação Infantil não há devolutiva.");
+      data.kind = kind;
+      if (kind === "DEVOLUTIVA") data.sondagemAt = null;
+      message = kind === "DEVOLUTIVA" ? "Marcado como devolutiva." : "Marcado como anamnese.";
+    } else if (field === "status") {
+      data.status = z.enum(["CONFIRMED", "COMPLETED", "NO_SHOW"]).parse(value);
+      if (data.status !== "COMPLETED") data.sondagemAt = null;
+      message = { CONFIRMED: "Situação: confirmado.", COMPLETED: "Situação: realizado.", NO_SHOW: "Situação: não compareceu." }[data.status];
+    } else if (field === "sondagem") {
+      if (infantil) throw new ActionError("Na Educação Infantil não há prova de sondagem.");
+      if (appt.kind !== "ANAMNESE" || appt.status !== "COMPLETED")
+        throw new ActionError("Marque a anamnese como realizada antes da prova de sondagem.");
+      data.sondagemAt = value === "1" ? new Date() : null;
+      message = value === "1" ? "Prova de sondagem feita: a devolutiva abre no link da família." : "Prova de sondagem desmarcada.";
+    } else throw new ActionError("Ação inválida.");
+    await prisma.$transaction([
+      prisma.appointment.update({ where: { id: appt.id }, data }),
+      ...(data.kind || data.status
+        ? [prisma.googleCalendarEvent.updateMany({ where: { appointmentId: appt.id, status: { not: "CANCELLED" } }, data: { status: "PENDING", attempts: 0, nextAttemptAt: null } })]
+        : []),
+    ]);
+    await audit({ userId: me.id, action: "APPOINTMENT_UPDATED", entityType: "Appointment", entityId: appt.id, details: { code: appt.code, [field]: value } });
+    if (data.kind || data.status) background(appt.id);
+    await syncFromAppointment(appt.id);
+    refresh();
+    return { ok: true, message };
   });
 }
 

@@ -52,6 +52,7 @@ type PatchRow = {
   tasks: TaskMap;
   turma: string;
   appointment_id: string | null;
+  devolutiva_appointment_id: string | null;
   updated_at: string;
   enrollment_child: {
     submitted: Record<string, string> | null;
@@ -79,7 +80,7 @@ export async function patchTasks(
     const { data } = await db
       .from("enrollment_process" as never)
       .select(
-        "id, stage, tasks, turma, appointment_id, updated_at, enrollment_child(submitted, turma:data->cadastro_matricula->>turma), enrollment_negotiation(status)",
+        "id, stage, tasks, turma, appointment_id, devolutiva_appointment_id, updated_at, enrollment_child(submitted, turma:data->cadastro_matricula->>turma), enrollment_negotiation(status)",
       )
       .eq("id", processId)
       .maybeSingle();

@@ -36,6 +36,7 @@ export interface ProcRow {
   tasks: TaskMap;
   turma: string;
   appointment_id: string | null;
+  devolutiva_appointment_id: string | null;
   family_id: string;
   child_id: string;
   enrollment_family: { label: string; data: Record<string, unknown> } | null;
@@ -46,7 +47,7 @@ export interface ProcRow {
 }
 
 const PROC =
-  "id, organization_id, stage, tasks, turma, appointment_id, family_id, child_id, enrollment_family(label, data), enrollment_child(data, submitted)";
+  "id, organization_id, stage, tasks, turma, appointment_id, devolutiva_appointment_id, family_id, child_id, enrollment_family(label, data), enrollment_child(data, submitted)";
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /** Turma da ficha → segmento da anamnese (Infantil, Fundamental I ou Fundamental II, que inclui o antigo Médio). */
@@ -91,7 +92,11 @@ export async function appointmentInfo(
 }
 
 export async function loadProc(
-  where: { id: string } | { child_id: string } | { appointment_id: string },
+  where:
+    | { id: string }
+    | { child_id: string }
+    | { appointment_id: string }
+    | { devolutiva_appointment_id: string },
 ): Promise<ProcRow | null> {
   const [k, v] = Object.entries(where)[0]!;
   const { data } = await createAdminClient()
@@ -157,35 +162,80 @@ export async function unlinkAppointment(p: ProcRow): Promise<void> {
   });
 }
 
+const DEVOLUTIVA_BY = "Central de Agendamentos";
+
 /**
- * Chamado pela Central de Anamneses quando um agendamento muda. Cancelada ou
- * falta da família: desliga (a família pode marcar de novo). Realizada: marca.
+ * Chamado pela Central de Agendamentos quando um agendamento muda.
+ * Anamnese: cancelada ou falta desliga (a família pode marcar de novo);
+ * realizada marca "Anamnese realizada"; "prova de sondagem feita" marca a
+ * Sondagem (e abre a devolutiva no link da família).
+ * Devolutiva: marcada → "Devolutiva agendada"; realizada → "Devolutiva feita"
+ * (o card vai para Concluído); cancelada ou falta desliga.
  */
 export async function syncFromAppointment(
   appointmentId: string,
 ): Promise<void> {
   try {
-    const p = await loadProc({ appointment_id: appointmentId });
-    if (!p) return;
     const a = await prisma.appointment.findUnique({
       where: { id: appointmentId },
-      select: { status: true },
+      select: { status: true, sondagemAt: true },
     });
+    const dev = await loadProc({ devolutiva_appointment_id: appointmentId });
+    if (dev) {
+      if (!a || a.status === "CANCELLED" || a.status === "NO_SHOW") {
+        await patchTasks(dev.id, (tasks) => {
+          if (tasks.devolutiva_agendada?.by === DEVOLUTIVA_BY)
+            delete tasks.devolutiva_agendada;
+          if (tasks.devolutiva?.by === DEVOLUTIVA_BY) delete tasks.devolutiva;
+          return { devolutiva_appointment_id: null };
+        });
+        return;
+      }
+      await patchTasks(
+        dev.id,
+        (tasks) => {
+          const now = new Date().toISOString();
+          if (!tasks.devolutiva_agendada)
+            tasks.devolutiva_agendada = {
+              s: "feito",
+              at: now,
+              by: DEVOLUTIVA_BY,
+            };
+          if (a.status === "COMPLETED" && !tasks.devolutiva)
+            tasks.devolutiva = { s: "feito", at: now, by: DEVOLUTIVA_BY };
+          if (
+            a.status !== "COMPLETED" &&
+            tasks.devolutiva?.by === DEVOLUTIVA_BY
+          )
+            delete tasks.devolutiva;
+        },
+        { advance: true },
+      );
+      return;
+    }
+    const p = await loadProc({ appointment_id: appointmentId });
+    if (!p) return;
     if (!a || a.status === "CANCELLED" || a.status === "NO_SHOW")
       return unlinkAppointment(p);
     await patchTasks(
       p.id,
       (tasks) => {
+        const now = new Date().toISOString();
         if (a.status === "COMPLETED" && !tasks.anamnese_realizada)
-          tasks.anamnese_realizada = {
-            ...realizada,
-            at: new Date().toISOString(),
-          };
+          tasks.anamnese_realizada = { ...realizada, at: now };
         if (
           a.status !== "COMPLETED" &&
           tasks.anamnese_realizada?.by === realizada.by
         )
           delete tasks.anamnese_realizada;
+        if (a.sondagemAt && !tasks.sondagem)
+          tasks.sondagem = {
+            s: "feito",
+            at: a.sondagemAt.toISOString(),
+            by: realizada.by,
+          };
+        if (!a.sondagemAt && tasks.sondagem?.by === realizada.by)
+          delete tasks.sondagem;
       },
       { advance: true },
     );
