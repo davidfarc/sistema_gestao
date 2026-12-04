@@ -892,6 +892,7 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 
 - **Agenda Edu sem data falsa (04/12, migration 0084 + prompt v3.3-wa):** o Agenda Edu não informa a data de cada mensagem; na primeira leitura de uma conversa, as últimas 30 eram gravadas com a hora da leitura e o resumo da direção juntou uma reclamação de 2025 com uma de ontem. Agora o classificador recebe a conversa do Agenda Edu na ordem real (número da mensagem), sem "quando", só as 15 últimas, com o canal; o prompt manda classificar só o pedido mais recente da família e usar o resto como contexto. A 0084 reclassifica o Agenda Edu dos últimos 3 dias (aplicar depois do deploy do Worker).
 - **Decisões pendentes do David (04/12, cobrar):** (1) Empresa e Profissão/cargo dos responsáveis e do responsável financeiro na Ficha 1 (hoje opcionais) talvez passem a obrigatórios; (2) texto novo da pergunta do português (opções A, B ou C propostas em 04/12), junto com "Não se aplica" nas três perguntas de escola anterior e a faixa compacta das etapas acima das fichas.
+- **Ficha 2, Desenvolvimento e acompanhamento (04/12, texto do David):** texto de abertura (preparação para a anamnese e a sondagem); a pergunta passa a "Tem alguma necessidade específica?" com exemplos (dislexia, discalculia, TDAH, TEA, deficiência intelectual, deficiência visual ou auditiva, outra condição). Mesmo id do campo (respostas antigas ficam); versão 2027-v3.
 ### Banco
 
 | Migration | O que faz | Situação |
