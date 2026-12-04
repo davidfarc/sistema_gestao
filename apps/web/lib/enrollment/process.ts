@@ -15,6 +15,8 @@ export interface TaskDef {
   doc?: boolean;
   /** A família pode dizer que "não se aplica" (ex.: documentos da escola anterior). */
   familyNA?: boolean;
+  /** Não segura o card: fica como selo até ser marcada (ex.: 1ª mensalidade). */
+  nonBlocking?: boolean;
   hint?: string;
 }
 export interface StageDef {
@@ -85,12 +87,12 @@ export const STAGES: StageDef[] = [
     tasks: [
       {
         key: "ficha1",
-        label: "Ficha 1 (Cadastro de Matrícula) enviada",
+        label: "Ficha 1 (Ficha do Estudante) enviada",
         auto: true,
       },
       {
         key: "ficha2",
-        label: "Ficha 2 (Ficha do Estudante) enviada",
+        label: "Ficha 2 (Ficha de Saúde e Rotina) enviada",
         auto: true,
       },
     ],
@@ -102,13 +104,15 @@ export const STAGES: StageDef[] = [
       {
         key: "contrato",
         label: "Contrato emitido no ActiveSoft e enviado à família",
+        hint: "Ao marcar, o agendamento da anamnese abre no link da família.",
+      },
+      {
+        key: "pagamento",
+        label: "1ª mensalidade paga",
+        nonBlocking: true,
+        hint: 'Não segura o card: até ser marcada, o card mostra o selo "1ª mensalidade pendente".',
       },
     ],
-  },
-  {
-    id: "pagamento",
-    label: "Pagamento",
-    tasks: [{ key: "pagamento", label: "1ª mensalidade paga" }],
   },
   {
     id: "anamnese",
@@ -192,8 +196,10 @@ export function stageDone(
   tasks: TaskMap,
   submitted: Record<string, string>,
 ): boolean {
+  // Fichas liberadas pela equipe: a coluna Documentos não segura o card.
+  if (stage.id === "documentos" && tasks.fichas_liberadas) return true;
   return stage.tasks.every(
-    (t) => taskState(t.key, tasks, submitted) !== "pendente",
+    (t) => t.nonBlocking || taskState(t.key, tasks, submitted) !== "pendente",
   );
 }
 

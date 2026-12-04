@@ -1,12 +1,12 @@
 import { EnrollmentView } from "../view";
 
 export const metadata = {
-  title: "Ficha do Estudante · Eccoprime",
+  title: "Ficha de Saúde e Rotina · Eccoprime",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
 
-/** Ficha 2: Ficha do Estudante (mesmo link da família, com /estudante no fim). */
+/** Ficha 2: Ficha de Saúde e Rotina (mesmo link da família, com /estudante no fim). */
 export default async function StudentFormPage({
   params,
   searchParams,

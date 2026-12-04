@@ -40,7 +40,7 @@ const T = {
     progress: (a: number, b: number) => `${a} de ${b} documentos resolvidos`,
     s4: "4. Anamnese",
     anLocked:
-      "O agendamento da anamnese abre depois do pagamento da 1ª mensalidade.",
+      "O agendamento da anamnese abre quando a escola enviar o contrato para o seu e-mail.",
     anOpen:
       "Escolha o dia e o horário da anamnese (conversa com a psicóloga da escola). Os dados do aluno já vão preenchidos.",
     anBooked: (w: string, p: string) =>
@@ -82,7 +82,7 @@ const T = {
     progress: (a: number, b: number) => `${a} of ${b} documents done`,
     s4: "4. Intake interview",
     anLocked:
-      "Booking the intake interview opens after the first monthly payment.",
+      "Booking the intake interview opens once the school e-mails you the contract.",
     anOpen:
       "Choose the day and time of the intake interview (a talk with the school psychologist). The student's details are already filled in.",
     anBooked: (w: string, p: string) =>

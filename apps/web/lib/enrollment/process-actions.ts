@@ -201,11 +201,19 @@ export async function releaseFichas(
   if (!(await load(id, actor.organizationId as string)))
     return { ok: false, error: "Card não encontrado." };
   const by = await actorName(actor.userId as string);
-  return patchTasks(id, (tasks) => {
-    if (on)
-      tasks.fichas_liberadas = { s: "feito", at: new Date().toISOString(), by };
-    else delete tasks.fichas_liberadas;
-  });
+  return patchTasks(
+    id,
+    (tasks) => {
+      if (on)
+        tasks.fichas_liberadas = {
+          s: "feito",
+          at: new Date().toISOString(),
+          by,
+        };
+      else delete tasks.fichas_liberadas;
+    },
+    { advance: on },
+  );
 }
 
 /** A matrícula ligada a este card do pipeline "Matrículas" (migration 0080), se houver e se a pessoa tiver acesso. */

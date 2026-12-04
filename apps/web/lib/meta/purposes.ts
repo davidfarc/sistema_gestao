@@ -18,7 +18,7 @@ export const PURPOSES: Record<
   { label: string; path: string; sources: Source[]; suggestion: { body: string; variables: Source[]; button: string } }
 > = {
   ficha_cadastro: {
-    label: "Ficha 1 · Cadastro de Matrícula",
+    label: "Ficha 1 · Ficha do Estudante",
     path: "matricula",
     sources: ["responsavel", "aluno", "escola"],
     suggestion: {
@@ -28,11 +28,11 @@ export const PURPOSES: Record<
     },
   },
   ficha_estudante: {
-    label: "Ficha 2 · Ficha do Estudante",
+    label: "Ficha 2 · Ficha de Saúde e Rotina",
     path: "matricula",
     sources: ["responsavel", "aluno", "escola"],
     suggestion: {
-      body: "Olá, {{1}}! Para cuidarmos bem de {{2}}, preencha a Ficha do Estudante pelo botão abaixo: saúde, quem pode buscar e rotina.",
+      body: "Olá, {{1}}! Para cuidarmos bem de {{2}}, preencha a Ficha de Saúde e Rotina pelo botão abaixo: saúde, quem pode buscar e rotina.",
       variables: ["responsavel", "aluno"],
       button: "Preencher ficha",
     },

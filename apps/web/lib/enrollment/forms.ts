@@ -2,7 +2,7 @@ import { FORM1, segmentOf } from "./form1";
 import { FORM2 } from "./form2";
 import type { Answers, FormDef } from "./schema";
 
-/** Fichas disponíveis: 1 (Cadastro de Matrícula) e 2 (Ficha do Estudante). */
+/** Fichas disponíveis: 1 (Ficha do Estudante) e 2 (Ficha de Saúde e Rotina). */
 export const FORMS: Record<string, FormDef> = {
   [FORM1.id]: FORM1,
   [FORM2.id]: FORM2,
