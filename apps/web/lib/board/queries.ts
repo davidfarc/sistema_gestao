@@ -1,7 +1,8 @@
-import { parseThresholds } from "@ecco/core";
+import { businessDaysBetween, parseThresholds } from "@ecco/core";
 import { cookies } from "next/headers";
 
 import { memberView } from "@/lib/board/avatar";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { LAST_BOARD_COOKIE, parseIntake } from "./types";
 import { resolveChip, type ChipField } from "./chips";
@@ -9,6 +10,7 @@ import type {
   BoardData,
   BoardSummary,
   CardView,
+  Label,
   FieldChip,
   FieldValueRaw,
   StageView,
@@ -25,6 +27,31 @@ function rawValue(v: any): FieldValueRaw {
     bool: v.value_bool ?? null,
     memberId: v.value_member_id ?? null,
   };
+}
+
+/**
+ * Selos dos cards do pipeline "Matrículas": "1ª mensalidade pendente" (contrato
+ * feito, pagamento não) e "Atrasado" (mais de 3 dias úteis na mesma etapa).
+ * O pipeline já passou pelo RLS; aqui só se leem as matrículas desses cards.
+ */
+async function enrollmentLabels(cardIds: string[]): Promise<Map<string, Label[]>> {
+  const out = new Map<string, Label[]>();
+  if (cardIds.length === 0) return out;
+  const { data } = await createAdminClient()
+    .from("enrollment_process")
+    .select("card_id, stage, tasks, moved_at")
+    .in("card_id", cardIds);
+  const now = new Date();
+  for (const p of data ?? []) {
+    const t = (p.tasks ?? {}) as Record<string, { s?: string } | undefined>;
+    const labels: Label[] = [];
+    if (t.contrato?.s === "feito" && t.pagamento?.s !== "feito" && t.pagamento?.s !== "na")
+      labels.push({ text: "1ª mensalidade pendente", colorClass: "bg-amber-100 text-amber-900" });
+    if (p.stage !== "concluido" && p.moved_at && businessDaysBetween(p.moved_at, now) > 3)
+      labels.push({ text: "Atrasado", colorClass: "bg-red-100 text-red-800" });
+    if (labels.length) out.set(p.card_id, labels);
+  }
+  return out;
 }
 
 /**
@@ -46,6 +73,7 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
     my_tasks?: boolean | null;
     time_tracking?: boolean | null;
     own_panel?: boolean | null;
+    system_kind?: string | null;
   } | null = null;
   if (boardId) {
     const { data } = await db
@@ -137,6 +165,9 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
     options: (f.config?.options ?? []) as ChipField["options"],
   }));
 
+  const labelsOf =
+    board.system_kind === "matriculas" ? await enrollmentLabels(cardIds) : new Map<string, Label[]>();
+
   const assigneeOf = new Map<string, string>();
   const nameOf = new Map<string, string>();
   const memberIds = new Set<string>();
@@ -203,7 +234,11 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
     for (const u of users ?? []) nameOf.set(u.id, u.name || u.email);
   }
 
-  const stages: StageView[] = (stagesRes.data ?? []).map((s) => ({
+  // Coluna arquivada só aparece se ainda tiver card (ex.: Pagamento antiga, 0085).
+  const usedStages = new Set(cardsRaw.map((c) => c.stage_id));
+  const stages: StageView[] = (stagesRes.data ?? [])
+    .filter((s) => !s.archived_at || usedStages.has(s.id))
+    .map((s) => ({
     id: s.id,
     name: s.name,
     category: s.category,
@@ -228,7 +263,7 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
       requester: c.requester_id
         ? memberView(c.requester_id, nameOf.get(c.requester_id) ?? "?")
         : null,
-      labels: [],
+      labels: labelsOf.get(c.id) ?? [],
       status: null,
       dueDate: c.due_date,
       fields,
