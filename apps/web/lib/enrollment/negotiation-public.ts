@@ -6,14 +6,14 @@ import { sendMail } from "@/lib/anamnese/mail";
 import { driveConfigured } from "@/lib/drive/google";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { negotiationHtml } from "./negotiation";
+import { esc, negotiationHtml } from "./negotiation";
 import {
   acceptanceOf,
   appUrl,
   savePdf,
   type NegotiationRow,
 } from "./negotiation-pdf";
-import { autoAdvance, factsOf, type TaskMap } from "./process";
+import { patchTasks } from "./process-auto";
 
 /** Aceite da ficha de negociação pela família (link único, sem login). */
 
@@ -35,7 +35,6 @@ export interface PublicNegotiation {
   html: string;
   terms: { id: string; title: string; text: string }[];
   respName: string;
-  needsCpf: boolean;
   hasPdf: boolean;
 }
 
@@ -44,6 +43,15 @@ export async function loadNegotiation(
 ): Promise<PublicNegotiation | null> {
   const n = await byToken(token);
   if (!n) return null;
+  // Versão substituída ou rascunho: não mostra mais o conteúdo.
+  if (n.status !== "enviada" && n.status !== "aceita")
+    return {
+      status: n.status,
+      html: "",
+      terms: [],
+      respName: "",
+      hasPdf: false,
+    };
   return {
     status: n.status,
     html: negotiationHtml(n.data, {
@@ -54,7 +62,6 @@ export async function loadNegotiation(
     }),
     terms: n.terms,
     respName: n.data.resp_nome,
-    needsCpf: true,
     hasPdf: Boolean(n.pdf_file_id) && n.status === "aceita",
   };
 }
@@ -101,11 +108,18 @@ export async function acceptNegotiation(
       .slice(0, 64),
     accepted_ua: (h.get("user-agent") ?? "").slice(0, 300),
   };
-  const { error } = await db
+  const { data, error } = await db
     .from("enrollment_negotiation" as never)
     .update({ ...accepted, updated_at: now } as never)
     .eq("id", n.id)
-    .eq("status", "enviada");
+    .eq("status", "enviada")
+    .select("id");
+  if (!error && !data?.length)
+    return {
+      ok: false,
+      error:
+        "Esta ficha foi substituída por uma versão nova. Peça o link atualizado à escola.",
+    };
   if (error)
     return {
       ok: false,
@@ -113,42 +127,18 @@ export async function acceptNegotiation(
     };
 
   // Card: tarefa feita e, se for o caso, anda para Documentos.
-  const { data: pr } = await db
-    .from("enrollment_process" as never)
-    .select("id, stage, tasks, turma, enrollment_child(submitted)")
-    .eq("id", n.process_id)
-    .single();
-  const p = pr as unknown as {
-    id: string;
-    stage: string;
-    tasks: TaskMap;
-    turma: string;
-    enrollment_child: { submitted: Record<string, string> } | null;
-  } | null;
-  if (p) {
-    const tasks: TaskMap = {
-      ...(p.tasks ?? {}),
-      negociacao: {
+  await patchTasks(
+    n.process_id,
+    (tasks) => {
+      tasks.negociacao = {
+        ...tasks.negociacao,
         s: "feito",
         at: now,
         by: `${accepted.accepted_name} (aceite eletrônico)`,
-      },
-    };
-    const stage = autoAdvance(
-      p.stage,
-      tasks,
-      factsOf(p.enrollment_child?.submitted, n.data.turma, p.turma),
-    );
-    await db
-      .from("enrollment_process" as never)
-      .update({
-        tasks,
-        stage,
-        updated_at: now,
-        ...(stage !== p.stage ? { moved_at: now } : {}),
-      } as never)
-      .eq("id", p.id);
-  }
+      };
+    },
+    { advance: true },
+  );
 
   // PDF com o selo do aceite e cópia para a família. Falhar aqui não desfaz o aceite.
   if (driveConfigured()) {
@@ -164,7 +154,7 @@ export async function acceptNegotiation(
     await sendMail(
       n.data.resp_email,
       `Cópia da ficha de negociação aceita · ${n.data.aluno}`,
-      `<p>Olá, ${name.split(" ")[0]}!</p><p>Registramos o seu aceite da ficha de negociação da matrícula de <strong>${n.data.aluno}</strong>.</p><p>A sua cópia fica neste link, com o PDF para baixar: <a href="${link}">${link}</a></p><p>Escola Eccoprime</p>`,
+      `<p>Olá, ${esc(name.split(" ")[0])}!</p><p>Registramos o seu aceite da ficha de negociação da matrícula de <strong>${esc(n.data.aluno)}</strong>.</p><p>A sua cópia fica neste link, com o PDF para baixar: <a href="${link}">${link}</a></p><p>Escola Eccoprime</p>`,
     ).catch((e) =>
       console.error(
         "negociação: e-mail do aceite",

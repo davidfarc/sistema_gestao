@@ -1,6 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { sendMail } from "@/lib/anamnese/mail";
+import { publicDates, publicSlots } from "@/lib/anamnese/public-availability";
 import { guardiansFromFicha1 } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -9,10 +12,18 @@ import {
   negotiationSummary,
   type NegotiationData,
 } from "./negotiation";
+import {
+  bookForProcess,
+  familyMayBook,
+  loadProc,
+  segmentForTurma,
+  turmaOf,
+} from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
-import { advanceAfterSubmit } from "./process-auto";
-import { DOCS, type TaskMap } from "./process";
+import { familyByToken } from "./family-link";
+import { advanceAfterSubmit, patchTasks } from "./process-auto";
+import { DOCS } from "./process";
 import { changedFields, currentEditor, logEdit } from "./log";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
@@ -21,9 +32,6 @@ import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
  * prova o direito é o link: 64 caracteres aleatórios, com prazo. Nenhum dado
  * vai no endereço. Cada gravação aceita só os campos que existem na ficha.
  */
-
-const TOKEN = /^[0-9a-f]{64}$/;
-const MAX_CHILDREN = 6;
 
 export interface FamilyView {
   label: string;
@@ -40,21 +48,8 @@ export interface FamilyView {
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function family(token: string) {
-  if (!TOKEN.test(token)) return null;
-  const { data } = await createAdminClient()
-    .from("enrollment_family" as never)
-    .select("id, organization_id, label, data, expires_at")
-    .eq("token", token)
-    .maybeSingle();
-  const f = data as {
-    id: string;
-    organization_id: string;
-    label: string;
-    data: Answers;
-    expires_at: string;
-  } | null;
-  if (!f || Date.parse(f.expires_at) < Date.now()) return null;
-  return f;
+  const f = await familyByToken(token);
+  return f ? { ...f, data: f.data as Answers } : null;
 }
 
 /**
@@ -222,45 +217,6 @@ export async function saveChild(
   return { ok: true };
 }
 
-/** Mais um filho na mesma família: só a parte da criança começa em branco. */
-export async function addChild(
-  token: string,
-): Promise<Result<{ id: string; journey?: Journey }>> {
-  const f = await family(token);
-  if (!f) return { ok: false, error: "Link inválido ou vencido." };
-  const db = createAdminClient();
-  const { count } = await db
-    .from("enrollment_child" as never)
-    .select("id", { count: "exact", head: true })
-    .eq("family_id", f.id);
-  if ((count ?? 0) >= MAX_CHILDREN)
-    return {
-      ok: false,
-      error: "Limite de filhos nesta ficha. Fale com a secretaria.",
-    };
-  const { data, error } = await db
-    .from("enrollment_child" as never)
-    .insert({
-      organization_id: f.organization_id,
-      family_id: f.id,
-      position: count ?? 0,
-    } as never)
-    .select("id")
-    .single();
-  if (error || !data)
-    return { ok: false, error: "Não foi possível adicionar. Tente de novo." };
-  const id = (data as { id: string }).id;
-  await logEdit({
-    organizationId: f.organization_id,
-    familyId: f.id,
-    childId: id,
-    formId: "cadastro_matricula",
-    action: "novo_filho",
-    editor: await currentEditor(),
-  });
-  return { ok: true, id, journey: (await journeys([id])).get(id) };
-}
-
 const DOC_TYPES: Record<string, string> = {
   "application/pdf": "pdf",
   "image/png": "png",
@@ -398,7 +354,10 @@ export async function submitChild(
   await advanceAfterSubmit(
     c.id,
     { ...(c.submitted ?? {}), [formId]: now },
-    answers.turma,
+    // A turma que vale é a da Ficha 1 (a mesma que o resto do card usa).
+    formId === "cadastro_matricula"
+      ? answers.turma
+      : c.data?.cadastro_matricula?.turma,
   );
 
   // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
@@ -438,24 +397,28 @@ export async function setFamilyDocNA(
   const def = DOCS.find((d) => d.key === key);
   if (!def?.familyNA)
     return { ok: false, error: "Este documento é obrigatório." };
-  const db = createAdminClient();
-  const { data } = await db
+  const { data } = await createAdminClient()
     .from("enrollment_process" as never)
-    .select("id, tasks")
+    .select("id")
     .eq("child_id", c.id)
     .maybeSingle();
-  const p = data as { id: string; tasks: TaskMap } | null;
+  const p = data as { id: string } | null;
   if (!p) return { ok: false, error: "Não foi possível salvar." };
-  const tasks: TaskMap = { ...(p.tasks ?? {}) };
-  if (tasks[key]?.files?.length)
-    return { ok: false, error: "Este documento já foi enviado." };
-  if (na) tasks[key] = { s: "na", at: new Date().toISOString(), by: "família" };
-  else delete tasks[key];
-  const { error } = await db
-    .from("enrollment_process" as never)
-    .update({ tasks, updated_at: new Date().toISOString() } as never)
-    .eq("id", p.id);
-  if (error) return { ok: false, error: "Não foi possível salvar." };
+  // A família só mexe no que ela mesma marcou (a decisão da equipe fica).
+  const r = await patchTasks(
+    p.id,
+    (tasks) => {
+      const cur = tasks[key];
+      if (cur?.files?.length) return "Este documento já foi enviado.";
+      if (cur?.s && cur.by !== "família")
+        return "A escola já registrou este documento.";
+      if (na)
+        tasks[key] = { s: "na", at: new Date().toISOString(), by: "família" };
+      else delete tasks[key];
+    },
+    { advance: true },
+  );
+  if (!r.ok) return r;
   return { ok: true, journey: (await journeys([c.id])).get(c.id) ?? null };
 }
 
@@ -468,4 +431,64 @@ export async function childJourney(
   if (!f) return null;
   const c = await child(f.id, childId);
   return c ? ((await journeys([c.id])).get(c.id) ?? null) : null;
+}
+
+/* ── Anamnese pelo link (depois do pagamento ou quando a equipe libera) ── */
+
+async function bookableProc(token: string, childId: string) {
+  const f = await family(token);
+  if (!f) return null;
+  const c = await child(f.id, childId);
+  if (!c) return null;
+  const p = await loadProc({ child_id: c.id }).catch(() => null);
+  const t = p?.tasks ?? {};
+  // Já marcada (pelo link ou à mão pela equipe): não agenda de novo.
+  if (!p || !familyMayBook(t)) return null;
+  if (t.anamnese_agendada?.s || t.anamnese_realizada?.s) return null;
+  const seg = await segmentForTurma(turmaOf(p));
+  return seg ? { p, seg } : null;
+}
+
+export async function familyAnamneseDates(
+  token: string,
+  childId: string,
+  month: string,
+): Promise<string[]> {
+  if (!/^\d{4}-\d{2}$/.test(month)) return [];
+  const b = await bookableProc(token, childId);
+  return b ? publicDates(b.seg.id, month) : [];
+}
+
+export async function familyAnamneseSlots(
+  token: string,
+  childId: string,
+  date: string,
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const b = await bookableProc(token, childId);
+  return b ? publicSlots(b.seg.id, date) : [];
+}
+
+export async function familyBookAnamnese(
+  token: string,
+  childId: string,
+  slotId: string,
+): Promise<Result<{ journey: Journey | null }>> {
+  const b = await bookableProc(token, childId);
+  if (!b)
+    return {
+      ok: false,
+      error: "O agendamento ainda não está liberado. Fale com a secretaria.",
+    };
+  const h = await headers();
+  const r = await bookForProcess(b.p, slotId, {
+    byStaff: false,
+    by: "família (pelo link)",
+    ip: h.get("cf-connecting-ip"),
+  });
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    journey: (await journeys([childId])).get(childId) ?? null,
+  };
 }

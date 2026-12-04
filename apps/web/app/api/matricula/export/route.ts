@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /**
  * Dados de uma família em JSON, um registro por filho (família + criança), com
  * o rótulo de cada pergunta. É o que o script da secretaria lê para lançar a
- * matrícula no ActiveSoft. Só para quem tem acesso à Gestão de Vila.
+ * matrícula no ActiveSoft. Só para quem cuida das matrículas (canManageEnrollment).
  */
 export async function GET(request: Request) {
   const actor = await provisionAndGetActor();

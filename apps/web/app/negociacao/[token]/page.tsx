@@ -26,10 +26,12 @@ export default async function NegotiationPage({
           </p>
         ) : (
           <>
-            <article
-              className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm"
-              dangerouslySetInnerHTML={{ __html: n.html }}
-            />
+            {n.html && (
+              <article
+                className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm"
+                dangerouslySetInnerHTML={{ __html: n.html }}
+              />
+            )}
             <div className="mt-6">
               {n.status === "aceita" ? (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">

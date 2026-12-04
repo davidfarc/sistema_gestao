@@ -175,11 +175,6 @@ export async function uploadFile(
   return idOf(res, "arquivo");
 }
 
-export const folderUrl = (id: string) =>
-  `https://drive.google.com/drive/folders/${id}`;
-export const fileUrl = (id: string) =>
-  `https://drive.google.com/file/d/${id}/view`;
-
 /**
  * HTML → PDF pelo próprio Google: o HTML vira um Google Docs temporário
  * (dentro de `parentId`), exportado como PDF e jogado na lixeira. Evita uma

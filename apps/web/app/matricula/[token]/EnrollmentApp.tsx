@@ -7,15 +7,13 @@ import {
   ChevronRight,
   Loader2,
   Paperclip,
-  Plus,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
 import { FORMS, formAnswers } from "@/lib/enrollment/forms";
 import {
-  addChild,
   saveChild,
   saveFamily,
   submitChild,
@@ -35,7 +33,6 @@ type Child = FamilyView["children"][number];
 const UI = {
   pt: {
     child: "Criança",
-    addChild: "Adicionar outra criança",
     family: "Vale para todos os filhos",
     prev: "Voltar",
     next: "Continuar",
@@ -46,7 +43,7 @@ const UI = {
     step: (a: number, b: number) => `Seção ${a} de ${b}`,
     sent: (d: string) => `Ficha enviada em ${d}.`,
     sentOther:
-      "Se tiver outro filho para matricular, toque em “Adicionar outra criança”: os dados da família já vêm preenchidos.",
+      "Para matricular outro filho, fale com a escola: ele entra neste mesmo link, com os dados da família já preenchidos.",
     required: "obrigatória",
     choose: "Escolha",
     attach: "Anexar arquivo",
@@ -56,7 +53,6 @@ const UI = {
   },
   en: {
     child: "Child",
-    addChild: "Add another child",
     family: "Applies to all children",
     prev: "Back",
     next: "Continue",
@@ -67,7 +63,7 @@ const UI = {
     step: (a: number, b: number) => `Section ${a} of ${b}`,
     sent: (d: string) => `Form submitted on ${d}.`,
     sentOther:
-      "If you have another child to enroll, tap “Add another child”: the family details are already filled in.",
+      "To enroll another child, contact the school: they will be added to this same link, with the family details already filled in.",
     required: "required",
     choose: "Choose",
     attach: "Attach file",
@@ -78,7 +74,7 @@ const UI = {
 };
 
 /**
- * staff: aberto pela equipe (Gestão de Vila → Matrículas → Editar ficha). Deixa
+ * staff: aberto pela equipe (card do pipeline Matrículas → Ficha 1 / Ficha 2). Deixa
  * editar mesmo a ficha já enviada; as mudanças salvam sozinhas, sem reenviar o
  * comprovante para a família.
  */
@@ -94,8 +90,6 @@ export function EnrollmentApp({
   formId?: string;
 }) {
   const FORM = FORMS[formId] ?? FORM1;
-  // Só a Ficha 1 cadastra filhos; a Ficha 2 é de quem já está matriculado.
-  const canAddChild = FORM.id === FORM1.id;
   const [lang, setLang] = useState<Lang>("pt");
   const [family, setFamily] = useState<Answers>(initial.family);
   const [children, setChildren] = useState<Child[]>(initial.children);
@@ -110,25 +104,6 @@ export function EnrollmentApp({
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const ui = UI[lang];
-
-  // Primeira visita: já abre a ficha da primeira criança.
-  useEffect(() => {
-    if (children.length > 0) return;
-    addChild(token).then((r) => {
-      if (r.ok) {
-        setChildren([
-          {
-            id: r.id,
-            position: 0,
-            data: {},
-            submitted: {},
-            journey: r.journey,
-          },
-        ]);
-        setActive(r.id);
-      }
-    });
-  }, [children.length, token]);
 
   const child = children.find((c) => c.id === active) ?? null;
   const answers: Answers = useMemo(
@@ -282,25 +257,6 @@ export function EnrollmentApp({
     }
   }
 
-  async function newChild() {
-    await flush();
-    const r = await addChild(token);
-    if (!r.ok) return setMessage(r.error);
-    setChildren((cs) => [
-      ...cs,
-      {
-        id: r.id,
-        position: cs.length,
-        data: {},
-        submitted: {},
-        journey: r.journey,
-      },
-    ]);
-    setActive(r.id);
-    // Começa pela parte da criança; a da família já está preenchida.
-    setStep(0);
-  }
-
   const childName = (c: Child, i: number) => {
     const n = c.data[FORM.id]?.aluno_nome ?? c.data[FORM1.id]?.aluno_nome;
     return typeof n === "string" && n.trim()
@@ -387,15 +343,6 @@ export function EnrollmentApp({
               {childName(c, i)}
             </button>
           ))}
-          {canAddChild && (
-            <button
-              type="button"
-              onClick={newChild}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-4 text-sm font-medium text-primary"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" /> {ui.addChild}
-            </button>
-          )}
         </nav>
       )}
 
@@ -428,7 +375,7 @@ export function EnrollmentApp({
             )}
           </p>
           <p className="text-neutral-700">{FORM.closing[lang]}</p>
-          {canAddChild && (
+          {FORM.id === FORM1.id && (
             <p className="text-sm text-neutral-600">{ui.sentOther}</p>
           )}
         </section>

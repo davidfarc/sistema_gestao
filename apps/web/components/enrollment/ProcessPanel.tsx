@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import NegotiationPanel from "@/components/enrollment/NegotiationPanel";
+import { ProcessAnamnese } from "@/components/enrollment/ProcessAnamnese";
 import { STAGES, type TaskState } from "@/lib/enrollment/process";
 import {
   moveProcess,
@@ -157,7 +158,7 @@ export function ProcessPanel({
                 {d.released.auto ? (
                   <p className="text-on-surface-variant">
                     Documentos resolvidos: as fichas já estão liberadas para a
-                    família.
+                    família (depois do aceite da negociação, se houver).
                   </p>
                 ) : d.released.on ? (
                   <p>
@@ -180,7 +181,7 @@ export function ProcessPanel({
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="text-on-surface-variant">
                       A família só vê as fichas depois de resolver todos os
-                      documentos.
+                      documentos (e de aceitar a negociação, se houver).
                     </span>
                     <button
                       type="button"
@@ -197,6 +198,15 @@ export function ProcessPanel({
                   </p>
                 )}
               </div>
+            )}
+            {s.id === "anamnese" && (
+              <ProcessAnamnese
+                processId={d.id}
+                onChanged={() => {
+                  reload();
+                  onChanged();
+                }}
+              />
             )}
             {s.id === "negociacao" && (
               <div className="mb-2">

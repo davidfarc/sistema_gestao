@@ -1,3 +1,4 @@
+import { schoolYears } from "./negotiation";
 import { opt, t, type Field, type FormDef, type Text } from "./schema";
 
 /**
@@ -340,7 +341,8 @@ export const FORM1: FormDef = {
           type: "select",
           label: t("Ano letivo da matrícula", "School year"),
           required: true,
-          options: [opt("2027")],
+          // O mesmo par de anos da Nova matrícula (ano atual e o próximo).
+          options: schoolYears().options.map((y) => opt(y)),
         },
         {
           id: "turma",

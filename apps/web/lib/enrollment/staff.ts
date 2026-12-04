@@ -8,11 +8,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TURMAS } from "./form1";
 import { FORMS } from "./forms";
+import { schoolYears } from "./negotiation";
 import { logEdit } from "./log";
 import type { Answers } from "./schema";
 
 /**
- * Lado da EQUIPE das fichas de matrícula: quem tem acesso à Gestão de Vila
+ * Lado da EQUIPE das fichas de matrícula: quem cuida das matrículas (canManageEnrollment)
  * cria o link da família (com os dados da anamnese), acompanha e baixa as
  * respostas para lançar no ActiveSoft.
  */
@@ -106,6 +107,7 @@ export async function searchAnamnese(q: string): Promise<AnamneseHit[]> {
   const rows = await prisma.appointment.findMany({
     where: {
       anonymizedAt: null,
+      status: { in: ["CONFIRMED", "COMPLETED"] },
       OR: [
         { studentName: { contains: term, mode: "insensitive" } },
         { guardianName: { contains: term, mode: "insensitive" } },
@@ -137,13 +139,18 @@ export async function createFamily(input: {
   label: string;
   appointmentId?: string;
   guardianId?: string;
+  /** Nova matrícula: aluno, turma e ano já escolhidos pela equipe. */
+  student?: { name: string; turma: string; ano: string };
 }): Promise<
-  { ok: true; id: string; link: string } | { ok: false; error: string }
+  | { ok: true; id: string; link: string; childId: string }
+  | { ok: false; error: string }
 > {
   const actor = await requireEnrollmentActor();
   let label = input.label.trim();
   const family: Answers = {};
-  const child: Answers = { ano_letivo: "2027" };
+  const child: Answers = {
+    ano_letivo: input.student?.ano || schoolYears().preferred,
+  };
 
   if (input.appointmentId) {
     const a = await prisma.appointment.findUnique({
@@ -174,6 +181,7 @@ export async function createFamily(input: {
       .select("name, phone, email")
       .eq("id", input.guardianId)
       .eq("organization_id", actor.organizationId as string)
+      .is("archived_at", null)
       .maybeSingle();
     const g = data as { name: string; phone: string; email: string } | null;
     if (g) {
@@ -183,6 +191,9 @@ export async function createFamily(input: {
       if (!label) label = `Família de ${g.name}`;
     }
   }
+  if (input.student?.name.trim()) child.aluno_nome = input.student.name.trim();
+  if (input.student?.turma && TURMAS.includes(input.student.turma))
+    child.turma = input.student.turma;
   if (!label)
     return {
       ok: false,
@@ -212,12 +223,16 @@ export async function createFamily(input: {
     };
   }
   const id = (data as { id: string }).id;
-  await db.from("enrollment_child" as never).insert({
-    organization_id: actor.organizationId,
-    family_id: id,
-    position: 0,
-    data: { cadastro_matricula: child },
-  } as never);
+  const { data: kid } = await db
+    .from("enrollment_child" as never)
+    .insert({
+      organization_id: actor.organizationId,
+      family_id: id,
+      position: 0,
+      data: { cadastro_matricula: child },
+    } as never)
+    .select("id")
+    .single();
   await logEdit({
     organizationId: actor.organizationId as string,
     familyId: id,
@@ -227,7 +242,12 @@ export async function createFamily(input: {
     fields: [...Object.keys(family), ...Object.keys(child)],
     editor: { kind: "equipe", userId: actor.userId as string },
   });
-  return { ok: true, id, link: linkOf(token) };
+  return {
+    ok: true,
+    id,
+    link: linkOf(token),
+    childId: (kid as { id: string } | null)?.id ?? "",
+  };
 }
 
 /** Link da família (e mais 30 dias de prazo, se pedido). */

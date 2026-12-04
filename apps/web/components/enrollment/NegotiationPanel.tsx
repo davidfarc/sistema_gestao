@@ -313,7 +313,8 @@ function NegotiationForm({
       {warnNewVersion && (
         <p className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
           Esta negociação já foi enviada. Salvar cria uma versão nova (a atual
-          fica no histórico) e a família precisa aceitar de novo.
+          fica no histórico) e a família precisa aceitar de novo. Até o novo
+          aceite, os documentos e as fichas ficam travados no link da família.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

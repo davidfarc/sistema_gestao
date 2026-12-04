@@ -34,8 +34,8 @@ export default async function NovosAlunosLayout({ children }: { children: ReactN
     // Matrículas: o processo geral (fichas, documentos, anamnese…). A anamnese é uma etapa.
     ...(admin || coord
       ? ([
+          { href: "/novos-alunos/matriculas", label: "Matrículas", icon: "enroll" },
           { href: "/novos-alunos/quadro", label: "Quadro de Matrículas", icon: "board" },
-          { href: "/novos-alunos/matriculas", label: "Fichas", icon: "enroll" },
         ] as TabItem[])
       : []),
     { href: "/novos-alunos", label: "Início", icon: "home" },

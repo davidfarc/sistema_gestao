@@ -2,6 +2,7 @@
 
 import { requireActor } from "@/lib/actor";
 import { requireEnrollmentActor } from "@/lib/enrollment/access";
+import { linkValid } from "@/lib/enrollment/family-link";
 import { FORM_PATH } from "@/lib/enrollment/forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -303,7 +304,7 @@ export async function setUse(
     : { ok: true };
 }
 
-/** Envia o link da ficha à família pelo número oficial (Gestão de Vila → Matrículas). */
+/** Envia o link da ficha à família pelo número oficial (Novos alunos → Matrículas). */
 export async function sendEnrollmentLink(
   familyId: string,
   formId: "cadastro_matricula" | "ficha_estudante" = "cadastro_matricula",
@@ -323,7 +324,7 @@ export async function sendEnrollmentLink(
     expires_at: string;
   } | null;
   if (!fam) return { ok: false, error: "Família não encontrada." };
-  if (Date.parse(fam.expires_at) < Date.now())
+  if (!(await linkValid(fam.id, fam.expires_at)))
     return {
       ok: false,
       error: "O link venceu. Renove o prazo antes de enviar.",

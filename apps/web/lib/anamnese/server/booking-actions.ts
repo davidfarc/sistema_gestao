@@ -12,6 +12,7 @@ import { processNotifications } from "@/lib/anamnese/notifications";
 import { mailConfigured } from "@/lib/anamnese/mail";
 import { fmtDate, fmtLongDate, fmtTime } from "@/lib/anamnese/time";
 import { formatPhone } from "@/lib/anamnese/utils";
+import { autoLinkBooking } from "@/lib/enrollment/anamnese";
 
 const schema = z.object({
   slotId: idSchema,
@@ -68,6 +69,12 @@ export async function createBookingAction(_prev: ActionState, fd: FormData): Pro
         await processNotifications(10);
       } catch (e) {
         console.error("[booking:after]", e);
+      }
+      // Matrícula aberta do mesmo contato: a anamnese entra no card dela.
+      try {
+        await autoLinkBooking(appt.id);
+      } catch (e) {
+        console.error("[booking:matricula]", e);
       }
     });
 
