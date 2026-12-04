@@ -263,7 +263,7 @@ export function EnrollmentApp({
   const childName = (c: Child, i: number) => {
     const n = c.data[FORM.id]?.aluno_nome ?? c.data[FORM1.id]?.aluno_nome;
     return typeof n === "string" && n.trim()
-      ? n.trim().split(" ")[0]
+      ? n.trim().replace(/\s+/g, " ")
       : `${ui.child} ${i + 1}`;
   };
 
@@ -356,6 +356,8 @@ export function EnrollmentApp({
           childId={child.id}
           journey={child.journey}
           lang={lang}
+          formId={FORM.id}
+          submitted={child.submitted}
           onChange={(j) =>
             setChildren((list) =>
               list.map((c) => (c.id === child.id ? { ...c, journey: j } : c)),
@@ -384,7 +386,7 @@ export function EnrollmentApp({
         </section>
       ) : child ? (
         <>
-          <div className="grid gap-1.5">
+          <div id="ficha" className="grid scroll-mt-4 gap-1.5">
             <div className="flex items-center justify-between text-xs text-neutral-600">
               <span>{ui.step(step + 1, sections.length)}</span>
               <span aria-live="polite">

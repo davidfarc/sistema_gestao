@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Check, Loader2, Lock, Upload } from "lucide-react";
+import { ArrowRight, Check, Loader2, Upload } from "lucide-react";
 
 import type { Journey } from "@/lib/enrollment/journey";
 import { AnamnesePicker } from "@/components/enrollment/AnamnesePicker";
@@ -12,19 +12,15 @@ import {
   familyBookAnamnese,
   setFamilyDocNA,
 } from "@/lib/enrollment/public";
+import { FORM_PATH } from "@/lib/enrollment/forms";
 import type { Lang } from "@/lib/enrollment/schema";
 
 const T = {
   pt: {
     title: "Etapas da matrícula",
-    s1: "1. Negociação",
-    s2: "2. Documentos",
-    s3: "3. Fichas",
-    negOk: "Negociação aceita.",
     negOpen: "Abrir e aceitar a negociação",
     negWait:
       "A escola está preparando a sua ficha de negociação. Você recebe o link por e-mail.",
-    negFirst: "Os documentos ficam disponíveis depois do aceite da negociação.",
     docsIntro:
       "Envie cada documento (PDF ou foto do celular, até 15 MB). Eles vão direto para a pasta do aluno na escola.",
     send: "Enviar",
@@ -34,13 +30,9 @@ const T = {
     undoNa: "Desfazer",
     naDone: 'Marcado como "não se aplica".',
     received: "Recebido",
-    released: "Fichas liberadas: preencha abaixo.",
-    locked:
-      'As fichas abrem depois do aceite da negociação e quando todos os documentos forem enviados (ou marcados como "não se aplica"). Se precisar de ajuda, fale com a secretaria.',
     progress: (a: number, b: number) => `${a} de ${b} documentos resolvidos`,
-    s4: "4. Anamnese",
     anLocked:
-      "O agendamento da anamnese abre depois do pagamento da 1ª mensalidade.",
+      "O agendamento da anamnese abre quando a escola enviar o contrato para o seu e-mail.",
     anOpen:
       "Escolha o dia e o horário da anamnese (conversa com a psicóloga da escola). Os dados do aluno já vão preenchidos.",
     anBooked: (w: string, p: string) =>
@@ -48,25 +40,29 @@ const T = {
     anDone: "Anamnese realizada.",
     anBookedPlain:
       "Anamnese já combinada com a escola. Para remarcar, fale com a secretaria.",
-    showSteps: "Ver etapas",
-    hideSteps: "Recolher etapas",
-    cNeg: "Negociação",
-    cDocs: (a: number, b: number) => `Documentos ${a} de ${b}`,
-    cForms: "Fichas: preencha abaixo",
-    cAnOpen: "Anamnese: escolha o horário",
-    cAnBooked: "Anamnese marcada",
-    cAnDone: "Anamnese realizada",
+    sNeg: "Negociação",
+    sDocs: "Documentos",
+    sF1: "Ficha do Estudante",
+    sF2: "Saúde e Rotina",
+    sContrato: "Contrato",
+    sAn: "Anamnese",
+    docsDone: "Etapa concluída: documentos enviados. Muito bem!",
+    goF1: "Agora preencha a Ficha do Estudante.",
+    btnF1: "Preencher a Ficha do Estudante",
+    f1Done: "Ficha do Estudante concluída.",
+    goF2: "Agora preencha a Ficha de Saúde e Rotina.",
+    btnF2: "Preencher a Ficha de Saúde e Rotina",
+    f2Done: "Fichas concluídas: seus dados foram enviados.",
+    waitContract:
+      "Agora o seu contrato será elaborado. Aguarde o envio do contrato no seu e-mail: com ele, o agendamento da anamnese abre aqui.",
+    seeDocs: "Ver documentos enviados",
+    hideDocs: "Esconder documentos",
   },
   en: {
     title: "Enrollment steps",
-    s1: "1. Negotiation",
-    s2: "2. Documents",
-    s3: "3. Forms",
-    negOk: "Negotiation accepted.",
     negOpen: "Open and accept the negotiation",
     negWait:
       "The school is preparing your negotiation form. You will receive the link by e-mail.",
-    negFirst: "Documents become available after the negotiation is accepted.",
     docsIntro:
       "Upload each document (PDF or a phone photo, up to 15 MB). They go straight to the student's folder at school.",
     send: "Upload",
@@ -76,13 +72,9 @@ const T = {
     undoNa: "Undo",
     naDone: 'Marked as "not applicable".',
     received: "Received",
-    released: "Forms unlocked: fill them in below.",
-    locked:
-      'The forms open after the negotiation is accepted and once every document is uploaded (or marked as "not applicable"). If you need help, contact the school office.',
     progress: (a: number, b: number) => `${a} of ${b} documents done`,
-    s4: "4. Intake interview",
     anLocked:
-      "Booking the intake interview opens after the first monthly payment.",
+      "Booking the intake interview opens once the school e-mails you the contract.",
     anOpen:
       "Choose the day and time of the intake interview (a talk with the school psychologist). The student's details are already filled in.",
     anBooked: (w: string, p: string) =>
@@ -90,38 +82,61 @@ const T = {
     anDone: "Intake interview done.",
     anBookedPlain:
       "Intake interview already arranged with the school. To reschedule, contact the school office.",
-    showSteps: "Show steps",
-    hideSteps: "Collapse steps",
-    cNeg: "Negotiation",
-    cDocs: (a: number, b: number) => `Documents ${a} of ${b}`,
-    cForms: "Forms: fill them in below",
-    cAnOpen: "Intake interview: pick a time",
-    cAnBooked: "Intake interview booked",
-    cAnDone: "Intake interview done",
+    sNeg: "Negotiation",
+    sDocs: "Documents",
+    sF1: "Student Form",
+    sF2: "Health and Routine",
+    sContrato: "Contract",
+    sAn: "Intake interview",
+    docsDone: "Step complete: documents uploaded. Well done!",
+    goF1: "Now fill in the Student Form.",
+    btnF1: "Fill in the Student Form",
+    f1Done: "Student Form complete.",
+    goF2: "Now fill in the Health and Routine Form.",
+    btnF2: "Fill in the Health and Routine Form",
+    f2Done: "Forms complete: your information has been sent.",
+    waitContract:
+      "Your contract will now be prepared. Watch your e-mail for it: once it arrives, booking the intake interview opens here.",
+    seeDocs: "Show uploaded documents",
+    hideDocs: "Hide documents",
   },
 };
 
-/** Caminho da família no link: negociação → documentos → fichas. */
+/**
+ * Caminho da família no link: mapa de etapas no topo (como na Central de
+ * Agendamentos) e, embaixo, só o que vale agora: negociação, documentos, o
+ * aviso de etapa concluída com o botão para a próxima ficha, a espera do
+ * contrato ou o agendamento da anamnese.
+ */
 export function FamilyJourney({
   token,
   childId,
   journey,
   lang,
   onChange,
+  formId,
+  submitted,
 }: {
   token: string;
   childId: string;
   journey: Journey;
   lang: Lang;
   onChange: (j: Journey) => void;
+  /** Ficha desta página (cadastro_matricula ou ficha_estudante). */
+  formId: string;
+  /** Envios das fichas desta criança. */
+  submitted: Record<string, string>;
 }) {
   const t = T[lang];
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showDocs, setShowDocs] = useState(false);
   const neg = journey.negotiation;
   const negPending = Boolean(neg && neg.status !== "aceita");
   const done = journey.docs.filter((d) => d.state !== "pendente").length;
-  const [open, setOpen] = useState(!journey.released || negPending);
+  const released = journey.released && !negPending;
+  const f1 = Boolean(submitted.cadastro_matricula);
+  const f2 = Boolean(submitted.ficha_estudante);
   const an = journey.anamnese;
   const loadDates = useCallback(
     (m: string) => familyAnamneseDates(token, childId, m),
@@ -169,278 +184,308 @@ export function FamilyJourney({
     setBusy(null);
   }
 
-  const step = (label: string, state: "ok" | "now" | "locked") => (
-    <span className="flex items-center gap-2 font-semibold">
-      {state === "ok" ? (
-        <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-      ) : state === "locked" ? (
-        <Lock className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-      ) : (
-        <span
-          className="h-2.5 w-2.5 rounded-full bg-primary"
-          aria-hidden="true"
-        />
-      )}
-      {label}
-    </span>
+  type St = "ok" | "now" | "todo";
+  const anOk = an.state === "done" || an.state === "booked";
+  const steps: { key: string; label: string; state: St }[] = [
+    ...(neg
+      ? [
+          {
+            key: "neg",
+            label: t.sNeg,
+            state: (negPending ? "now" : "ok") as St,
+          },
+        ]
+      : []),
+    {
+      key: "docs",
+      label: t.sDocs,
+      state: negPending ? "todo" : released ? "ok" : "now",
+    },
+    { key: "f1", label: t.sF1, state: f1 ? "ok" : released ? "now" : "todo" },
+    {
+      key: "f2",
+      label: t.sF2,
+      state: f2 ? "ok" : released && f1 ? "now" : "todo",
+    },
+    {
+      key: "contrato",
+      label: t.sContrato,
+      state: journey.contrato ? "ok" : f1 && f2 ? "now" : "todo",
+    },
+    {
+      key: "an",
+      label: t.sAn,
+      state: anOk ? "ok" : an.state === "open" ? "now" : "todo",
+    },
+  ];
+
+  /** Botão para uma ficha: rola até ela se for esta página; senão, abre a outra. */
+  const formButton = (target: string, label: string) => {
+    const here = target === formId;
+    const href = here
+      ? "#ficha"
+      : `/matricula/${token}${FORM_PATH[target] ?? ""}`;
+    return (
+      <a
+        href={href}
+        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+      >
+        {label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </a>
+    );
+  };
+  const doneBanner = (
+    title: string,
+    next?: string,
+    button?: React.ReactNode,
+  ) => (
+    <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+      <p className="flex items-center gap-2 font-semibold text-emerald-800">
+        <Check className="h-5 w-5" aria-hidden="true" /> {title}
+      </p>
+      {next && <p className="text-sm text-neutral-800">{next}</p>}
+      {button}
+    </div>
   );
 
-  // Fichas liberadas: as etapas viram uma linha só, para não empurrar a ficha para baixo.
-  const compact = journey.released && !negPending;
-  if (compact && !open) {
-    const ok = (txt: string) => (
-      <span className="inline-flex items-center gap-1">
-        <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-        {txt}
-      </span>
-    );
-    return (
-      <section
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-700"
-        aria-label={t.title}
-      >
-        {neg && ok(t.cNeg)}
-        {done === journey.docs.length ? (
-          ok(t.cDocs(done, journey.docs.length))
+  const docList = (
+    <div className="grid gap-2">
+      <p className="text-sm text-neutral-600">{t.docsIntro}</p>
+      <ul className="grid gap-2">
+        {journey.docs.map((d) => (
+          <li
+            key={d.key}
+            className="grid gap-1.5 rounded-xl border border-neutral-200 p-3 text-sm"
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span>
+                <span
+                  className={
+                    d.state === "na"
+                      ? "text-neutral-500 line-through"
+                      : "font-medium text-neutral-900"
+                  }
+                >
+                  {d.label}
+                </span>
+                {d.hint && (
+                  <span className="block text-xs text-neutral-600">
+                    {d.hint}
+                  </span>
+                )}
+              </span>
+              {d.state === "feito" && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">
+                  <Check className="h-3 w-3" aria-hidden="true" /> {t.received}
+                </span>
+              )}
+            </span>
+            {d.files.length > 0 && (
+              <span className="text-xs text-neutral-600">
+                {d.files.join(" · ")}
+              </span>
+            )}
+            {d.state === "na" ? (
+              <span className="text-xs text-neutral-600">
+                {t.naDone}{" "}
+                {d.byFamily && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => na(d.key, false)}
+                    className="font-semibold text-primary underline"
+                  >
+                    {t.undoNa}
+                  </button>
+                )}
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-2">
+                <label
+                  className={
+                    "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium " +
+                    (d.state === "feito"
+                      ? "border-neutral-300 text-neutral-700"
+                      : "border-primary bg-primary text-white")
+                  }
+                >
+                  {busy === d.key ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {busy === d.key
+                    ? t.sending
+                    : d.state === "feito"
+                      ? t.sendMore
+                      : t.send}
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    className="sr-only"
+                    disabled={busy !== null}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void upload(d.key, f);
+                    }}
+                  />
+                </label>
+                {d.familyNA && d.state === "pendente" && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => na(d.key, true)}
+                    className="min-h-10 rounded-lg border border-neutral-300 px-3 text-sm text-neutral-700"
+                  >
+                    {t.na}
+                  </button>
+                )}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
+  // O que vale agora (uma coisa só).
+  let now: React.ReactNode;
+  if (negPending)
+    now = (
+      <p className="text-sm text-neutral-700">
+        {neg?.token ? (
+          <a
+            href={`/negociacao/${neg.token}`}
+            className="font-semibold text-primary underline"
+          >
+            {t.negOpen}
+          </a>
         ) : (
-          <span>{t.cDocs(done, journey.docs.length)}</span>
+          t.negWait
         )}
-        <span className="font-semibold text-primary">{t.cForms}</span>
-        {an?.state === "open" && (
-          <span className="font-semibold text-primary">{t.cAnOpen}</span>
-        )}
-        {an?.state === "booked" && ok(t.cAnBooked)}
-        {an?.state === "done" && ok(t.cAnDone)}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-expanded={false}
-          className="ml-auto font-semibold text-primary underline"
-        >
-          {t.showSteps}
-        </button>
-      </section>
+      </p>
     );
-  }
+  else if (!released)
+    now = (
+      <>
+        <p className="text-sm font-medium text-neutral-800">
+          {t.progress(done, journey.docs.length)}
+        </p>
+        {docList}
+      </>
+    );
+  else if (!f1)
+    now = doneBanner(
+      t.docsDone,
+      t.goF1,
+      formButton("cadastro_matricula", t.btnF1),
+    );
+  else if (!f2)
+    now = doneBanner(t.f1Done, t.goF2, formButton("ficha_estudante", t.btnF2));
+  else if (!journey.contrato) now = doneBanner(t.f2Done, t.waitContract);
+  else
+    now = (
+      <div className="text-sm text-neutral-700">
+        {an.state === "done" ? (
+          t.anDone
+        ) : an.state === "booked" && an.startsAt ? (
+          t.anBooked(
+            new Date(an.startsAt).toLocaleString(
+              lang === "en" ? "en-US" : "pt-BR",
+              {
+                timeZone: "America/Recife",
+                weekday: "long",
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              },
+            ),
+            an.psychologist ?? "",
+          )
+        ) : an.state === "booked" ? (
+          t.anBookedPlain
+        ) : an.state === "open" ? (
+          <div className="grid gap-2">
+            <p>{t.anOpen}</p>
+            <AnamnesePicker
+              lang={lang}
+              loadDates={loadDates}
+              loadSlots={loadSlots}
+              onBook={async (slotId) => {
+                const r = await familyBookAnamnese(token, childId, slotId);
+                if (r.ok && r.journey) onChange(r.journey);
+                return r;
+              }}
+            />
+          </div>
+        ) : (
+          t.anLocked
+        )}
+      </div>
+    );
 
   return (
     <section
       className="grid gap-4 rounded-2xl border border-neutral-200 bg-white p-5"
       aria-label={t.title}
     >
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="flex items-center justify-between text-left"
-      >
-        <h2 className="text-lg text-primary">{t.title}</h2>
-        <span className="text-sm text-neutral-600">
-          {compact ? t.hideSteps : t.progress(done, journey.docs.length)}
-        </span>
-      </button>
-      {open && (
-        <>
-          <div className="grid gap-2">
-            {step(t.s1, !neg || neg.status === "aceita" ? "ok" : "now")}
-            <p className="pl-6 text-sm text-neutral-700">
-              {!neg || neg.status === "aceita" ? (
-                neg ? (
-                  t.negOk
-                ) : (
-                  "—"
-                )
-              ) : neg.token ? (
-                <a
-                  href={`/negociacao/${neg.token}`}
-                  className="font-semibold text-primary underline"
-                >
-                  {t.negOpen}
-                </a>
-              ) : (
-                t.negWait
-              )}
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            {step(
-              t.s2,
-              negPending
-                ? "locked"
-                : done === journey.docs.length
-                  ? "ok"
-                  : "now",
-            )}
-            {negPending ? (
-              <p className="pl-6 text-sm text-neutral-600">{t.negFirst}</p>
-            ) : (
-              <div className="grid gap-2 pl-6">
-                <p className="text-sm text-neutral-600">{t.docsIntro}</p>
-                <ul className="grid gap-2">
-                  {journey.docs.map((d) => (
-                    <li
-                      key={d.key}
-                      className="grid gap-1.5 rounded-xl border border-neutral-200 p-3 text-sm"
-                    >
-                      <span className="flex items-start justify-between gap-2">
-                        <span>
-                          <span
-                            className={
-                              d.state === "na"
-                                ? "text-neutral-500 line-through"
-                                : "font-medium text-neutral-900"
-                            }
-                          >
-                            {d.label}
-                          </span>
-                          {d.hint && (
-                            <span className="block text-xs text-neutral-600">
-                              {d.hint}
-                            </span>
-                          )}
-                        </span>
-                        {d.state === "feito" && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">
-                            <Check className="h-3 w-3" aria-hidden="true" />{" "}
-                            {t.received}
-                          </span>
-                        )}
-                      </span>
-                      {d.files.length > 0 && (
-                        <span className="text-xs text-neutral-600">
-                          {d.files.join(" · ")}
-                        </span>
-                      )}
-                      {d.state === "na" ? (
-                        <span className="text-xs text-neutral-600">
-                          {t.naDone}{" "}
-                          {d.byFamily && (
-                            <button
-                              type="button"
-                              disabled={busy !== null}
-                              onClick={() => na(d.key, false)}
-                              className="font-semibold text-primary underline"
-                            >
-                              {t.undoNa}
-                            </button>
-                          )}
-                        </span>
-                      ) : (
-                        <span className="flex flex-wrap items-center gap-2">
-                          <label
-                            className={
-                              "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium " +
-                              (d.state === "feito"
-                                ? "border-neutral-300 text-neutral-700"
-                                : "border-primary bg-primary text-white")
-                            }
-                          >
-                            {busy === d.key ? (
-                              <Loader2
-                                className="h-4 w-4 animate-spin"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Upload className="h-4 w-4" aria-hidden="true" />
-                            )}
-                            {busy === d.key
-                              ? t.sending
-                              : d.state === "feito"
-                                ? t.sendMore
-                                : t.send}
-                            <input
-                              type="file"
-                              accept="application/pdf,image/*"
-                              className="sr-only"
-                              disabled={busy !== null}
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                e.target.value = "";
-                                if (f) void upload(d.key, f);
-                              }}
-                            />
-                          </label>
-                          {d.familyNA && d.state === "pendente" && (
-                            <button
-                              type="button"
-                              disabled={busy !== null}
-                              onClick={() => na(d.key, true)}
-                              className="min-h-10 rounded-lg border border-neutral-300 px-3 text-sm text-neutral-700"
-                            >
-                              {t.na}
-                            </button>
-                          )}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-red-700">
-              {error}
-            </p>
-          )}
-        </>
-      )}
-      <div className="grid gap-1">
-        {step(t.s3, journey.released && !negPending ? "now" : "locked")}
-        <p className="pl-6 text-sm text-neutral-700">
-          {journey.released && !negPending ? t.released : t.locked}
-        </p>
-      </div>
-      {an && (
-        <div className="grid gap-1">
-          {step(
-            t.s4,
-            an.state === "done" || an.state === "booked"
-              ? "ok"
-              : an.state === "open"
-                ? "now"
-                : "locked",
-          )}
-          <div className="pl-6 text-sm text-neutral-700">
-            {an.state === "done" ? (
-              t.anDone
-            ) : an.state === "booked" && an.startsAt ? (
-              t.anBooked(
-                new Date(an.startsAt).toLocaleString(
-                  lang === "en" ? "en-US" : "pt-BR",
-                  {
-                    timeZone: "America/Recife",
-                    weekday: "long",
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  },
-                ),
-                an.psychologist ?? "",
-              )
-            ) : an.state === "booked" ? (
-              t.anBookedPlain
-            ) : an.state === "open" ? (
-              <div className="grid gap-2">
-                <p>{t.anOpen}</p>
-                <AnamnesePicker
-                  lang={lang}
-                  loadDates={loadDates}
-                  loadSlots={loadSlots}
-                  onBook={async (slotId) => {
-                    const r = await familyBookAnamnese(token, childId, slotId);
-                    if (r.ok && r.journey) onChange(r.journey);
-                    return r;
-                  }}
-                />
-              </div>
-            ) : (
-              t.anLocked
-            )}
-          </div>
+      <h2 className="text-lg text-primary">{t.title}</h2>
+      <ol className="flex flex-wrap gap-x-4 gap-y-2">
+        {steps.map((s, i) => (
+          <li
+            key={s.key}
+            aria-current={s.state === "now" ? "step" : undefined}
+            className={
+              "flex items-center gap-1.5 text-sm " +
+              (s.state === "now"
+                ? "font-semibold text-primary"
+                : s.state === "ok"
+                  ? "text-emerald-800"
+                  : "text-neutral-500")
+            }
+          >
+            <span
+              className={
+                "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold " +
+                (s.state === "ok"
+                  ? "bg-emerald-600 text-white"
+                  : s.state === "now"
+                    ? "bg-primary text-white"
+                    : "bg-neutral-200 text-neutral-600")
+              }
+              aria-hidden="true"
+            >
+              {s.state === "ok" ? <Check className="h-3.5 w-3.5" /> : i + 1}
+            </span>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      {now}
+      {released && (
+        <div className="grid gap-2">
+          <button
+            type="button"
+            onClick={() => setShowDocs(!showDocs)}
+            aria-expanded={showDocs}
+            className="w-fit text-sm font-semibold text-primary underline"
+          >
+            {showDocs
+              ? t.hideDocs
+              : `${t.seeDocs} (${done}/${journey.docs.length})`}
+          </button>
+          {showDocs && docList}
         </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
       )}
     </section>
   );

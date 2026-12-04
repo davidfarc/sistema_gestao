@@ -2,7 +2,7 @@ import { TURMAS } from "./form1";
 import { opt, t, type Field, type FormDef, type Text } from "./schema";
 
 /**
- * Formulário 2 v2: Ficha do Estudante 2027 (documento aprovado pela escola).
+ * Formulário 2 v2: Ficha de Saúde e Rotina 2027 (antes "Ficha do Estudante") (documento aprovado pela escola).
  * Junta a Ficha de Saúde (todos os segmentos), a Ficha de Informação do
  * Estudante e a Ficha de Rotina. Donos internos: enfermaria (saúde),
  * coordenação e psicologia (desenvolvimento e família), secretaria e portaria
@@ -73,7 +73,7 @@ export const TERMO_RETIRADA: Text = t(
 export const FORM2: FormDef = {
   id: "ficha_estudante",
   version: "2027-v3",
-  title: t("Ficha do Estudante 2027", "Student Form 2027"),
+  title: t("Ficha de Saúde e Rotina 2027", "Health and Routine Form 2027"),
   opening: t(
     "Esta ficha reúne o que a escola precisa para cuidar bem do(a) seu(sua) filho(a): saúde, quem pode buscá-lo(a), contatos de emergência, rotina e um pouco sobre a família. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
     "This form gathers what the school needs to take good care of your child: health, who may pick them up, emergency contacts, routine and a little about the family. Everything you fill in is saved: you can stop and continue later using the same link. It is only validated once you receive the completion receipt by e-mail.",
@@ -301,7 +301,6 @@ export const FORM2: FormDef = {
             "Médico pediatra ou de referência (fone). Ex.: Paulo (81 99999-0000)",
             "Pediatrician or physician (phone)",
           ),
-          required: true,
         },
         {
           id: "dentista",

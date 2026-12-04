@@ -6,7 +6,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-/** Ficha 1: Cadastro de Matrícula. */
+/** Ficha 1: Ficha do Estudante. */
 export default async function EnrollmentPage({
   params,
   searchParams,

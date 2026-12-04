@@ -52,11 +52,12 @@ export async function loadOfficial(): Promise<{
   appUrl: string;
   templates: TemplateRow[];
   uses: Partial<Record<Purpose, string>>;
+  familyQueue: { enabled: boolean; startedAt: string | null } | null;
   pending?: string;
 }> {
   const actor = await requireActor("board:configure");
   const db = createAdminClient();
-  const [{ data: t, error }, { data: u }] = await Promise.all([
+  const [{ data: t, error }, { data: u }, { data: q, error: qErr }] = await Promise.all([
     db
       .from("wa_template" as never)
       .select("*")
@@ -66,7 +67,13 @@ export async function loadOfficial(): Promise<{
       .from("wa_template_use" as never)
       .select("purpose, template_id")
       .eq("organization_id", actor.organizationId as string),
+    db
+      .from("enrollment_message_setting" as never)
+      .select("enabled, started_at")
+      .eq("organization_id", actor.organizationId as string)
+      .maybeSingle(),
   ]);
+  const qs = q as { enabled: boolean; started_at: string | null } | null;
   const uses: Partial<Record<Purpose, string>> = {};
   for (const r of (u ?? []) as unknown as {
     purpose: Purpose;
@@ -91,6 +98,9 @@ export async function loadOfficial(): Promise<{
       rejectedReason: (r.rejected_reason as string | null) ?? null,
     })),
     uses,
+    familyQueue: qErr
+      ? null
+      : { enabled: Boolean(qs?.enabled), startedAt: qs?.started_at ?? null },
     ...(error ? { pending: "Falta aplicar a migration 0073." } : {}),
   };
 }
@@ -103,7 +113,11 @@ export async function testConnection(): Promise<
   return metaDiagnose();
 }
 
-/** Busca na Meta a situação de cada template (e traz os que foram criados direto lá). */
+/**
+ * Atualiza a situação (aprovado, em análise, recusado) dos templates JÁ
+ * registrados aqui. Não traz os outros templates da conta do parceiro: só
+ * entra no sistema o que for registrado de propósito.
+ */
 export async function syncTemplates(): Promise<
   { ok: true; count: number } | { ok: false; error: string }
 > {
@@ -111,43 +125,74 @@ export async function syncTemplates(): Promise<
   const r = await listMetaTemplates();
   if (!r.ok) return r;
   const db = createAdminClient();
-  for (const m of r.templates) {
-    const body = m.components?.find((c) => c.type === "BODY")?.text ?? "";
-    const button =
-      m.components?.find((c) => c.type === "BUTTONS")?.buttons?.[0]?.text ?? "";
-    const { data: existing } = await db
+  const { data: mine } = await db
+    .from("wa_template" as never)
+    .select("id, name, language")
+    .eq("organization_id", actor.organizationId as string);
+  let count = 0;
+  for (const t of (mine ?? []) as { id: string; name: string; language: string }[]) {
+    const m = r.templates.find((x) => x.name === t.name && x.language === t.language);
+    if (!m) continue;
+    count++;
+    await db
       .from("wa_template" as never)
-      .select("id")
-      .eq("organization_id", actor.organizationId as string)
-      .eq("name", m.name)
-      .eq("language", m.language)
-      .maybeSingle();
-    if (existing) {
-      await db
-        .from("wa_template" as never)
-        .update({
-          meta_id: m.id,
-          status: m.status,
-          category: m.category,
-          rejected_reason: m.rejected_reason ?? null,
-          updated_at: new Date().toISOString(),
-        } as never)
-        .eq("id", (existing as { id: string }).id);
-    } else {
-      await db.from("wa_template" as never).insert({
-        organization_id: actor.organizationId,
-        name: m.name,
-        language: m.language,
-        category: m.category,
-        body,
-        button_text: button,
+      .update({
         meta_id: m.id,
         status: m.status,
+        category: m.category,
         rejected_reason: m.rejected_reason ?? null,
-      } as never);
-    }
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq("id", t.id);
   }
-  return { ok: true, count: r.templates.length };
+  return { ok: true, count };
+}
+
+/** De onde vem cada variável ({{1}}, {{2}}…) do template na hora do envio. */
+export async function setTemplateVariables(
+  templateId: string,
+  variables: Source[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireActor("board:configure");
+  const db = createAdminClient();
+  const { data } = await db
+    .from("wa_template" as never)
+    .select("body")
+    .eq("id", templateId)
+    .eq("organization_id", actor.organizationId as string)
+    .maybeSingle();
+  const body = (data as { body: string } | null)?.body;
+  if (body == null) return { ok: false, error: "Template não encontrado." };
+  if (variables.length !== (countVars(body) ?? -1) || variables.some((v) => !SOURCES[v]))
+    return { ok: false, error: "Escolha de onde vem cada variável." };
+  const { error } = await db
+    .from("wa_template" as never)
+    .update({ variables, updated_at: new Date().toISOString() } as never)
+    .eq("id", templateId);
+  return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
+}
+
+/** Fila de WhatsApp automático para a família (migration 0085). */
+export async function setFamilyQueue(
+  enabled: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireActor("board:configure");
+  const now = new Date().toISOString();
+  const { error } = await createAdminClient()
+    .from("enrollment_message_setting" as never)
+    .upsert(
+      {
+        organization_id: actor.organizationId,
+        enabled,
+        // Ao ligar, só contam as etapas concluídas daqui em diante.
+        ...(enabled ? { started_at: now } : {}),
+        updated_at: now,
+      } as never,
+      { onConflict: "organization_id" },
+    );
+  return error
+    ? { ok: false, error: "Não foi possível salvar (a migration 0085 foi aplicada?)." }
+    : { ok: true };
 }
 
 /**
@@ -192,8 +237,9 @@ export async function createTemplate(input: {
   ) {
     return { ok: false, error: "Escolha de onde vem cada variável do texto." };
   }
-  const buttonText = input.buttonText.trim();
-  if (!buttonText || buttonText.length > 25)
+  // Confirmação e lembrete do agendamento não têm botão.
+  const buttonText = p.path ? input.buttonText.trim() : "";
+  if (p.path && (!buttonText || buttonText.length > 25))
     return {
       ok: false,
       error: "O botão precisa de um texto de até 25 caracteres.",
@@ -234,7 +280,7 @@ export async function createTemplate(input: {
     body,
     bodyExamples: input.variables.map((v) => SOURCES[v].example),
     buttonText,
-    buttonBase: `${appUrl()}/${p.path}`,
+    buttonBase: p.path ? `${appUrl()}/${p.path}` : "",
   });
   if (!r.ok) return { ok: false, error: `A Meta recusou: ${r.error}` };
   const { error } = await createAdminClient()
@@ -350,10 +396,21 @@ export async function sendEnrollmentLink(
   const responsavel = String(
     fam.data?.contato_nome ?? fam.data?.mae_nome ?? fam.data?.pai_nome ?? "",
   );
+  // Primeiro link: usa o template "Início da matrícula" se houver um escolhido.
+  const { data: inicio } = await db
+    .from("wa_template_use" as never)
+    .select("purpose")
+    .eq("organization_id", actor.organizationId as string)
+    .eq("purpose", "matricula_inicio")
+    .maybeSingle();
   return sendPurpose({
     organizationId: actor.organizationId as string,
     purpose:
-      formId === "cadastro_matricula" ? "ficha_cadastro" : "ficha_estudante",
+      formId !== "cadastro_matricula"
+        ? "ficha_estudante"
+        : inicio
+          ? "matricula_inicio"
+          : "ficha_cadastro",
     phone,
     values: {
       responsavel: responsavel.split(" ")[0] ?? "",

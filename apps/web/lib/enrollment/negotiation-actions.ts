@@ -16,7 +16,7 @@ import {
   type NegotiationData,
 } from "./negotiation";
 import { appUrl, savePdf, stamp, type NegotiationRow } from "./negotiation-pdf";
-import { patchTasks } from "./process-auto";
+import { patchTasks, SYSTEM_NA } from "./process-auto";
 import type { Answers } from "./schema";
 
 /**
@@ -289,6 +289,15 @@ export async function saveNegotiation(
     // Card volta a esperar o aceite da versão nova (os arquivos ficam).
     await patchTasks(processId, (tasks) => {
       const files = tasks.negociacao?.files;
+      if (files?.length) tasks.negociacao = { files };
+      else delete tasks.negociacao;
+    });
+  } else {
+    // Primeira negociação depois de o sistema ter marcado "não se aplica":
+    // volta a esperar o aceite.
+    await patchTasks(processId, (tasks) => {
+      if (tasks.negociacao?.by !== SYSTEM_NA) return;
+      const files = tasks.negociacao.files;
       if (files?.length) tasks.negociacao = { files };
       else delete tasks.negociacao;
     });

@@ -64,7 +64,8 @@ export async function updateSession(request: NextRequest) {
     path === "/api/whatsapp/acao" ||
     path === "/api/anamnese/cron/process" ||
     // Pausa automática dos cronômetros (cron, autenticada pelo CRON_SECRET).
-    path === "/api/time/auto-pause";
+    path === "/api/time/auto-pause" ||
+    path === "/api/matricula/cron";
 
   if (!user && !isPublic) {
     // Guarda o destino para devolver a pessoa a ele depois de entrar. Sem isso,

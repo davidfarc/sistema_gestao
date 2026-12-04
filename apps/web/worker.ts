@@ -28,6 +28,13 @@ export default {
         if (!res.ok) console.error("Rotina de Novos alunos falhou:", res.status, await res.text());
       }),
     );
+    // WhatsApp automático para a família (fila da matrícula, migration 0085).
+    const family = new Request(`${base}/api/matricula/cron`, { method: "POST", headers: auth });
+    ctx.waitUntil(
+      app.fetch(family, env, ctx).then(async (res: Response) => {
+        if (!res.ok) console.error("Fila de WhatsApp da família falhou:", res.status);
+      }),
+    );
     // Cronômetros esquecidos ligados: pausa no fim do expediente (migration 0070).
     const pause = new Request(`${base}/api/time/auto-pause`, { method: "POST", headers: auth });
     ctx.waitUntil(

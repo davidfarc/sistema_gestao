@@ -2,7 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { autoAdvance, factsOf, type TaskMap } from "./process";
+import { autoAdvance, DOCS, factsOf, type TaskMap } from "./process";
 
 /**
  * Depois de um envio de ficha: o card do aluno anda para frente se a etapa
@@ -43,6 +43,9 @@ export async function advanceAfterSubmit(
   }
 }
 
+/** Quem marcou a negociação como "não se aplica" quando a escola não fez nenhuma. */
+export const SYSTEM_NA = "sistema (sem negociação)";
+
 type PatchRow = {
   id: string;
   stage: string;
@@ -54,6 +57,7 @@ type PatchRow = {
     submitted: Record<string, string> | null;
     turma: string | null;
   } | null;
+  enrollment_negotiation: { status: string }[] | null;
 };
 
 /**
@@ -75,7 +79,7 @@ export async function patchTasks(
     const { data } = await db
       .from("enrollment_process" as never)
       .select(
-        "id, stage, tasks, turma, appointment_id, updated_at, enrollment_child(submitted, turma:data->cadastro_matricula->>turma)",
+        "id, stage, tasks, turma, appointment_id, updated_at, enrollment_child(submitted, turma:data->cadastro_matricula->>turma), enrollment_negotiation(status)",
       )
       .eq("id", processId)
       .maybeSingle();
@@ -84,6 +88,20 @@ export async function patchTasks(
     const tasks: TaskMap = { ...(p.tasks ?? {}) };
     const extra = mutate(tasks, p);
     if (typeof extra === "string") return { ok: false, error: extra };
+    // Sem negociação (nenhuma feita pela escola) e documentos resolvidos: a
+    // coluna Negociação não segura o card.
+    if (
+      opts.advance &&
+      !tasks.negociacao?.s &&
+      !(p.enrollment_negotiation ?? []).some((n) => n.status !== "cancelada") &&
+      (tasks.fichas_liberadas || DOCS.every((d) => tasks[d.key]?.s))
+    )
+      tasks.negociacao = {
+        ...(tasks.negociacao?.files ? { files: tasks.negociacao.files } : {}),
+        s: "na",
+        at: new Date().toISOString(),
+        by: SYSTEM_NA,
+      };
     const stage = opts.advance
       ? autoAdvance(
           p.stage,

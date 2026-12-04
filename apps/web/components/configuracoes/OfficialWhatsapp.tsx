@@ -1,12 +1,21 @@
 "use client";
 
-import { CheckCircle2, Clock3, RefreshCw, Send, Trash2, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock3,
+  RefreshCw,
+  Send,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
   createTemplate,
   deleteTemplate,
   loadOfficial,
+  setFamilyQueue,
+  setTemplateVariables,
   setUse,
   syncTemplates,
   testConnection,
@@ -62,7 +71,10 @@ export function OfficialWhatsapp() {
     loadOfficial()
       .then((d) => {
         setData(d);
-        if (d.configured) syncTemplates().then((r) => (r.ok ? reload() : undefined)).catch(() => undefined);
+        if (d.configured)
+          syncTemplates()
+            .then((r) => (r.ok ? reload() : undefined))
+            .catch(() => undefined);
       })
       .catch(() => setMsg({ ok: false, text: "Não foi possível carregar." }));
   }, []);
@@ -79,7 +91,7 @@ export function OfficialWhatsapp() {
       r.ok
         ? {
             ok: true,
-            text: `Situação atualizada (${r.count} template(s) na Meta).`,
+            text: `Situação atualizada (${r.count} template(s) registrado(s) aqui encontrados na Meta).`,
           }
         : { ok: false, text: r.error },
     );
@@ -133,6 +145,7 @@ export function OfficialWhatsapp() {
       </section>
 
       <Uses data={data} onSaved={reload} />
+      <FamilyQueue data={data} onSaved={reload} />
 
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -166,7 +179,11 @@ export function OfficialWhatsapp() {
         ) : (
           <ul className="grid gap-2">
             {data.templates.map((t) => (
-              <TemplateItem key={t.id} t={t} onDeleted={reload} />
+              <TemplateItem
+                key={`${t.id}:${t.variables.join(",")}`}
+                t={t}
+                onDeleted={reload}
+              />
             ))}
           </ul>
         )}
@@ -181,12 +198,46 @@ export function OfficialWhatsapp() {
   );
 }
 
-function TemplateItem({ t, onDeleted }: { t: TemplateRow; onDeleted: () => void }) {
+function TemplateItem({
+  t,
+  onDeleted,
+}: {
+  t: TemplateRow;
+  onDeleted: () => void;
+}) {
   const [err, setErr] = useState<string | null>(null);
-  async function remove() {
-    if (!window.confirm(`Apagar o template "${t.name}" do sistema? Se algum envio usa ele, o envio fica sem template. Na Meta ele continua existindo.`)) return;
+  const [vars, setVars] = useState<(Source | "")[]>(() =>
+    Array.from(
+      { length: countVars(t.body) ?? 0 },
+      (_, i) => t.variables[i] ?? "",
+    ),
+  );
+  const [saved, setSaved] = useState(false);
+  async function pick(i: number, v: Source | "") {
+    const next = vars.map((x, j) => (j === i ? v : x));
+    setVars(next);
+    setSaved(false);
     setErr(null);
-    const r = await deleteTemplate(t.id).catch(() => ({ ok: false as const, error: "falha" }));
+    if (next.some((x) => !x)) return; // salva quando todas estiverem escolhidas
+    const r = await setTemplateVariables(t.id, next as Source[]).catch(() => ({
+      ok: false as const,
+      error: "Não foi possível salvar.",
+    }));
+    if (r.ok) setSaved(true);
+    else setErr(r.error);
+  }
+  async function remove() {
+    if (
+      !window.confirm(
+        `Apagar o template "${t.name}" do sistema? Se algum envio usa ele, o envio fica sem template. Na Meta ele continua existindo.`,
+      )
+    )
+      return;
+    setErr(null);
+    const r = await deleteTemplate(t.id).catch(() => ({
+      ok: false as const,
+      error: "falha",
+    }));
     if (r.ok) onDeleted();
     else setErr(r.error);
   }
@@ -221,6 +272,38 @@ function TemplateItem({ t, onDeleted }: { t: TemplateRow; onDeleted: () => void 
       </div>
       {err && <p className="text-sm text-red-700">{err}</p>}
       <p className="whitespace-pre-line text-sm text-neutral-800">{t.body}</p>
+      {vars.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-surface-low px-3 py-2 text-sm">
+          {vars.map((v, i) => (
+            <label key={i} className="inline-flex items-center gap-1.5">
+              <span className="font-mono font-semibold">{`{{${i + 1}}}`}</span>
+              <span className="text-secondary">vem de</span>
+              <select
+                value={v}
+                onChange={(e) => pick(i, e.target.value as Source | "")}
+                className={
+                  "rounded-md border bg-white px-2 py-1 " +
+                  (v ? "border-neutral-300" : "border-amber-500")
+                }
+              >
+                <option value="">escolha…</option>
+                {(Object.keys(SOURCES) as Source[]).map((s) => (
+                  <option key={s} value={s}>
+                    {SOURCES[s].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {vars.some((x) => !x) ? (
+            <span className="text-xs text-amber-800">
+              Escolha todas: sem isso o envio é recusado.
+            </span>
+          ) : (
+            saved && <span className="text-xs text-emerald-700">Salvo.</span>
+          )}
+        </div>
+      )}
       <p className="text-xs text-secondary">
         {t.category === "MARKETING" ? "Marketing" : "Utilidade"} · {t.language}
         {t.buttonText && ` · botão “${t.buttonText}”`}
@@ -232,6 +315,74 @@ function TemplateItem({ t, onDeleted }: { t: TemplateRow; onDeleted: () => void 
         </p>
       )}
     </li>
+  );
+}
+
+/** Liga e desliga o WhatsApp automático para a família (fila da matrícula). */
+function FamilyQueue({ data, onSaved }: { data: Data; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const q = data.familyQueue;
+  return (
+    <section className="grid max-w-3xl gap-2 rounded-xl border border-neutral-200 bg-white p-4 text-sm">
+      <h2 className="text-lg text-primary">
+        WhatsApp automático para a família
+      </h2>
+      <p className="text-secondary">
+        Quando ligado, o sistema manda sozinho: o link da próxima ficha 30
+        minutos depois de cada etapa (se a família não seguiu), um lembrete se a
+        matrícula ficar parada 2 dias úteis (em horário comercial), o aviso de
+        anamnese liberada quando o Contrato é marcado e a confirmação e os
+        lembretes do agendamento (véspera às 18h, no dia às 7h e 1 hora antes).
+        Cada envio precisa do seu template escolhido acima.
+      </p>
+      {!q ? (
+        <p className="text-amber-800">Falta aplicar a migration 0085.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={
+              q.enabled
+                ? "font-semibold text-emerald-700"
+                : "font-semibold text-neutral-600"
+            }
+          >
+            {q.enabled
+              ? `Ligado desde ${new Date(q.startedAt ?? "").toLocaleString("pt-BR", { timeZone: "America/Recife", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+              : "Desligado"}
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                !q.enabled &&
+                !confirm(
+                  "Ligar o WhatsApp automático para as famílias? Só contam as etapas concluídas daqui em diante.",
+                )
+              )
+                return;
+              setBusy(true);
+              const r = await setFamilyQueue(!q.enabled).catch(() => ({
+                ok: false as const,
+                error: "Erro.",
+              }));
+              setBusy(false);
+              setErr(r.ok ? "" : r.error);
+              onSaved();
+            }}
+            className={
+              q.enabled
+                ? "rounded-lg border border-neutral-300 px-3 py-1.5 font-semibold text-neutral-700"
+                : "rounded-lg bg-primary px-3 py-1.5 font-semibold text-white"
+            }
+          >
+            {q.enabled ? "Desligar" : "Ligar"}
+          </button>
+          {err && <span className="text-red-700">{err}</span>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -307,6 +458,7 @@ function NewTemplate({
 }) {
   const [purpose, setPurpose] = useState<Purpose>("ficha_cadastro");
   const sug = PURPOSES[purpose].suggestion;
+  const hasButton = Boolean(PURPOSES[purpose].path);
   const [name, setName] = useState("ficha_cadastro_matricula");
   const [category, setCategory] = useState<"UTILITY" | "MARKETING">("UTILITY");
   const [body, setBody] = useState(sug.body);
@@ -385,18 +537,20 @@ function NewTemplate({
             className="rounded-lg border border-neutral-300 px-3 py-2 font-mono"
           />
         </label>
-        <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">
-            Texto do botão (até 25 caracteres)
-          </span>
-          <input
-            id="tpl-botao"
-            value={button}
-            maxLength={25}
-            onChange={(e) => setButton(e.target.value)}
-            className="rounded-lg border border-neutral-300 px-3 py-2"
-          />
-        </label>
+        {hasButton && (
+          <label className="grid gap-1.5 text-sm">
+            <span className="font-medium">
+              Texto do botão (até 25 caracteres)
+            </span>
+            <input
+              id="tpl-botao"
+              value={button}
+              maxLength={25}
+              onChange={(e) => setButton(e.target.value)}
+              className="rounded-lg border border-neutral-300 px-3 py-2"
+            />
+          </label>
+        )}
       </div>
       <label className="grid gap-1.5 text-sm">
         <span className="font-medium">
@@ -449,18 +603,26 @@ function NewTemplate({
           Prévia
         </span>
         <p className="whitespace-pre-line text-neutral-900">{preview}</p>
-        <span className="mt-1 w-fit rounded-lg bg-white px-3 py-1.5 text-center font-medium text-[#0b7a55]">
-          {button || "Botão"}
-        </span>
-        <span className="text-xs text-secondary">
-          O botão abre o link único de cada família.
-        </span>
-        <span className="break-all text-xs text-secondary">
-          Para quem criar o template na Meta: botão do tipo{" "}
-          <b>Acessar o site</b>, URL <b>dinâmica</b>{" "}
-          <code className="font-mono">{`${baseUrl}/${PURPOSES[purpose].path}/{{1}}`}</code>
-          , idioma <b>Português (BR)</b>.
-        </span>
+        {hasButton ? (
+          <>
+            <span className="mt-1 w-fit rounded-lg bg-white px-3 py-1.5 text-center font-medium text-[#0b7a55]">
+              {button || "Botão"}
+            </span>
+            <span className="text-xs text-secondary">
+              O botão abre o link único de cada família.
+            </span>
+            <span className="break-all text-xs text-secondary">
+              Para quem criar o template na Meta: botão do tipo{" "}
+              <b>Acessar o site</b>, URL <b>dinâmica</b>{" "}
+              <code className="font-mono">{`${baseUrl}/${PURPOSES[purpose].path}/{{1}}`}</code>
+              , idioma <b>Português (BR)</b>.
+            </span>
+          </>
+        ) : (
+          <span className="text-xs text-secondary">
+            Sem botão. Idioma <b>Português (BR)</b>, categoria Utilidade.
+          </span>
+        )}
       </div>
       {msg && (
         <p

@@ -30,6 +30,7 @@ export interface FamilyRow {
     name: string;
     turma: string;
     submitted: Record<string, string>;
+    archived: boolean;
   }[];
 }
 
@@ -50,7 +51,11 @@ const appUrl = () =>
   );
 const linkOf = (token: string) => `${appUrl()}/matricula/${token}`;
 
-export async function listFamilies(): Promise<FamilyRow[]> {
+/**
+ * Famílias com os filhos. Arquivar o card arquiva a matrícula: por padrão a
+ * lista mostra só as ativas; `archived` mostra só as arquivadas.
+ */
+export async function listFamilies(archived = false): Promise<FamilyRow[]> {
   const actor = await requireEnrollmentActor();
   const db = createAdminClient();
   const { data: fams } = await db
@@ -68,7 +73,9 @@ export async function listFamilies(): Promise<FamilyRow[]> {
   if (!list.length) return [];
   const { data: kids } = await db
     .from("enrollment_child" as never)
-    .select("id, family_id, position, data, submitted")
+    .select(
+      "id, family_id, position, data, submitted, enrollment_process(archived_at)",
+    )
     .in(
       "family_id",
       list.map((f) => f.id),
@@ -80,23 +87,108 @@ export async function listFamilies(): Promise<FamilyRow[]> {
     family_id: string;
     data: Record<string, Answers>;
     submitted: Record<string, string>;
+    enrollment_process:
+      | { archived_at: string | null }
+      | { archived_at: string | null }[]
+      | null;
   }[]) {
+    const proc = Array.isArray(k.enrollment_process)
+      ? k.enrollment_process[0]
+      : k.enrollment_process;
+    const isArchived = Boolean(proc?.archived_at);
+    if (isArchived !== archived) continue;
     const a = k.data?.cadastro_matricula ?? {};
     const row = {
       id: k.id,
       name: String(a.aluno_nome ?? ""),
       turma: String(a.turma ?? ""),
       submitted: k.submitted ?? {},
+      archived: isArchived,
     };
     byFamily.set(k.family_id, [...(byFamily.get(k.family_id) ?? []), row]);
   }
-  return list.map((f) => ({
-    id: f.id,
-    label: f.label,
-    createdAt: f.created_at,
-    expiresAt: f.expires_at,
-    children: byFamily.get(f.id) ?? [],
-  }));
+  const withKids = new Set(
+    ((kids ?? []) as { family_id: string }[]).map((k) => k.family_id),
+  );
+  return (
+    list
+      // Família sem filho nenhum (recém-criada) aparece entre as ativas.
+      .filter((f) =>
+        byFamily.has(f.id) ? true : !archived && !withKids.has(f.id),
+      )
+      .map((f) => ({
+        id: f.id,
+        label: f.label,
+        createdAt: f.created_at,
+        expiresAt: f.expires_at,
+        children: byFamily.get(f.id) ?? [],
+      }))
+  );
+}
+
+/** Só o administrador (Gestor) exclui matrículas. */
+export async function canDeleteEnrollment(): Promise<boolean> {
+  const actor = await requireEnrollmentActor();
+  return actor.permissions.has("user:manage");
+}
+
+/**
+ * Exclui a matrícula de um aluno (só o administrador): card, processo,
+ * negociação, mensagens e a criança; a família também, se não tiver outro
+ * filho. Os arquivos no Google Drive e o agendamento na Central ficam.
+ */
+export async function deleteEnrollment(
+  childId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireEnrollmentActor();
+  if (!actor.permissions.has("user:manage"))
+    return { ok: false, error: "Só o administrador pode excluir matrículas." };
+  const db = createAdminClient();
+  const { data: kid } = await db
+    .from("enrollment_child" as never)
+    .select("id, family_id, enrollment_process(card_id)")
+    .eq("id", childId)
+    .eq("organization_id", actor.organizationId as string)
+    .maybeSingle();
+  const k = kid as {
+    id: string;
+    family_id: string;
+    enrollment_process:
+      | { card_id: string | null }
+      | { card_id: string | null }[]
+      | null;
+  } | null;
+  if (!k) return { ok: false, error: "Matrícula não encontrada." };
+  const proc = Array.isArray(k.enrollment_process)
+    ? k.enrollment_process[0]
+    : k.enrollment_process;
+  const { error } = await db
+    .from("enrollment_child" as never)
+    .delete()
+    .eq("id", k.id);
+  if (error) return { ok: false, error: "Não foi possível excluir." };
+  if (proc?.card_id) {
+    const { error: cardErr } = await db
+      .from("card")
+      .delete()
+      .eq("id", proc.card_id);
+    // Card com histórico preso a outras tabelas: some do quadro, arquivado.
+    if (cardErr)
+      await db
+        .from("card")
+        .update({ archived_at: new Date().toISOString() } as never)
+        .eq("id", proc.card_id);
+  }
+  const { count } = await db
+    .from("enrollment_child" as never)
+    .select("id", { count: "exact", head: true })
+    .eq("family_id", k.family_id);
+  if (!count)
+    await db
+      .from("enrollment_family" as never)
+      .delete()
+      .eq("id", k.family_id);
+  return { ok: true };
 }
 
 /** Procura agendamentos de anamnese (nome do aluno ou do responsável) para aproveitar os dados. */

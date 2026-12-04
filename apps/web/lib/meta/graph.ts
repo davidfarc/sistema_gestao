@@ -69,10 +69,14 @@ export async function createMetaTemplate(t: {
 }): Promise<{ ok: true; id: string; status: string } | { ok: false; error: string }> {
   const components: unknown[] = [
     { type: "BODY", text: t.body, ...(t.bodyExamples.length ? { example: { body_text: [t.bodyExamples] } } : {}) },
-    {
-      type: "BUTTONS",
-      buttons: [{ type: "URL", text: t.buttonText, url: `${t.buttonBase}/{{1}}`, example: [`${t.buttonBase}/exemplo`] }],
-    },
+    ...(t.buttonBase
+      ? [
+          {
+            type: "BUTTONS",
+            buttons: [{ type: "URL", text: t.buttonText, url: `${t.buttonBase}/{{1}}`, example: [`${t.buttonBase}/exemplo`] }],
+          },
+        ]
+      : []),
   ];
   const r = await graph(`${cfg().waba}/message_templates`, {
     method: "POST",
@@ -93,7 +97,8 @@ export async function sendMetaTemplate(t: {
 }): Promise<{ ok: true; messageId: string; waId: string } | { ok: false; error: string }> {
   const components: unknown[] = [];
   if (t.bodyParams.length) components.push({ type: "body", parameters: t.bodyParams.map((text) => ({ type: "text", text: text.slice(0, 1000) })) });
-  components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.buttonSuffix }] });
+  if (t.buttonSuffix)
+    components.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: t.buttonSuffix }] });
   const r = await graph(`${cfg().phoneId}/messages`, {
     method: "POST",
     body: {

@@ -2,7 +2,7 @@ import { schoolYears } from "./negotiation";
 import { opt, t, type Field, type FormDef, type Text } from "./schema";
 
 /**
- * Formulário 1 v2: Cadastro de Matrícula 2027 (documento aprovado pela escola).
+ * Formulário 1 v2: Ficha do Estudante 2027 (antes "Cadastro de Matrícula") (documento aprovado pela escola).
  * Dono interno: secretaria. Endereço, mãe, pai, responsável financeiro e guarda
  * são da FAMÍLIA (preenchidos uma vez para todos os filhos); o resto é da criança.
  */
@@ -242,14 +242,14 @@ export const TERMO_REQUERIMENTO: Text = t(
 );
 
 export const TERMO_LGPD: Text = t(
-  "Na qualidade de responsável legal pelo(a) estudante, autorizo a Escola Eccoprime a coletar e tratar os dados pessoais informados neste cadastro e na Ficha do Estudante, incluindo dados de saúde e de desenvolvimento, exclusivamente para fins de prestação dos serviços educacionais, cumprimento de obrigações legais, segurança e cuidado do(a) estudante. Os dados sensíveis serão acessados apenas pelas equipes que precisam deles para esses fins e não serão compartilhados com terceiros, salvo por obrigação legal ou em situação de emergência envolvendo a saúde do(a) estudante. Posso solicitar acesso, correção ou exclusão dos dados a qualquer momento junto à secretaria, nos termos da Lei nº 13.709/2018 (LGPD).",
-  "As the student's legal guardian, I authorize Escola Eccoprime to collect and process the personal data provided in this form and in the Student Form, including health and development data, exclusively to provide educational services, comply with legal obligations, and ensure the student's safety and care. Sensitive data will be accessed only by the teams that need it for these purposes and will not be shared with third parties, except by legal obligation or in a health emergency involving the student. I may request access, correction or deletion of the data at any time from the school office, under Law No. 13,709/2018 (LGPD).",
+  "Na qualidade de responsável legal pelo(a) estudante, autorizo a Escola Eccoprime a coletar e tratar os dados pessoais informados nesta ficha e na Ficha de Saúde e Rotina, incluindo dados de saúde e de desenvolvimento, exclusivamente para fins de prestação dos serviços educacionais, cumprimento de obrigações legais, segurança e cuidado do(a) estudante. Os dados sensíveis serão acessados apenas pelas equipes que precisam deles para esses fins e não serão compartilhados com terceiros, salvo por obrigação legal ou em situação de emergência envolvendo a saúde do(a) estudante. Posso solicitar acesso, correção ou exclusão dos dados a qualquer momento junto à secretaria, nos termos da Lei nº 13.709/2018 (LGPD).",
+  "As the student's legal guardian, I authorize Escola Eccoprime to collect and process the personal data provided in this form and in the Health and Routine Form, including health and development data, exclusively to provide educational services, comply with legal obligations, and ensure the student's safety and care. Sensitive data will be accessed only by the teams that need it for these purposes and will not be shared with third parties, except by legal obligation or in a health emergency involving the student. I may request access, correction or deletion of the data at any time from the school office, under Law No. 13,709/2018 (LGPD).",
 );
 
 export const FORM1: FormDef = {
   id: "cadastro_matricula",
   version: "2027-v3",
-  title: t("Cadastro de Matrícula 2027", "Enrollment Form 2027"),
+  title: t("Ficha do Estudante 2027", "Student Form 2027"),
   opening: t(
     "Bem-vindos à Eccoprime! Este é o cadastro oficial de matrícula. Tenha em mãos a certidão de nascimento e o CPF do estudante e os documentos dos pais. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
     "Welcome to Eccoprime! This is the official enrollment form. Have the student's birth certificate and CPF and the parents' documents at hand. Everything you fill in is saved: you can stop and continue later using the same link. Your form is only validated once you receive the completion receipt by e-mail.",
