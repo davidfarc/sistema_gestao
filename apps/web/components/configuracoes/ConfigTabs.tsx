@@ -10,12 +10,13 @@ const TABS = [
   { href: "/configuracoes/alcadas", label: "Alçadas" },
   { href: "/configuracoes/integracoes", label: "Integrações" },
   { href: "/configuracoes/whatsapp-oficial", label: "WhatsApp oficial" },
+  { href: "/configuracoes/envios-whatsapp", label: "Envios do WhatsApp" },
 ];
 
 export function ConfigTabs() {
   const pathname = usePathname();
   return (
-    <nav className="mt-3 flex gap-1 border-b border-surface-medium" aria-label="Configurações">
+    <nav className="mt-3 flex gap-1 overflow-x-auto border-b border-surface-medium" aria-label="Configurações">
       {TABS.map((t) => {
         const active = pathname.startsWith(t.href);
         return (

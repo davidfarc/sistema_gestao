@@ -31,8 +31,15 @@ interface Row {
   tasks: TaskMap;
   appointment_id: string | null;
   family_id: string;
-  enrollment_family: { token: string; label: string; data: Record<string, unknown> } | null;
-  enrollment_child: { data: Record<string, Record<string, unknown>>; submitted: Record<string, string> } | null;
+  enrollment_family: {
+    token: string;
+    label: string;
+    data: Record<string, unknown>;
+  } | null;
+  enrollment_child: {
+    data: Record<string, Record<string, unknown>>;
+    submitted: Record<string, string>;
+  } | null;
   enrollment_negotiation: { status: string }[] | null;
 }
 
@@ -54,11 +61,15 @@ const toInput = (r: Row): PlanInput => ({
   createdAt: r.created_at,
   tasks: r.tasks ?? {},
   submitted: r.enrollment_child?.submitted ?? {},
-  negotiationPending: (r.enrollment_negotiation ?? []).some((n) => n.status !== "aceita" && n.status !== "cancelada"),
+  negotiationPending: (r.enrollment_negotiation ?? []).some(
+    (n) => n.status !== "aceita" && n.status !== "cancelada",
+  ),
   appointmentId: r.appointment_id,
 });
 
-export async function runFamilyMessages(now = new Date()): Promise<{ planned: number; sent: number; failed: number }> {
+export async function runFamilyMessages(
+  now = new Date(),
+): Promise<{ planned: number; sent: number; failed: number }> {
   const db = createAdminClient();
   const { data: settings, error: setErr } = await db
     .from("enrollment_message_setting" as never)
@@ -67,7 +78,10 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
   if (setErr) return { planned: 0, sent: 0, failed: 0 }; // migration 0085 ainda não aplicada
   const result = { planned: 0, sent: 0, failed: 0 };
 
-  for (const s of (settings ?? []) as { organization_id: string; started_at: string | null }[]) {
+  for (const s of (settings ?? []) as {
+    organization_id: string;
+    started_at: string | null;
+  }[]) {
     const startedAt = s.started_at ?? now.toISOString();
     const { data } = await db
       .from("enrollment_process" as never)
@@ -82,15 +96,25 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
 
     // 1) Planejamento.
     const planned: (PlannedMessage & { processId: string })[] = [];
-    for (const r of rows) for (const m of planSteps(toInput(r), startedAt, now)) planned.push({ ...m, processId: r.id });
+    for (const r of rows)
+      for (const m of planSteps(toInput(r), startedAt, now))
+        planned.push({ ...m, processId: r.id });
 
     // Agendamentos ligados (anamnese; a devolutiva entra na Fase 2).
-    const apptIds = rows.map((r) => r.appointment_id).filter((x): x is string => !!x);
+    const apptIds = rows
+      .map((r) => r.appointment_id)
+      .filter((x): x is string => !!x);
     const appts = apptIds.length
       ? await prisma.appointment
           .findMany({
             where: { id: { in: apptIds } },
-            select: { id: true, startsAt: true, createdAt: true, status: true, psychologist: { select: { name: true } } },
+            select: {
+              id: true,
+              startsAt: true,
+              createdAt: true,
+              status: true,
+              psychologist: { select: { name: true } },
+            },
           })
           .catch(() => [])
       : [];
@@ -140,11 +164,17 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
       .eq("organization_id", s.organization_id)
       .eq("status", "pendente")
       .like("key", "%:ag:%");
-    const stale = ((pendAppt ?? []) as { id: string; key: string }[]).filter((m) => !wantedAppt.has(m.key)).map((m) => m.id);
+    const stale = ((pendAppt ?? []) as { id: string; key: string }[])
+      .filter((m) => !wantedAppt.has(m.key))
+      .map((m) => m.id);
     if (stale.length)
       await db
         .from("enrollment_message" as never)
-        .update({ status: "cancelada", note: "agendamento remarcado ou cancelado", updated_at: now.toISOString() } as never)
+        .update({
+          status: "cancelada",
+          note: "agendamento remarcado ou cancelado",
+          updated_at: now.toISOString(),
+        } as never)
         .in("id", stale);
 
     // 3) Envio das que venceram.
@@ -164,11 +194,17 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
           .update({ ...patch, updated_at: new Date().toISOString() } as never)
           .eq("id", m.id);
       if (!r) {
-        await set({ status: "cancelada", note: "matrícula arquivada ou concluída" });
+        await set({
+          status: "cancelada",
+          note: "matrícula arquivada ou concluída",
+        });
         continue;
       }
       if (!stillRelevant(m.purpose, toInput(r))) {
-        await set({ status: "ignorada", note: "a família já seguiu para a próxima etapa" });
+        await set({
+          status: "ignorada",
+          note: "a família já seguiu para a próxima etapa",
+        });
         continue;
       }
       if (!inWindow(m.purpose, m.key, now)) continue; // espera o horário
@@ -176,24 +212,46 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
       const kid = r.enrollment_child?.data ?? {};
       const phone = str(fam?.data?.fam_celular) || str(fam?.data?.fin_celular);
       if (!fam?.token || !phone) {
-        await set({ status: "erro", note: "família sem celular na ficha", attempts: m.attempts + 1 });
+        await set({
+          status: "erro",
+          note: "família sem celular na ficha",
+          attempts: m.attempts + 1,
+        });
         result.failed++;
         continue;
       }
-      const responsavel = str(fam.data?.contato_nome) || str(fam.data?.fin_nome) || str(fam.data?.mae_nome) || str(fam.label);
-      const aluno = str(kid.cadastro_matricula?.aluno_nome) || str(kid.ficha_estudante?.aluno_nome);
-      const path = m.purpose === "ficha_estudante" ? (FORM_PATH.ficha_estudante ?? "") : "";
+      const responsavel =
+        str(fam.data?.contato_nome) ||
+        str(fam.data?.fin_nome) ||
+        str(fam.data?.mae_nome) ||
+        str(fam.label);
+      const aluno =
+        str(kid.cadastro_matricula?.aluno_nome) ||
+        str(kid.ficha_estudante?.aluno_nome);
+      const path =
+        m.purpose === "ficha_estudante"
+          ? (FORM_PATH.ficha_estudante ?? "")
+          : "";
       const hasButton = !m.purpose.startsWith("agendamento_");
       const res = await sendPurpose({
         organizationId: s.organization_id,
         purpose: m.purpose,
         phone,
-        values: { ...(m.payload as Partial<Record<Source, string>>), responsavel: first(responsavel), aluno: first(aluno) },
+        values: {
+          ...(m.payload as Partial<Record<Source, string>>),
+          responsavel: first(responsavel),
+          aluno: first(aluno),
+        },
         buttonSuffix: hasButton ? `${fam.token}${path}` : "",
         familyId: r.family_id,
       });
       if (res.ok) {
-        await set({ status: "enviada", sent_at: new Date().toISOString(), attempts: m.attempts + 1, note: null });
+        await set({
+          status: "enviada",
+          sent_at: new Date().toISOString(),
+          attempts: m.attempts + 1,
+          note: null,
+        });
         result.sent++;
       } else {
         // Sem template escolhido: não adianta tentar de novo.
@@ -203,7 +261,9 @@ export async function runFamilyMessages(now = new Date()): Promise<{ planned: nu
           status: give ? "erro" : "pendente",
           note: res.error.slice(0, 300),
           attempts: m.attempts + 1,
-          ...(give ? {} : { due_at: new Date(now.getTime() + 15 * 60_000).toISOString() }),
+          ...(give
+            ? {}
+            : { due_at: new Date(now.getTime() + 15 * 60_000).toISOString() }),
         });
         result.failed++;
       }

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 
 import { NewEnrollmentForm } from "@/components/enrollment/NewEnrollmentForm";
-import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw } from "lucide-react";
+import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
@@ -12,6 +12,8 @@ import { FORM_PATH, FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { visible, type Answers, type FormDef } from "@/lib/enrollment/schema";
 import { sendEnrollmentLink } from "@/lib/meta/actions";
 import {
+  canDeleteEnrollment,
+  deleteEnrollment,
   familyDetail,
   familyHistory,
   familyLink,
@@ -34,14 +36,35 @@ export default function MatriculasPage() {
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
 
-  const reload = () =>
-    listFamilies()
+  const reload = (arch = archived) =>
+    listFamilies(arch)
       .then(setRows)
       .catch(() => setError("Não foi possível carregar. Se a função é nova, falta aplicar a migration 0072."));
   useEffect(() => {
-    reload();
+    reload(archived);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [archived]);
+  useEffect(() => {
+    canDeleteEnrollment().then(setCanDelete).catch(() => undefined);
   }, []);
+
+  async function remove(childId: string, name: string) {
+    if (
+      !confirm(
+        `Excluir a matrícula de ${name || "este aluno"}? Apaga o card, a negociação, as tarefas e as fichas dele (a família também, se não tiver outro filho). Os arquivos no Google Drive ficam. Não dá para desfazer.`,
+      )
+    )
+      return;
+    const r = await deleteEnrollment(childId).catch(() => ({ ok: false as const, error: "Erro ao excluir." }));
+    if (!r.ok) setError(r.error);
+    else {
+      setOpenId(null);
+      reload();
+    }
+  }
 
   return (
     <div className="mt-6 grid gap-5">
@@ -76,6 +99,11 @@ export default function MatriculasPage() {
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
 
+      <label className="inline-flex w-fit items-center gap-2 text-sm text-secondary">
+        <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+        Ver arquivados (cards arquivados no pipeline Matrículas)
+      </label>
+
       <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
@@ -91,7 +119,7 @@ export default function MatriculasPage() {
             {rows === null ? (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">Carregando…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">Nenhuma matrícula criada ainda.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">{archived ? "Nenhuma matrícula arquivada." : "Nenhuma matrícula criada ainda."}</td></tr>
             ) : (
               rows.map((r) => (
                 <tr key={r.id} className="border-b border-neutral-100 last:border-0">
@@ -113,6 +141,17 @@ export default function MatriculasPage() {
                             </span>
                           ))}
                           {c.name || "Sem nome"} {c.turma && <span className="text-secondary">({c.turma})</span>}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => remove(c.id, c.name)}
+                              title="Excluir matrícula (só administrador)"
+                              aria-label={`Excluir a matrícula de ${c.name || "aluno sem nome"}`}
+                              className="ml-1 rounded p-1 text-neutral-500 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -133,7 +172,7 @@ export default function MatriculasPage() {
         </table>
       </div>
 
-      {openId && <Detail familyId={openId} onChanged={reload} />}
+      {openId && <Detail familyId={openId} onChanged={() => reload()} />}
     </div>
   );
 }
@@ -183,7 +222,7 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
               }}
               className={"min-h-9 rounded-md px-3 font-medium " + (formId === fm.id ? "bg-primary text-white" : "text-neutral-700")}
             >
-              Ficha {n + 1} · {n === 0 ? "Cadastro" : "Estudante"}
+              Ficha {n + 1} · {n === 0 ? "Estudante" : "Saúde e Rotina"}
             </button>
           ))}
         </div>

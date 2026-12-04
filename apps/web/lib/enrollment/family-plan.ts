@@ -63,7 +63,8 @@ export function familyStep(p: PlanInput): Purpose | null {
   if (!fichasReleased(p.tasks)) return "matricula_inicio";
   if (!p.submitted.cadastro_matricula) return "ficha_cadastro";
   if (!p.submitted.ficha_estudante) return "ficha_estudante";
-  if (p.tasks.contrato?.s === "feito" && !p.appointmentId) return "anamnese_liberada";
+  if (p.tasks.contrato?.s === "feito" && !p.appointmentId)
+    return "anamnese_liberada";
   return null;
 }
 
@@ -84,13 +85,23 @@ export function stillRelevant(purpose: Purpose, p: PlanInput): boolean {
 }
 
 /** Mensagens de etapa (próximo link, anamnese liberada e lembrete de parada). */
-export function planSteps(p: PlanInput, startedAt: string, now: Date): PlannedMessage[] {
+export function planSteps(
+  p: PlanInput,
+  startedAt: string,
+  now: Date,
+): PlannedMessage[] {
   const out: PlannedMessage[] = [];
   const t = p.tasks;
   const after = (at: string | undefined) => Boolean(at && at >= startedAt);
 
-  if (!p.negotiationPending && fichasReleased(t) && !p.submitted.cadastro_matricula) {
-    const at = t.fichas_liberadas ? t.fichas_liberadas.at : max(...DOCS.map((d) => t[d.key]?.at));
+  if (
+    !p.negotiationPending &&
+    fichasReleased(t) &&
+    !p.submitted.cadastro_matricula
+  ) {
+    const at = t.fichas_liberadas
+      ? t.fichas_liberadas.at
+      : max(...DOCS.map((d) => t[d.key]?.at));
     if (after(at))
       out.push({
         purpose: "ficha_cadastro",
@@ -117,7 +128,9 @@ export function planSteps(p: PlanInput, startedAt: string, now: Date): PlannedMe
     const last = max(
       startedAt,
       p.createdAt,
-      ...Object.values(t).map((x) => (x && typeof x === "object" && "at" in x ? (x.at as string) : "")),
+      ...Object.values(t).map((x) =>
+        x && typeof x === "object" && "at" in x ? (x.at as string) : "",
+      ),
       ...Object.values(p.submitted),
     );
     if (businessDaysBetween(new Date(last), now) >= 2)
@@ -128,7 +141,15 @@ export function planSteps(p: PlanInput, startedAt: string, now: Date): PlannedMe
 
 const fmtDayHour = (d: Date) => {
   const l = local(d);
-  const wd = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][l.getUTCDay()];
+  const wd = [
+    "domingo",
+    "segunda",
+    "terça",
+    "quarta",
+    "quinta",
+    "sexta",
+    "sábado",
+  ][l.getUTCDay()];
   const dd = String(l.getUTCDate()).padStart(2, "0");
   const mm = String(l.getUTCMonth() + 1).padStart(2, "0");
   return `${wd}, ${dd}/${mm}, às ${fmtHour(d)}`;
@@ -139,7 +160,11 @@ const fmtHour = (d: Date) => {
 };
 
 /** Confirmação e lembretes de um agendamento confirmado. */
-export function planAppointment(processId: string, a: AppointmentLite, now: Date): PlannedMessage[] {
+export function planAppointment(
+  processId: string,
+  a: AppointmentLite,
+  now: Date,
+): PlannedMessage[] {
   if (a.status !== "CONFIRMED" || a.startsAt <= now) return [];
   const base = `${processId}:ag:${a.id}:${a.startsAt.toISOString()}`;
   const common = {
@@ -150,7 +175,12 @@ export function planAppointment(processId: string, a: AppointmentLite, now: Date
     dia_hora: fmtDayHour(a.startsAt),
   };
   const out: PlannedMessage[] = [
-    { purpose: "agendamento_confirmado", key: `${base}:confirmacao`, dueAt: now, payload: common },
+    {
+      purpose: "agendamento_confirmado",
+      key: `${base}:confirmacao`,
+      dueAt: now,
+      payload: common,
+    },
   ];
   const l = local(a.startsAt);
   const [y, m, d] = [l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate()];
@@ -159,9 +189,19 @@ export function planAppointment(processId: string, a: AppointmentLite, now: Date
   const hourBefore = new Date(a.startsAt.getTime() - HOUR);
   // Marcado em cima da hora: só os lembretes que ainda fazem sentido.
   if (eve > now && eve.getTime() - a.createdAt.getTime() > 2 * HOUR)
-    out.push({ purpose: "agendamento_lembrete", key: `${base}:vespera`, dueAt: eve, payload: { ...common, quando: "amanhã" } });
+    out.push({
+      purpose: "agendamento_lembrete",
+      key: `${base}:vespera`,
+      dueAt: eve,
+      payload: { ...common, quando: "amanhã" },
+    });
   if (morning > now && a.startsAt.getTime() - morning.getTime() >= 2 * HOUR)
-    out.push({ purpose: "agendamento_lembrete", key: `${base}:dia`, dueAt: morning, payload: { ...common, quando: "hoje" } });
+    out.push({
+      purpose: "agendamento_lembrete",
+      key: `${base}:dia`,
+      dueAt: morning,
+      payload: { ...common, quando: "hoje" },
+    });
   if (hourBefore > now)
     out.push({
       purpose: "agendamento_lembrete",
