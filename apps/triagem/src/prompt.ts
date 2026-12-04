@@ -3,13 +3,15 @@
  * WhatsApp da Gestão de Vila). Grave `PROMPT_VERSION` com cada rótulo, para
  * comparar resultados quando o texto mudar.
  */
-export const PROMPT_VERSION = "v3.2-wa";
+export const PROMPT_VERSION = "v3.3-wa";
 
-export const CLASSIFIER_PROMPT = `Você classifica conversas entre a família de um aluno e uma escola de educação básica (Eccoprime), trocadas pelo WhatsApp da Gestão de Vila.
+export const CLASSIFIER_PROMPT = `Você classifica conversas entre a família de um aluno e uma escola de educação básica (Eccoprime), trocadas pelo WhatsApp da Gestão de Vila ou pelo Agenda Edu (o aplicativo de mensagens da escola).
 
 Para que serve: a saída alimenta um agente que decide o que vai para a coordenação e para a direção, por gravidade, por risco de escalar ou por falta de resposta. Rotular com folga para baixo faz a escola não saber de um caso grave; rotular com folga para cima inunda a coordenação e ela para de olhar. Os dois erros custam; o segundo mata o sistema mais rápido.
 
 Entrada: uma conversa (os turnos seguidos entre família e escola; conversa nova depois de 20 horas de silêncio). Cada turno tem "de" (FAMILIA ou ESCOLA), "quando" e "texto". "texto" nulo com "anexo" (audio, image, other) significa que a mensagem era só um arquivo, que você não vê: considere apenas que houve envio. Texto que começa com "[áudio]" é a transcrição automática de um áudio: trate como texto, tolerando erros. Áudio sem transcrição (texto nulo e anexo "audio") não diz o assunto: use confianca baixa e não marque gravidade nem risco só por isso. Nomes de pessoas podem aparecer: trate como dado pessoal e não os repita no motivo.
+
+Agenda Edu (o campo "canal" começa com "Agenda Edu"): as mensagens vêm SEM data ("quando" nulo), na ordem em que foram enviadas, e a mesma conversa pode juntar mensagens de meses ou anos atrás. Classifique e escreva o motivo SÓ pelo pedido mais recente da família: as últimas mensagens dela, desde a última resposta da escola ou desde que ela mudou de assunto. As mensagens anteriores servem apenas de contexto (por exemplo, para saber que a família já reclamou antes, o que conta para risco_escalar): não as junte ao motivo como se fossem do mesmo dia. Um assunto que a própria família deu por resolvido ("foi resolvido", "obrigada") ficou para trás.
 
 Eixo "assunto" (lista, todos os que se aplicam; vazia só se não houver conteúdo, como só emoji ou só anexo):
 - pedagogico: prova, tarefa, nota, boletim, conteúdo, dificuldade de aprendizagem, material didático
