@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { appointmentInfo, familyMayBook } from "./anamnese";
 import { DOCS, fichasReleased, type TaskMap } from "./process";
 
 /**
@@ -18,15 +19,23 @@ export interface JourneyDoc {
   state: "pendente" | "feito" | "na";
   files: string[];
 }
+export interface JourneyAnamnese {
+  state: "locked" | "open" | "booked" | "done";
+  startsAt?: string;
+  psychologist?: string;
+}
 export interface Journey {
   negotiation: { status: string; token: string | null } | null;
   docs: JourneyDoc[];
   released: boolean;
+  /** Ausente sem a migration 0081 (a etapa não aparece). */
+  anamnese?: JourneyAnamnese;
 }
 
 interface Row {
   child_id: string;
   tasks: TaskMap;
+  appointment_id?: string | null;
   enrollment_negotiation: { status: string; token: string | null }[] | null;
 }
 
@@ -37,22 +46,23 @@ export async function journeys(
   const out = new Map<string, Journey>();
   if (!childIds.length) return out;
   const db = createAdminClient();
-  let rows: Row[] = [];
-  const full = await db
-    .from("enrollment_process" as never)
-    .select("child_id, tasks, enrollment_negotiation(status, token)")
-    .in("child_id", childIds);
-  if (full.error) {
-    const basic = await db
+  let rows: Row[] | null = null;
+  // Do banco mais novo para o mais antigo (0081 → 0079 → 0078).
+  for (const cols of [
+    "child_id, tasks, appointment_id, enrollment_negotiation(status, token)",
+    "child_id, tasks, enrollment_negotiation(status, token)",
+    "child_id, tasks",
+  ]) {
+    const r = await db
       .from("enrollment_process" as never)
-      .select("child_id, tasks")
+      .select(cols)
       .in("child_id", childIds);
-    if (basic.error) return out;
-    rows = ((basic.data ?? []) as unknown as Row[]).map((r) => ({
-      ...r,
-      enrollment_negotiation: null,
-    }));
-  } else rows = (full.data ?? []) as unknown as Row[];
+    if (!r.error) {
+      rows = (r.data ?? []) as unknown as Row[];
+      break;
+    }
+  }
+  if (!rows) return out;
 
   for (const r of rows) {
     const tasks = r.tasks ?? {};
@@ -78,6 +88,10 @@ export async function journeys(
         files: (tasks[d.key]?.files ?? []).map((f) => f.name),
       })),
       released: fichasReleased(tasks),
+      anamnese:
+        r.appointment_id === undefined
+          ? undefined
+          : await anamneseOf(r.appointment_id, tasks),
     });
   }
   return out;
@@ -86,3 +100,17 @@ export async function journeys(
 /** O aluno ainda espera o aceite da negociação (só quando a escola fez uma). */
 export const waitsNegotiation = (j: Journey | undefined) =>
   Boolean(j?.negotiation && j.negotiation.status !== "aceita");
+
+async function anamneseOf(
+  appointmentId: string | null,
+  tasks: TaskMap,
+): Promise<JourneyAnamnese> {
+  const a = await appointmentInfo(appointmentId);
+  if (a && a.status !== "CANCELLED")
+    return {
+      state: a.status === "COMPLETED" ? "done" : "booked",
+      startsAt: a.startsAt,
+      psychologist: a.psychologist,
+    };
+  return { state: familyMayBook(tasks) ? "open" : "locked" };
+}

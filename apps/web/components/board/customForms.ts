@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 
 import type { FieldDef } from "@/lib/board/types";
 import { DemandasCreateForm } from "./DemandasCreateForm";
+import { MatriculaCreateForm } from "./MatriculaCreateForm";
 
 /** Props que todo formulário de criação personalizado recebe. */
 export interface CustomFormProps {
@@ -33,6 +34,7 @@ export const CUSTOM_FORMS: Record<
   { label: string; Component: ComponentType<CustomFormProps> }
 > = {
   demandas: { label: "Demandas de compras", Component: DemandasCreateForm },
+  matricula: { label: "Nova matrícula (pipeline Matrículas)", Component: MatriculaCreateForm },
 };
 
 /** Rótulo amigável de um form personalizado (ou null se a chave não existe). */

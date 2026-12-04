@@ -13,6 +13,7 @@ import { getSettings } from "@/lib/anamnese/settings";
 import { retryEvent, syncAppointmentNow } from "@/lib/anamnese/calendar-sync";
 import { processNotifications } from "@/lib/anamnese/notifications";
 import { emailSchema, idSchema, nameSchema, optionalClassSchema, phoneSchema } from "@/lib/anamnese/validation";
+import { bookingContact, linkAppointment, loadProc, syncFromAppointment, turmaOf } from "@/lib/enrollment/anamnese";
 
 function refresh() {
   for (const p of ["/novos-alunos", "/novos-alunos/agendamentos", "/novos-alunos/agenda", "/novos-alunos/disponibilidade"]) revalidatePath(p);
@@ -45,6 +46,7 @@ export async function cancelAppointmentAction(_p: ActionState, fd: FormData): Pr
     await cancelAppointment({ appointmentId: appt.id, byUserId: me.id, reason: reason || null });
     await audit({ userId: me.id, action: "APPOINTMENT_CANCELLED", entityType: "Appointment", entityId: appt.id, details: { code: appt.code, reason } });
     background(appt.id);
+    await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
     return { ok: true, message: "Agendamento cancelado e horário liberado." };
   });
@@ -57,6 +59,7 @@ export async function rescheduleAppointmentAction(_p: ActionState, fd: FormData)
     await rescheduleAppointment({ appointmentId: appt.id, newSlotId, byUserId: me.id });
     await audit({ userId: me.id, action: "APPOINTMENT_RESCHEDULED", entityType: "Appointment", entityId: appt.id, details: { code: appt.code, newSlotId } });
     background(appt.id);
+    await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
     return { ok: true, message: "Agendamento remarcado. A família será avisada por e-mail." };
   });
@@ -86,6 +89,7 @@ export async function updateAppointmentAction(_p: ActionState, fd: FormData): Pr
     ]);
     await audit({ userId: me.id, action: "APPOINTMENT_UPDATED", entityType: "Appointment", entityId: appt.id, details: { code: appt.code, status: d.status } });
     background(appt.id);
+    await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
     return { ok: true, message: "Agendamento atualizado." };
   });
@@ -98,13 +102,23 @@ export async function createAppointmentByStaffAction(_p: ActionState, fd: FormDa
     const slotId = idSchema.parse(str(fd, "slotId"));
     const slot = await prisma.availabilitySlot.findUnique({ where: { id: slotId } });
     if (!slot) throw new ActionError("Horário não encontrado.");
+    // Matrícula escolhida no formulário: os dados vêm da ficha (o que for digitado prevalece)
+    // e a anamnese entra no card dela.
+    const processId = str(fd, "processId");
+    const p = processId ? await loadProc({ id: processId }).catch(() => null) : null;
+    if (processId && !p) throw new ActionError("Matrícula não encontrada.");
+    if (p?.appointment_id) throw new ActionError("Esta matrícula já tem anamnese ligada. Veja no card da matrícula.");
+    const fromFicha = p ? { ...bookingContact(p), studentClass: turmaOf(p) } : null;
+    const pick = (k: "guardianName" | "studentName" | "studentClass" | "phone" | "email") => str(fd, k) || fromFicha?.[k] || "";
     const d = editSchema.omit({ status: true }).parse({
-      guardianName: str(fd, "guardianName"), studentName: str(fd, "studentName"), studentClass: str(fd, "studentClass"),
-      phone: str(fd, "phone"), email: str(fd, "email"),
+      guardianName: pick("guardianName"), studentName: pick("studentName"), studentClass: pick("studentClass"),
+      phone: pick("phone"), email: pick("email"),
     });
     const appt = await bookSlot({ slotId, segmentId: slot.segmentId, ...d, byStaff: true });
     await audit({ userId: me.id, action: "APPOINTMENT_CREATED_BY_STAFF", entityType: "Appointment", entityId: appt.id, details: { code: appt.code } });
+    if (p) await linkAppointment(p, appt.id, me.name || "equipe");
     background(appt.id);
+    await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
     return { ok: true, message: `Agendamento criado: ${appt.code}.` };
   });

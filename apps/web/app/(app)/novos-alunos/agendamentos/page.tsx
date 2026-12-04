@@ -15,6 +15,8 @@ import { ActionForm } from "@/components/anamnese/action-form";
 import { SubmitButton } from "@/components/anamnese/submit-button";
 import { FilterBar } from "@/components/anamnese/filter-bar";
 import { AppointmentStatusBadge, SyncBadge } from "@/components/anamnese/status-badges";
+import { requireActor } from "@/lib/actor";
+import { openProcessesForBooking } from "@/lib/enrollment/anamnese";
 import {
   cancelAppointmentAction, createAppointmentByStaffAction, rescheduleAppointmentAction, retrySyncAction, updateAppointmentAction,
 } from "@/lib/anamnese/server/appointment-actions";
@@ -55,6 +57,13 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
       })
     : [];
 
+  // Matrículas abertas sem anamnese: escolher uma preenche os dados pela ficha.
+  const enrollments = staff
+    ? await requireActor()
+        .then((a) => openProcessesForBooking(a.organizationId as string))
+        .catch(() => [])
+    : [];
+
   const qs = (extra: Record<string, string>) => filtersToQuery(f, extra);
   const pages = Math.ceil(total / PAGE);
   const slotLabel = (s: (typeof freeSlots)[number], withSegment = true) =>
@@ -88,11 +97,24 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
                     {freeSlots.map((s) => <option key={s.id} value={s.id}>{slotLabel(s)}</option>)}
                   </Select>
                 </Field>
-                <Field label="Responsável"><Input name="guardianName" required /></Field>
-                <Field label="Aluno(a)"><Input name="studentName" required /></Field>
+                {enrollments.length > 0 && (
+                  <Field label="Aluno em matrícula (opcional)" className="sm:col-span-2">
+                    <Select name="processId">
+                      <option value="">Não é de uma matrícula</option>
+                      {enrollments.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                    </Select>
+                  </Field>
+                )}
+                {enrollments.length > 0 && (
+                  <p className="text-xs text-secondary sm:col-span-2">
+                    Escolheu uma matrícula? Pode deixar os campos abaixo em branco: os dados vêm da ficha, e a anamnese aparece no card do aluno.
+                  </p>
+                )}
+                <Field label="Responsável"><Input name="guardianName" /></Field>
+                <Field label="Aluno(a)"><Input name="studentName" /></Field>
                 <Field label="Turma / série"><Input name="studentClass" maxLength={40} placeholder="Ex.: 7º ano B" /></Field>
-                <Field label="Telefone"><Input name="phone" required /></Field>
-                <Field label="E-mail"><Input name="email" type="email" required /></Field>
+                <Field label="Telefone"><Input name="phone" /></Field>
+                <Field label="E-mail"><Input name="email" type="email" /></Field>
                 <SubmitButton className="sm:w-fit">Criar agendamento</SubmitButton>
               </ActionForm>
             </CardContent>

@@ -1,7 +1,9 @@
 "use client";
 
-import GuardianPicker, { type PickedGuardian } from "@/components/guardians/GuardianPicker";
-import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+
+import { NewEnrollmentForm } from "@/components/enrollment/NewEnrollmentForm";
+import { Check, Copy, Download, FileText, Link2, MessageCircle, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
@@ -10,13 +12,10 @@ import { FORM_PATH, FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { visible, type Answers, type FormDef } from "@/lib/enrollment/schema";
 import { sendEnrollmentLink } from "@/lib/meta/actions";
 import {
-  createFamily,
   familyDetail,
   familyHistory,
   familyLink,
   listFamilies,
-  searchAnamnese,
-  type AnamneseHit,
   type FamilyDetail,
   type FamilyRow,
   type HistoryRow,
@@ -31,6 +30,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZon
  */
 export default function MatriculasPage() {
   const [rows, setRows] = useState<FamilyRow[] | null>(null);
+  const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +47,9 @@ export default function MatriculasPage() {
     <div className="mt-6 grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl text-primary">Fichas de matrícula</h1>
+          <h1 className="text-2xl text-primary">Matrículas</h1>
           <p className="text-sm text-secondary">
-            Um link por família. Os dados da família valem para todos os filhos; cada filho tem a sua ficha.
+            Cada matrícula é um aluno, com card no pipeline Matrículas (Quadros). Irmãos dividem o mesmo link da família.
           </p>
         </div>
         <button
@@ -57,16 +57,20 @@ export default function MatriculasPage() {
           onClick={() => setCreating((v) => !v)}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-high"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nova ficha
+          <Plus className="h-4 w-4" aria-hidden="true" /> Nova matrícula
         </button>
       </div>
 
       {creating && (
-        <NewFamily
-          onCreated={(id) => {
+        <NewEnrollmentForm
+          onCancel={() => setCreating(false)}
+          onCreated={(r) => {
             setCreating(false);
-            setOpenId(id);
-            reload();
+            if (r.cardId) router.push(`/card/${r.cardId}`);
+            else {
+              setOpenId(r.familyId);
+              reload();
+            }
           }}
         />
       )}
@@ -87,7 +91,7 @@ export default function MatriculasPage() {
             {rows === null ? (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">Carregando…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">Nenhuma ficha criada ainda.</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-secondary">Nenhuma matrícula criada ainda.</td></tr>
             ) : (
               rows.map((r) => (
                 <tr key={r.id} className="border-b border-neutral-100 last:border-0">
@@ -131,80 +135,6 @@ export default function MatriculasPage() {
 
       {openId && <Detail familyId={openId} onChanged={reload} />}
     </div>
-  );
-}
-
-function NewFamily({ onCreated }: { onCreated: (id: string) => void }) {
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<AnamneseHit[]>([]);
-  const [picked, setPicked] = useState<AnamneseHit | null>(null);
-  const [label, setLabel] = useState("");
-  const [guardian, setGuardian] = useState<PickedGuardian | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (q.trim().length >= 3) searchAnamnese(q).then(setHits).catch(() => setHits([]));
-      else setHits([]);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  return (
-    <section className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-5">
-      <h2 className="text-lg text-primary">Nova ficha</h2>
-      <label className="grid gap-1.5 text-sm">
-        <span className="font-medium">Buscar na anamnese (nome do aluno ou do responsável)</span>
-        <span className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" aria-hidden="true" />
-          <input id="busca-anamnese" value={q} onChange={(e) => setQ(e.target.value)} className="w-full rounded-lg border border-neutral-300 py-2 pl-9 pr-3" />
-        </span>
-      </label>
-      {hits.length > 0 && !picked && (
-        <ul className="grid gap-1">
-          {hits.map((h) => (
-            <li key={h.id}>
-              <button type="button" onClick={() => setPicked(h)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-left text-sm hover:border-primary">
-                <span className="font-medium">{h.studentName}</span> {h.studentClass && <span className="text-secondary">({h.studentClass})</span>}
-                <span className="block text-xs text-secondary">
-                  Resp.: {h.guardianName} · anamnese em {fmt(h.startsAt)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {picked && (
-        <p className="rounded-lg bg-surface-low p-3 text-sm">
-          Vai aproveitar da anamnese: <strong>{picked.studentName}</strong>, turma, celular e e-mail de {picked.guardianName}.{" "}
-          <button type="button" onClick={() => setPicked(null)} className="text-primary underline">
-            trocar
-          </button>
-        </p>
-      )}
-      {!picked && <GuardianPicker label="Responsável da família (opcional)" onPick={setGuardian} />}
-      <label className="grid gap-1.5 text-sm">
-        <span className="font-medium">Nome para identificar a família {picked || guardian ? "(opcional)" : ""}</span>
-        <input id="rotulo-familia" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex.: Família Arcoverde" className="rounded-lg border border-neutral-300 px-3 py-2" />
-      </label>
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError(null);
-          const r = await createFamily({ label, appointmentId: picked?.id, guardianId: picked ? undefined : guardian?.id }).catch(() => ({ ok: false as const, error: "Não foi possível criar." }));
-          setBusy(false);
-          if (r.ok) onCreated(r.id);
-          else setError(r.error);
-        }}
-        className="min-h-10 w-fit rounded-lg bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
-      >
-        {busy ? "Criando…" : "Criar ficha e gerar o link"}
-      </button>
-    </section>
   );
 }
 

@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, Loader2, Lock, Upload } from "lucide-react";
 
 import type { Journey } from "@/lib/enrollment/journey";
-import { childJourney, setFamilyDocNA } from "@/lib/enrollment/public";
+import { AnamnesePicker } from "@/components/enrollment/AnamnesePicker";
+import {
+  childJourney,
+  familyAnamneseDates,
+  familyAnamneseSlots,
+  familyBookAnamnese,
+  setFamilyDocNA,
+} from "@/lib/enrollment/public";
 import type { Lang } from "@/lib/enrollment/schema";
 
 const T = {
@@ -31,6 +38,14 @@ const T = {
     locked:
       'As fichas abrem quando todos os documentos forem enviados (ou marcados como "não se aplica"). Se precisar de ajuda, fale com a secretaria.',
     progress: (a: number, b: number) => `${a} de ${b} documentos resolvidos`,
+    s4: "4. Anamnese",
+    anLocked:
+      "O agendamento da anamnese abre depois do pagamento da 1ª mensalidade.",
+    anOpen:
+      "Escolha o dia e o horário da anamnese (conversa com a psicóloga da escola). Os dados do aluno já vão preenchidos.",
+    anBooked: (w: string, p: string) =>
+      `Anamnese marcada para ${w}, com ${p}. Para remarcar, fale com a secretaria.`,
+    anDone: "Anamnese realizada.",
   },
   en: {
     title: "Enrollment steps",
@@ -55,6 +70,14 @@ const T = {
     locked:
       'The forms open once every document is uploaded (or marked as "not applicable"). If you need help, contact the school office.',
     progress: (a: number, b: number) => `${a} of ${b} documents done`,
+    s4: "4. Intake interview",
+    anLocked:
+      "Booking the intake interview opens after the first monthly payment.",
+    anOpen:
+      "Choose the day and time of the intake interview (a talk with the school psychologist). The student's details are already filled in.",
+    anBooked: (w: string, p: string) =>
+      `Intake interview booked for ${w}, with ${p}. To reschedule, contact the school office.`,
+    anDone: "Intake interview done.",
   },
 };
 
@@ -79,6 +102,15 @@ export function FamilyJourney({
   const negPending = Boolean(neg && neg.status !== "aceita");
   const done = journey.docs.filter((d) => d.state !== "pendente").length;
   const [open, setOpen] = useState(!journey.released || negPending);
+  const an = journey.anamnese;
+  const loadDates = useCallback(
+    (m: string) => familyAnamneseDates(token, childId, m),
+    [token, childId],
+  );
+  const loadSlots = useCallback(
+    (d: string) => familyAnamneseSlots(token, childId, d),
+    [token, childId],
+  );
 
   async function upload(key: string, file: File) {
     setBusy(key);
@@ -300,6 +332,54 @@ export function FamilyJourney({
           {journey.released && !negPending ? t.released : t.locked}
         </p>
       </div>
+      {an && (
+        <div className="grid gap-1">
+          {step(
+            t.s4,
+            an.state === "done" || an.state === "booked"
+              ? "ok"
+              : an.state === "open"
+                ? "now"
+                : "locked",
+          )}
+          <div className="pl-6 text-sm text-neutral-700">
+            {an.state === "done" ? (
+              t.anDone
+            ) : an.state === "booked" && an.startsAt ? (
+              t.anBooked(
+                new Date(an.startsAt).toLocaleString(
+                  lang === "en" ? "en-US" : "pt-BR",
+                  {
+                    timeZone: "America/Recife",
+                    weekday: "long",
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                ),
+                an.psychologist ?? "",
+              )
+            ) : an.state === "open" ? (
+              <div className="grid gap-2">
+                <p>{t.anOpen}</p>
+                <AnamnesePicker
+                  lang={lang}
+                  loadDates={loadDates}
+                  loadSlots={loadSlots}
+                  onBook={async (slotId) => {
+                    const r = await familyBookAnamnese(token, childId, slotId);
+                    if (r.ok && r.journey) onChange(r.journey);
+                    return r;
+                  }}
+                />
+              </div>
+            ) : (
+              t.anLocked
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

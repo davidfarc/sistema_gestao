@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import NegotiationPanel from "@/components/enrollment/NegotiationPanel";
+import { ProcessAnamnese } from "@/components/enrollment/ProcessAnamnese";
 import { STAGES, type TaskState } from "@/lib/enrollment/process";
 import {
   moveProcess,
@@ -197,6 +198,15 @@ export function ProcessPanel({
                   </p>
                 )}
               </div>
+            )}
+            {s.id === "anamnese" && (
+              <ProcessAnamnese
+                processId={d.id}
+                onChanged={() => {
+                  reload();
+                  onChanged();
+                }}
+              />
             )}
             {s.id === "negociacao" && (
               <div className="mb-2">

@@ -1,6 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { sendMail } from "@/lib/anamnese/mail";
+import { publicDates, publicSlots } from "@/lib/anamnese/public-availability";
 import { guardiansFromFicha1 } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -9,6 +12,13 @@ import {
   negotiationSummary,
   type NegotiationData,
 } from "./negotiation";
+import {
+  bookForProcess,
+  familyMayBook,
+  loadProc,
+  segmentForTurma,
+  turmaOf,
+} from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
 import { advanceAfterSubmit } from "./process-auto";
@@ -468,4 +478,61 @@ export async function childJourney(
   if (!f) return null;
   const c = await child(f.id, childId);
   return c ? ((await journeys([c.id])).get(c.id) ?? null) : null;
+}
+
+/* ── Anamnese pelo link (depois do pagamento ou quando a equipe libera) ── */
+
+async function bookableProc(token: string, childId: string) {
+  const f = await family(token);
+  if (!f) return null;
+  const c = await child(f.id, childId);
+  if (!c) return null;
+  const p = await loadProc({ child_id: c.id }).catch(() => null);
+  if (!p || !familyMayBook(p.tasks ?? {})) return null;
+  const seg = await segmentForTurma(turmaOf(p));
+  return seg ? { p, seg } : null;
+}
+
+export async function familyAnamneseDates(
+  token: string,
+  childId: string,
+  month: string,
+): Promise<string[]> {
+  if (!/^\d{4}-\d{2}$/.test(month)) return [];
+  const b = await bookableProc(token, childId);
+  return b ? publicDates(b.seg.id, month) : [];
+}
+
+export async function familyAnamneseSlots(
+  token: string,
+  childId: string,
+  date: string,
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const b = await bookableProc(token, childId);
+  return b ? publicSlots(b.seg.id, date) : [];
+}
+
+export async function familyBookAnamnese(
+  token: string,
+  childId: string,
+  slotId: string,
+): Promise<Result<{ journey: Journey | null }>> {
+  const b = await bookableProc(token, childId);
+  if (!b)
+    return {
+      ok: false,
+      error: "O agendamento ainda não está liberado. Fale com a secretaria.",
+    };
+  const h = await headers();
+  const r = await bookForProcess(b.p, slotId, {
+    byStaff: false,
+    by: "família (pelo link)",
+    ip: h.get("cf-connecting-ip"),
+  });
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    journey: (await journeys([childId])).get(childId) ?? null,
+  };
 }
