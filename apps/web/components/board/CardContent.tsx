@@ -11,6 +11,7 @@ import { Attachments } from "./Attachments";
 import { Checklists } from "./Checklists";
 import { Comments } from "./Comments";
 import { DemandPanel } from "./DemandPanel";
+import { EnrollmentSlot } from "./EnrollmentSlot";
 import { FieldEditor } from "./fieldControls";
 import { RichDescription } from "./RichDescription";
 import { Responsavel } from "./Responsavel";
@@ -202,6 +203,9 @@ export function CardContent({
           {/* Só aparece nos cards de demanda (o próprio painel decide). */}
           <div className="mb-6 overflow-hidden rounded-lg empty:hidden">
             <DemandPanel cardId={data.id} />
+          </div>
+          <div className="mb-6 empty:hidden">
+            <EnrollmentSlot cardId={data.id} onChanged={onChanged} />
           </div>
 
           <Section title="Descrição">
