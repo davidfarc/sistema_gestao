@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 
 import { storeEnrollmentDoc } from "@/lib/enrollment/doc-upload";
+import { familyByToken } from "@/lib/enrollment/family-link";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Documento enviado pela FAMÍLIA pelo link da matrícula (sem login: quem prova
- * o direito é o link de 64 caracteres, dentro do prazo, e o filho dessa família).
+ * o direito é o link de 64 caracteres, válido, e o filho dessa família).
  */
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
@@ -15,19 +16,13 @@ export async function POST(request: Request) {
   const childId = String(form?.get("child") ?? "");
   if (!/^[0-9a-f]{64}$/.test(token) || !/^[0-9a-f-]{36}$/.test(childId))
     return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
-  const db = createAdminClient();
-  const { data: fam } = await db
-    .from("enrollment_family" as never)
-    .select("id, expires_at")
-    .eq("token", token)
-    .maybeSingle();
-  const f = fam as { id: string; expires_at: string } | null;
-  if (!f || Date.parse(f.expires_at) < Date.now())
+  const f = await familyByToken(token);
+  if (!f)
     return NextResponse.json(
       { error: "Link inválido ou vencido." },
       { status: 403 },
     );
-  const { data: kid } = await db
+  const { data: kid } = await createAdminClient()
     .from("enrollment_child" as never)
     .select("id")
     .eq("id", childId)

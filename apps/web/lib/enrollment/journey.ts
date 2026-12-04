@@ -102,5 +102,8 @@ async function anamneseOf(
       startsAt: a.startsAt,
       psychologist: a.psychologist,
     };
+  // Marcada à mão pela equipe (sem agendamento ligado).
+  if (tasks.anamnese_realizada?.s) return { state: "done" };
+  if (tasks.anamnese_agendada?.s) return { state: "booked" };
   return { state: familyMayBook(tasks) ? "open" : "locked" };
 }

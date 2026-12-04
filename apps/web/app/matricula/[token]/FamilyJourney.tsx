@@ -36,7 +36,7 @@ const T = {
     received: "Recebido",
     released: "Fichas liberadas: preencha abaixo.",
     locked:
-      'As fichas abrem quando todos os documentos forem enviados (ou marcados como "não se aplica"). Se precisar de ajuda, fale com a secretaria.',
+      'As fichas abrem depois do aceite da negociação e quando todos os documentos forem enviados (ou marcados como "não se aplica"). Se precisar de ajuda, fale com a secretaria.',
     progress: (a: number, b: number) => `${a} de ${b} documentos resolvidos`,
     s4: "4. Anamnese",
     anLocked:
@@ -46,6 +46,8 @@ const T = {
     anBooked: (w: string, p: string) =>
       `Anamnese marcada para ${w}, com ${p}. Para remarcar, fale com a secretaria.`,
     anDone: "Anamnese realizada.",
+    anBookedPlain:
+      "Anamnese já combinada com a escola. Para remarcar, fale com a secretaria.",
   },
   en: {
     title: "Enrollment steps",
@@ -68,7 +70,7 @@ const T = {
     received: "Received",
     released: "Forms unlocked: fill them in below.",
     locked:
-      'The forms open once every document is uploaded (or marked as "not applicable"). If you need help, contact the school office.',
+      'The forms open after the negotiation is accepted and once every document is uploaded (or marked as "not applicable"). If you need help, contact the school office.',
     progress: (a: number, b: number) => `${a} of ${b} documents done`,
     s4: "4. Intake interview",
     anLocked:
@@ -78,6 +80,8 @@ const T = {
     anBooked: (w: string, p: string) =>
       `Intake interview booked for ${w}, with ${p}. To reschedule, contact the school office.`,
     anDone: "Intake interview done.",
+    anBookedPlain:
+      "Intake interview already arranged with the school. To reschedule, contact the school office.",
   },
 };
 
@@ -362,6 +366,8 @@ export function FamilyJourney({
                 ),
                 an.psychologist ?? "",
               )
+            ) : an.state === "booked" ? (
+              t.anBookedPlain
             ) : an.state === "open" ? (
               <div className="grid gap-2">
                 <p>{t.anOpen}</p>

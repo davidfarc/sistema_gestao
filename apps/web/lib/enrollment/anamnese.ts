@@ -120,14 +120,26 @@ export async function linkAppointment(
     where: { id: appointmentId },
     select: { status: true },
   });
+  if (!a || a.status === "CANCELLED" || a.status === "NO_SHOW")
+    return "Esta anamnese foi cancelada ou a família não compareceu.";
+  // A ligação antiga só vale se ainda estiver de pé (cancelada ou falta: troca).
+  const old = p.appointment_id ? await appointmentInfo(p.appointment_id) : null;
+  const stale =
+    !old || old.status === "CANCELLED" || old.status === "NO_SHOW"
+      ? p.appointment_id
+      : null;
   const r = await patchTasks(
     p.id,
     (tasks, cur) => {
-      if (cur.appointment_id && cur.appointment_id !== appointmentId)
+      if (
+        cur.appointment_id &&
+        cur.appointment_id !== appointmentId &&
+        cur.appointment_id !== stale
+      )
         return "Esta matrícula já tem outra anamnese ligada.";
       const now = new Date().toISOString();
       tasks.anamnese_agendada = { s: "feito", at: now, by };
-      if (a?.status === "COMPLETED")
+      if (a.status === "COMPLETED")
         tasks.anamnese_realizada = { ...realizada, at: now };
       return { appointment_id: appointmentId };
     },

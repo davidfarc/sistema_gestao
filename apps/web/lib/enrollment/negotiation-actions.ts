@@ -67,7 +67,7 @@ async function processOf(processId: string, org: string) {
   const { data } = await createAdminClient()
     .from("enrollment_process" as never)
     .select(
-      "id, turma, family_id, enrollment_family(data), enrollment_child(data)",
+      "id, turma, family_id, child_id, enrollment_family(data), enrollment_child(data, submitted)",
     )
     .eq("id", processId)
     .eq("organization_id", org)
@@ -76,8 +76,12 @@ async function processOf(processId: string, org: string) {
     id: string;
     turma: string;
     family_id: string;
+    child_id: string;
     enrollment_family: { data: Answers } | null;
-    enrollment_child: { data: Record<string, Answers> } | null;
+    enrollment_child: {
+      data: Record<string, Answers>;
+      submitted: Record<string, string> | null;
+    } | null;
   } | null;
 }
 
@@ -250,6 +254,19 @@ export async function saveNegotiation(
     .from("enrollment_process" as never)
     .update({ turma: d.turma, updated_at: now } as never)
     .eq("id", processId);
+  // Ficha 1 ainda não enviada: a turma da negociação vale para o card todo
+  // (segmento da anamnese, sondagem). Depois do envio, manda a ficha.
+  const kid = p.enrollment_child;
+  if (kid && !kid.submitted?.cadastro_matricula) {
+    const f1 = kid.data?.cadastro_matricula ?? {};
+    if (f1.turma !== d.turma)
+      await db
+        .from("enrollment_child" as never)
+        .update({
+          data: { ...kid.data, cadastro_matricula: { ...f1, turma: d.turma } },
+        } as never)
+        .eq("id", p.child_id);
+  }
 
   if (live?.status === "rascunho") {
     const { error: e } = await db

@@ -13,7 +13,7 @@ import { logEdit } from "./log";
 import type { Answers } from "./schema";
 
 /**
- * Lado da EQUIPE das fichas de matrícula: quem tem acesso à Gestão de Vila
+ * Lado da EQUIPE das fichas de matrícula: quem cuida das matrículas (canManageEnrollment)
  * cria o link da família (com os dados da anamnese), acompanha e baixa as
  * respostas para lançar no ActiveSoft.
  */
@@ -107,6 +107,7 @@ export async function searchAnamnese(q: string): Promise<AnamneseHit[]> {
   const rows = await prisma.appointment.findMany({
     where: {
       anonymizedAt: null,
+      status: { in: ["CONFIRMED", "COMPLETED"] },
       OR: [
         { studentName: { contains: term, mode: "insensitive" } },
         { guardianName: { contains: term, mode: "insensitive" } },

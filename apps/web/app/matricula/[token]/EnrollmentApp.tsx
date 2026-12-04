@@ -74,7 +74,7 @@ const UI = {
 };
 
 /**
- * staff: aberto pela equipe (Gestão de Vila → Matrículas → Editar ficha). Deixa
+ * staff: aberto pela equipe (card do pipeline Matrículas → Ficha 1 / Ficha 2). Deixa
  * editar mesmo a ficha já enviada; as mudanças salvam sozinhas, sem reenviar o
  * comprovante para a família.
  */
@@ -90,7 +90,6 @@ export function EnrollmentApp({
   formId?: string;
 }) {
   const FORM = FORMS[formId] ?? FORM1;
-  // Só a Ficha 1 cadastra filhos; a Ficha 2 é de quem já está matriculado.
   const [lang, setLang] = useState<Lang>("pt");
   const [family, setFamily] = useState<Answers>(initial.family);
   const [children, setChildren] = useState<Child[]>(initial.children);

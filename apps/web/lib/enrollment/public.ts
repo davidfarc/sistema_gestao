@@ -21,6 +21,7 @@ import {
 } from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
+import { familyByToken } from "./family-link";
 import { advanceAfterSubmit, patchTasks } from "./process-auto";
 import { DOCS } from "./process";
 import { changedFields, currentEditor, logEdit } from "./log";
@@ -31,8 +32,6 @@ import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
  * prova o direito é o link: 64 caracteres aleatórios, com prazo. Nenhum dado
  * vai no endereço. Cada gravação aceita só os campos que existem na ficha.
  */
-
-const TOKEN = /^[0-9a-f]{64}$/;
 
 export interface FamilyView {
   label: string;
@@ -49,21 +48,8 @@ export interface FamilyView {
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function family(token: string) {
-  if (!TOKEN.test(token)) return null;
-  const { data } = await createAdminClient()
-    .from("enrollment_family" as never)
-    .select("id, organization_id, label, data, expires_at")
-    .eq("token", token)
-    .maybeSingle();
-  const f = data as {
-    id: string;
-    organization_id: string;
-    label: string;
-    data: Answers;
-    expires_at: string;
-  } | null;
-  if (!f || Date.parse(f.expires_at) < Date.now()) return null;
-  return f;
+  const f = await familyByToken(token);
+  return f ? { ...f, data: f.data as Answers } : null;
 }
 
 /**
@@ -368,7 +354,10 @@ export async function submitChild(
   await advanceAfterSubmit(
     c.id,
     { ...(c.submitted ?? {}), [formId]: now },
-    answers.turma,
+    // A turma que vale é a da Ficha 1 (a mesma que o resto do card usa).
+    formId === "cadastro_matricula"
+      ? answers.turma
+      : c.data?.cadastro_matricula?.turma,
   );
 
   // Comprovante no e-mail principal da família. Falhar aqui não desfaz o envio.
@@ -452,7 +441,10 @@ async function bookableProc(token: string, childId: string) {
   const c = await child(f.id, childId);
   if (!c) return null;
   const p = await loadProc({ child_id: c.id }).catch(() => null);
-  if (!p || !familyMayBook(p.tasks ?? {})) return null;
+  const t = p?.tasks ?? {};
+  // Já marcada (pelo link ou à mão pela equipe): não agenda de novo.
+  if (!p || !familyMayBook(t)) return null;
+  if (t.anamnese_agendada?.s || t.anamnese_realizada?.s) return null;
   const seg = await segmentForTurma(turmaOf(p));
   return seg ? { p, seg } : null;
 }

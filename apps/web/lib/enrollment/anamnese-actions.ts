@@ -95,8 +95,11 @@ export async function linkExistingAnamnese(
   const m = await mine(processId);
   if (!m) return { ok: false, error: "Matrícula não encontrada." };
   const a = await appointmentInfo(appointmentId);
-  if (!a || a.status === "CANCELLED")
-    return { ok: false, error: "Agendamento não encontrado ou cancelado." };
+  if (!a || a.status === "CANCELLED" || a.status === "NO_SHOW")
+    return {
+      ok: false,
+      error: "Agendamento não encontrado, cancelado ou com falta da família.",
+    };
   const { data: other } = await createAdminClient()
     .from("enrollment_process" as never)
     .select("id")

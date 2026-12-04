@@ -24,7 +24,7 @@ import {
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Recife" });
 
 /**
- * Fichas de matrícula (Gestão de Vila): a equipe cria o link da família, já com
+ * Matrículas (Novos alunos): a equipe cria o link da família, já com
  * os dados da anamnese, envia pelo WhatsApp ou e-mail, acompanha quem enviou e
  * baixa os dados para lançar no ActiveSoft.
  */

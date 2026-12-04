@@ -144,7 +144,7 @@ export async function setTask(
   if (!(await load(id, actor.organizationId as string)))
     return { ok: false, error: "Card não encontrado." };
   const by = await actorName(actor.userId as string);
-  return patchTasks(
+  const r = await patchTasks(
     id,
     (tasks) => {
       const files = tasks[key]?.files;
@@ -156,6 +156,26 @@ export async function setTask(
     },
     { advance: state !== "pendente" },
   );
+  if (r.ok && key === "negociacao" && state !== "pendente") {
+    // A ficha em aberto acompanha a decisão da equipe; senão a família fica
+    // esperando um aceite que não vai acontecer.
+    const now = new Date().toISOString();
+    await createAdminClient()
+      .from("enrollment_negotiation" as never)
+      .update(
+        (state === "na"
+          ? { status: "cancelada", updated_at: now }
+          : {
+              status: "aceita",
+              accepted_manual: true,
+              accepted_at: now,
+              updated_at: now,
+            }) as never,
+      )
+      .eq("process_id", id)
+      .in("status", ["rascunho", "enviada"]);
+  }
+  return r;
 }
 
 /** Mover à mão: para qualquer etapa (as pendências ficam marcadas no card). */
