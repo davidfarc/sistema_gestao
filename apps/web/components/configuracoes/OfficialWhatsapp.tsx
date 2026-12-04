@@ -15,6 +15,7 @@ import {
   deleteTemplate,
   loadOfficial,
   setFamilyQueue,
+  setTemplateVariables,
   setUse,
   syncTemplates,
   testConnection,
@@ -178,7 +179,11 @@ export function OfficialWhatsapp() {
         ) : (
           <ul className="grid gap-2">
             {data.templates.map((t) => (
-              <TemplateItem key={t.id} t={t} onDeleted={reload} />
+              <TemplateItem
+                key={`${t.id}:${t.variables.join(",")}`}
+                t={t}
+                onDeleted={reload}
+              />
             ))}
           </ul>
         )}
@@ -201,6 +206,26 @@ function TemplateItem({
   onDeleted: () => void;
 }) {
   const [err, setErr] = useState<string | null>(null);
+  const [vars, setVars] = useState<(Source | "")[]>(() =>
+    Array.from(
+      { length: countVars(t.body) ?? 0 },
+      (_, i) => t.variables[i] ?? "",
+    ),
+  );
+  const [saved, setSaved] = useState(false);
+  async function pick(i: number, v: Source | "") {
+    const next = vars.map((x, j) => (j === i ? v : x));
+    setVars(next);
+    setSaved(false);
+    setErr(null);
+    if (next.some((x) => !x)) return; // salva quando todas estiverem escolhidas
+    const r = await setTemplateVariables(t.id, next as Source[]).catch(() => ({
+      ok: false as const,
+      error: "Não foi possível salvar.",
+    }));
+    if (r.ok) setSaved(true);
+    else setErr(r.error);
+  }
   async function remove() {
     if (
       !window.confirm(
@@ -247,6 +272,38 @@ function TemplateItem({
       </div>
       {err && <p className="text-sm text-red-700">{err}</p>}
       <p className="whitespace-pre-line text-sm text-neutral-800">{t.body}</p>
+      {vars.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-surface-low px-3 py-2 text-sm">
+          {vars.map((v, i) => (
+            <label key={i} className="inline-flex items-center gap-1.5">
+              <span className="font-mono font-semibold">{`{{${i + 1}}}`}</span>
+              <span className="text-secondary">vem de</span>
+              <select
+                value={v}
+                onChange={(e) => pick(i, e.target.value as Source | "")}
+                className={
+                  "rounded-md border bg-white px-2 py-1 " +
+                  (v ? "border-neutral-300" : "border-amber-500")
+                }
+              >
+                <option value="">escolha…</option>
+                {(Object.keys(SOURCES) as Source[]).map((s) => (
+                  <option key={s} value={s}>
+                    {SOURCES[s].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {vars.some((x) => !x) ? (
+            <span className="text-xs text-amber-800">
+              Escolha todas: sem isso o envio é recusado.
+            </span>
+          ) : (
+            saved && <span className="text-xs text-emerald-700">Salvo.</span>
+          )}
+        </div>
+      )}
       <p className="text-xs text-secondary">
         {t.category === "MARKETING" ? "Marketing" : "Utilidade"} · {t.language}
         {t.buttonText && ` · botão “${t.buttonText}”`}

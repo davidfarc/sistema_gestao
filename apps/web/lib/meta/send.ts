@@ -3,7 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { listMetaTemplates, metaConfigured, sendMetaTemplate } from "./graph";
-import { SOURCES, type Purpose, type Source } from "./purposes";
+import { countVars, SOURCES, type Purpose, type Source } from "./purposes";
 
 /**
  * Envio de um template da Meta para um uso do sistema. Confere se há template
@@ -24,11 +24,11 @@ export async function sendPurpose(input: {
   const db = createAdminClient();
   const { data: use } = await db
     .from("wa_template_use" as never)
-    .select("template:template_id(name, language, status, variables)")
+    .select("template:template_id(name, language, status, variables, body)")
     .eq("organization_id", input.organizationId)
     .eq("purpose", input.purpose)
     .maybeSingle();
-  const tpl = (use as unknown as { template: { name: string; language: string; status: string; variables: Source[] } | null } | null)?.template;
+  const tpl = (use as unknown as { template: { name: string; language: string; status: string; variables: Source[]; body: string } | null } | null)?.template;
   if (!tpl) return { ok: false, error: "Nenhum template escolhido para este envio (Configurações → WhatsApp oficial)." };
   if (tpl.status !== "APPROVED") {
     // Pode ter sido aprovado há pouco: confere na Meta antes de recusar.
@@ -45,6 +45,9 @@ export async function sendPurpose(input: {
     }
     if (tpl.status !== "APPROVED") return { ok: false, error: `O template "${tpl.name}" ainda não foi aprovado pela Meta (${tpl.status}).` };
   }
+
+  if ((tpl.variables ?? []).length !== (countVars(tpl.body ?? "") ?? -1))
+    return { ok: false, error: `Falta dizer de onde vem cada variável do template "${tpl.name}" (Configurações → WhatsApp oficial).` };
 
   const phone = input.phone.replace(/\D/g, "");
   const to = phone.length === 10 || phone.length === 11 ? `55${phone}` : phone;

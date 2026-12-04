@@ -148,6 +148,30 @@ export async function syncTemplates(): Promise<
   return { ok: true, count };
 }
 
+/** De onde vem cada variável ({{1}}, {{2}}…) do template na hora do envio. */
+export async function setTemplateVariables(
+  templateId: string,
+  variables: Source[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const actor = await requireActor("board:configure");
+  const db = createAdminClient();
+  const { data } = await db
+    .from("wa_template" as never)
+    .select("body")
+    .eq("id", templateId)
+    .eq("organization_id", actor.organizationId as string)
+    .maybeSingle();
+  const body = (data as { body: string } | null)?.body;
+  if (body == null) return { ok: false, error: "Template não encontrado." };
+  if (variables.length !== (countVars(body) ?? -1) || variables.some((v) => !SOURCES[v]))
+    return { ok: false, error: "Escolha de onde vem cada variável." };
+  const { error } = await db
+    .from("wa_template" as never)
+    .update({ variables, updated_at: new Date().toISOString() } as never)
+    .eq("id", templateId);
+  return error ? { ok: false, error: "Não foi possível salvar." } : { ok: true };
+}
+
 /** Fila de WhatsApp automático para a família (migration 0085). */
 export async function setFamilyQueue(
   enabled: boolean,
