@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { TURMAS } from "./form1";
 import { FORMS } from "./forms";
+import { schoolYears } from "./negotiation";
 import { logEdit } from "./log";
 import type { Answers } from "./schema";
 
@@ -146,7 +147,9 @@ export async function createFamily(input: {
   const actor = await requireEnrollmentActor();
   let label = input.label.trim();
   const family: Answers = {};
-  const child: Answers = { ano_letivo: input.student?.ano || "2027" };
+  const child: Answers = {
+    ano_letivo: input.student?.ano || schoolYears().preferred,
+  };
 
   if (input.appointmentId) {
     const a = await prisma.appointment.findUnique({
@@ -177,6 +180,7 @@ export async function createFamily(input: {
       .select("name, phone, email")
       .eq("id", input.guardianId)
       .eq("organization_id", actor.organizationId as string)
+      .is("archived_at", null)
       .maybeSingle();
     const g = data as { name: string; phone: string; email: string } | null;
     if (g) {

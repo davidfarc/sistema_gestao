@@ -2,19 +2,17 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { requireEnrollmentActor } from "./access";
+import { actorName, requireEnrollmentActor } from "./access";
 import {
   ALL_TASKS,
   factsOf,
   fichasReleased,
-  autoAdvance,
-  pendingBehind,
   STAGE_IDS,
-  STAGES,
   taskState,
   type TaskMap,
   type TaskState,
 } from "./process";
+import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
 
 /**
@@ -22,9 +20,8 @@ import type { Answers } from "./schema";
  * matrículas (Novos alunos ou Gestão de Vila) vê e mexe.
  */
 
-export interface ProcessCard {
+export interface ProcessDetail {
   id: string;
-  familyId: string;
   familyLabel: string;
   token: string;
   student: string;
@@ -32,13 +29,6 @@ export interface ProcessCard {
   contact: string;
   phone: string;
   stage: string;
-  submitted: Record<string, string>;
-  pending: string[];
-  docs: { done: number; total: number };
-  movedAt: string;
-}
-
-export interface ProcessDetail extends ProcessCard {
   tasks: Record<
     string,
     {
@@ -54,13 +44,10 @@ export interface ProcessDetail extends ProcessCard {
 
 interface Row {
   id: string;
-  family_id: string;
-  child_id: string;
   stage: string;
   tasks: TaskMap;
   drive_folder_id: string;
   turma?: string;
-  moved_at: string;
   enrollment_family: { label: string; token: string; data: Answers } | null;
   enrollment_child: {
     data: Record<string, Answers>;
@@ -69,41 +56,8 @@ interface Row {
 }
 
 const SELECT =
-  "id, family_id, child_id, stage, tasks, drive_folder_id, turma, moved_at, enrollment_family(label, token, data), enrollment_child(data, submitted)";
-const MISSING =
-  "O Quadro de Matrículas ainda não está ativo (falta aplicar a migration 0078).";
+  "id, stage, tasks, drive_folder_id, turma, enrollment_family(label, token, data), enrollment_child(data, submitted)";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-
-function toCard(r: Row): ProcessCard {
-  const fam = r.enrollment_family?.data ?? {};
-  const kid = r.enrollment_child?.data ?? {};
-  const f1 = kid.cadastro_matricula ?? {};
-  const f2 = kid.ficha_estudante ?? {};
-  const submitted = factsOf(r.enrollment_child?.submitted, f1.turma, r.turma);
-  const tasks = r.tasks ?? {};
-  const docs = STAGES.find((s) => s.id === "documentos")!.tasks;
-  return {
-    id: r.id,
-    familyId: r.family_id,
-    familyLabel: r.enrollment_family?.label ?? "",
-    token: r.enrollment_family?.token ?? "",
-    student:
-      str(f1.aluno_nome) || str(f2.aluno_nome) || "(aluno ainda sem nome)",
-    turma: str(f1.turma),
-    contact: str(fam.contato_nome) || str(fam.mae_nome) || str(fam.pai_nome),
-    phone: str(fam.fam_celular),
-    stage: STAGE_IDS.includes(r.stage) ? r.stage : "fichas",
-    submitted,
-    pending: pendingBehind(r.stage, tasks, submitted).map((t) => t.label),
-    docs: {
-      done: docs.filter(
-        (t) => taskState(t.key, tasks, submitted) !== "pendente",
-      ).length,
-      total: docs.length,
-    },
-    movedAt: r.moved_at,
-  };
-}
 
 async function load(id: string, org: string): Promise<Row | null> {
   const { data } = await createAdminClient()
@@ -143,8 +97,21 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
       })),
     };
   }
+  const fam = r.enrollment_family?.data ?? {};
+  const kid = r.enrollment_child?.data ?? {};
+  const f1 = kid.cadastro_matricula ?? {};
   return {
-    ...toCard(r),
+    id: r.id,
+    familyLabel: r.enrollment_family?.label ?? "",
+    token: r.enrollment_family?.token ?? "",
+    student:
+      str(f1.aluno_nome) ||
+      str(kid.ficha_estudante?.aluno_nome) ||
+      "(aluno ainda sem nome)",
+    turma: str(f1.turma) || r.turma || "",
+    contact: str(fam.contato_nome) || str(fam.mae_nome) || str(fam.pai_nome),
+    phone: str(fam.fam_celular),
+    stage: STAGE_IDS.includes(r.stage) ? r.stage : STAGE_IDS[0]!,
     tasks,
     folderUrl: r.drive_folder_id
       ? `https://drive.google.com/drive/folders/${r.drive_folder_id}`
@@ -156,16 +123,6 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
       auto: fichasReleased(r.tasks ?? {}) && !r.tasks?.fichas_liberadas,
     },
   };
-}
-
-async function editorName(userId: string): Promise<string> {
-  const { data } = await createAdminClient()
-    .from("app_user")
-    .select("name, email")
-    .eq("id", userId)
-    .maybeSingle();
-  const u = data as { name: string | null; email: string | null } | null;
-  return u?.name || u?.email || "equipe";
 }
 
 type R = { ok: true; stage: string } | { ok: false; error: string };
@@ -184,40 +141,21 @@ export async function setTask(
       ok: false,
       error: 'Esta tarefa não pode ficar como "não se aplica".',
     };
-  const r = await load(id, actor.organizationId as string);
-  if (!r) return { ok: false, error: "Card não encontrado." };
-  const tasks: TaskMap = { ...(r.tasks ?? {}) };
-  if (state === "pendente") delete tasks[key];
-  else
-    tasks[key] = {
-      ...tasks[key],
-      s: state,
-      at: new Date().toISOString(),
-      by: await editorName(actor.userId as string),
-    };
-  const stage =
-    state === "pendente"
-      ? r.stage
-      : autoAdvance(
-          r.stage,
-          tasks,
-          factsOf(
-            r.enrollment_child?.submitted,
-            r.enrollment_child?.data?.cadastro_matricula?.turma,
-            r.turma,
-          ),
-        );
-  const now = new Date().toISOString();
-  const { error } = await createAdminClient()
-    .from("enrollment_process" as never)
-    .update({
-      tasks,
-      stage,
-      updated_at: now,
-      ...(stage !== r.stage ? { moved_at: now } : {}),
-    } as never)
-    .eq("id", r.id);
-  return error ? { ok: false, error: error.message } : { ok: true, stage };
+  if (!(await load(id, actor.organizationId as string)))
+    return { ok: false, error: "Card não encontrado." };
+  const by = await actorName(actor.userId as string);
+  return patchTasks(
+    id,
+    (tasks) => {
+      const files = tasks[key]?.files;
+      if (state === "pendente") {
+        // Volta a pendente sem perder os arquivos já anexados.
+        if (files?.length) tasks[key] = { files };
+        else delete tasks[key];
+      } else tasks[key] = { files, s: state, at: new Date().toISOString(), by };
+    },
+    { advance: state !== "pendente" },
+  );
 }
 
 /** Mover à mão: para qualquer etapa (as pendências ficam marcadas no card). */
@@ -240,21 +178,14 @@ export async function releaseFichas(
   on: boolean,
 ): Promise<{ ok: boolean; error?: string }> {
   const actor = await requireEnrollmentActor();
-  const r = await load(id, actor.organizationId as string);
-  if (!r) return { ok: false, error: "Card não encontrado." };
-  const tasks: TaskMap = { ...(r.tasks ?? {}) };
-  if (on)
-    tasks.fichas_liberadas = {
-      s: "feito",
-      at: new Date().toISOString(),
-      by: await editorName(actor.userId as string),
-    };
-  else delete tasks.fichas_liberadas;
-  const { error } = await createAdminClient()
-    .from("enrollment_process" as never)
-    .update({ tasks, updated_at: new Date().toISOString() } as never)
-    .eq("id", r.id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  if (!(await load(id, actor.organizationId as string)))
+    return { ok: false, error: "Card não encontrado." };
+  const by = await actorName(actor.userId as string);
+  return patchTasks(id, (tasks) => {
+    if (on)
+      tasks.fichas_liberadas = { s: "feito", at: new Date().toISOString(), by };
+    else delete tasks.fichas_liberadas;
+  });
 }
 
 /** A matrícula ligada a este card do pipeline "Matrículas" (migration 0080), se houver e se a pessoa tiver acesso. */

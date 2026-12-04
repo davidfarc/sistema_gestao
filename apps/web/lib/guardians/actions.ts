@@ -200,20 +200,6 @@ async function duplicates(
   return { blocked: null, similar };
 }
 
-export async function checkGuardian(input: {
-  name: string;
-  cpf: string;
-  phone: string;
-}): Promise<DuplicateCheck> {
-  const actor = await internal();
-  return duplicates(
-    actor.organizationId as string,
-    input,
-    undefined,
-    isVila(actor),
-  );
-}
-
 /**
  * Cria um responsável. Bloqueia CPF ou celular repetido; com nome parecido,
  * só cria se `confirmNew` vier marcado (a pessoa confirmou que é outra).

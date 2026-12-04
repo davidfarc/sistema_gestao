@@ -155,7 +155,8 @@ export const ALL_TASKS = STAGES.flatMap((s) => s.tasks);
 export type TaskMap = Record<
   string,
   {
-    s: "feito" | "na";
+    /** Sem `s`: pendente (guarda só os arquivos já anexados). */
+    s?: "feito" | "na";
     at?: string;
     by?: string;
     files?: { id: string; name: string }[];
@@ -196,18 +197,6 @@ export function stageDone(
   );
 }
 
-/** Tarefas pendentes das etapas ANTES da atual (o card avançou sem elas). */
-export function pendingBehind(
-  stage: string,
-  tasks: TaskMap,
-  submitted: Record<string, string>,
-): TaskDef[] {
-  const i = STAGE_IDS.indexOf(stage);
-  return STAGES.slice(0, Math.max(0, i)).flatMap((s) =>
-    s.tasks.filter((t) => taskState(t.key, tasks, submitted) === "pendente"),
-  );
-}
-
 /**
  * Automação: a partir da etapa atual, enquanto ela estiver completa, vai para
  * a próxima. Nunca volta. Devolve a etapa final (igual à atual = não mexe).
@@ -228,5 +217,5 @@ export function autoAdvance(
  * ou "não se aplica"), ou a equipe liberou sem esperar (para não travar).
  */
 export function fichasReleased(tasks: TaskMap): boolean {
-  return Boolean(tasks.fichas_liberadas) || DOCS.every((d) => tasks[d.key]);
+  return Boolean(tasks.fichas_liberadas) || DOCS.every((d) => tasks[d.key]?.s);
 }

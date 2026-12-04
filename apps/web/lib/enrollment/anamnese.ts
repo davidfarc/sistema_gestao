@@ -2,14 +2,15 @@ import "server-only";
 
 import { after } from "next/server";
 
-import { bookSlot } from "@/lib/anamnese/booking";
+import { BookingError, bookSlot } from "@/lib/anamnese/booking";
 import { syncAppointmentNow } from "@/lib/anamnese/calendar-sync";
 import { prisma } from "@/lib/anamnese/db";
 import { processNotifications } from "@/lib/anamnese/notifications";
 import { normPhone, similarName } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { autoAdvance, factsOf, type TaskMap } from "./process";
+import { type TaskMap } from "./process";
+import { patchTasks } from "./process-auto";
 
 /**
  * Anamnese ligada à matrícula (migration 0081): o processo guarda o id do
@@ -48,8 +49,8 @@ const PROC =
   "id, organization_id, stage, tasks, turma, appointment_id, family_id, child_id, enrollment_family(label, data), enrollment_child(data, submitted)";
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-/** Turma da ficha → segmento da anamnese (Infantil, Fundamental I, Fundamental II e Médio). */
-export function segmentSlugForTurma(turma: string): string {
+/** Turma da ficha → segmento da anamnese (Infantil, Fundamental I ou Fundamental II, que inclui o antigo Médio). */
+function segmentSlugForTurma(turma: string): string {
   const m = /^Junior\s*(\d+)/.exec(turma);
   if (!m) return "educacao-infantil";
   return Number(m[1]) <= 5 ? "fundamental-1" : "fundamental-2";
@@ -107,60 +108,47 @@ export function turmaOf(p: ProcRow): string {
   );
 }
 
-/** Grava tarefas/ligação e deixa o card andar sozinho (nunca volta). */
-async function save(
-  p: ProcRow,
-  tasks: TaskMap,
-  appointmentId: string | null,
-): Promise<void> {
-  const facts = factsOf(
-    p.enrollment_child?.submitted,
-    p.enrollment_child?.data?.cadastro_matricula?.turma,
-    p.turma,
-  );
-  const stage = autoAdvance(p.stage, tasks, facts);
-  const now = new Date().toISOString();
-  const patch: Record<string, unknown> = {
-    tasks,
-    appointment_id: appointmentId,
-    updated_at: now,
-  };
-  if (stage !== p.stage) Object.assign(patch, { stage, moved_at: now });
-  await createAdminClient()
-    .from("enrollment_process" as never)
-    .update(patch as never)
-    .eq("id", p.id);
-}
+const realizada = { s: "feito" as const, by: "Central de Anamneses" };
 
+/** Liga o agendamento à matrícula. Devolve uma mensagem se não deu (já tem outra). */
 export async function linkAppointment(
   p: ProcRow,
   appointmentId: string,
   by: string,
-): Promise<void> {
+): Promise<string | null> {
   const a = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     select: { status: true },
   });
-  const now = new Date().toISOString();
-  const tasks: TaskMap = { ...(p.tasks ?? {}) };
-  tasks.anamnese_agendada = { s: "feito", at: now, by };
-  if (a?.status === "COMPLETED")
-    tasks.anamnese_realizada = {
-      s: "feito",
-      at: now,
-      by: "Central de Anamneses",
-    };
-  await save(p, tasks, appointmentId);
+  const r = await patchTasks(
+    p.id,
+    (tasks, cur) => {
+      if (cur.appointment_id && cur.appointment_id !== appointmentId)
+        return "Esta matrícula já tem outra anamnese ligada.";
+      const now = new Date().toISOString();
+      tasks.anamnese_agendada = { s: "feito", at: now, by };
+      if (a?.status === "COMPLETED")
+        tasks.anamnese_realizada = { ...realizada, at: now };
+      return { appointment_id: appointmentId };
+    },
+    { advance: true },
+  );
+  if (!r.ok) return r.error;
+  return null;
 }
 
 export async function unlinkAppointment(p: ProcRow): Promise<void> {
-  const tasks: TaskMap = { ...(p.tasks ?? {}) };
-  delete tasks.anamnese_agendada;
-  delete tasks.anamnese_realizada;
-  await save(p, tasks, null);
+  await patchTasks(p.id, (tasks) => {
+    delete tasks.anamnese_agendada;
+    delete tasks.anamnese_realizada;
+    return { appointment_id: null };
+  });
 }
 
-/** Chamado pela Central de Anamneses quando um agendamento muda (cancelado, realizado…). */
+/**
+ * Chamado pela Central de Anamneses quando um agendamento muda. Cancelada ou
+ * falta da família: desliga (a família pode marcar de novo). Realizada: marca.
+ */
 export async function syncFromAppointment(
   appointmentId: string,
 ): Promise<void> {
@@ -171,21 +159,24 @@ export async function syncFromAppointment(
       where: { id: appointmentId },
       select: { status: true },
     });
-    if (!a || a.status === "CANCELLED") return unlinkAppointment(p);
-    const tasks: TaskMap = { ...(p.tasks ?? {}) };
-    const now = new Date().toISOString();
-    if (a.status === "COMPLETED" && !tasks.anamnese_realizada)
-      tasks.anamnese_realizada = {
-        s: "feito",
-        at: now,
-        by: "Central de Anamneses",
-      };
-    if (
-      a.status !== "COMPLETED" &&
-      tasks.anamnese_realizada?.by === "Central de Anamneses"
-    )
-      delete tasks.anamnese_realizada;
-    await save(p, tasks, appointmentId);
+    if (!a || a.status === "CANCELLED" || a.status === "NO_SHOW")
+      return unlinkAppointment(p);
+    await patchTasks(
+      p.id,
+      (tasks) => {
+        if (a.status === "COMPLETED" && !tasks.anamnese_realizada)
+          tasks.anamnese_realizada = {
+            ...realizada,
+            at: new Date().toISOString(),
+          };
+        if (
+          a.status !== "COMPLETED" &&
+          tasks.anamnese_realizada?.by === realizada.by
+        )
+          delete tasks.anamnese_realizada;
+      },
+      { advance: true },
+    );
   } catch (e) {
     console.error("anamnese→matrícula:", e instanceof Error ? e.message : e);
   }
@@ -222,7 +213,7 @@ export async function bookForProcess(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (p.appointment_id) {
     const cur = await appointmentInfo(p.appointment_id);
-    if (cur && cur.status !== "CANCELLED")
+    if (cur && cur.status !== "CANCELLED" && cur.status !== "NO_SHOW")
       return { ok: false, error: "Esta matrícula já tem anamnese marcada." };
   }
   const turma = turmaOf(p);
@@ -246,7 +237,7 @@ export async function bookForProcess(
       byStaff: opts.byStaff,
       consentIp: opts.ip ?? null,
     });
-    await linkAppointment(p, appt.id, opts.by);
+    const linkError = await linkAppointment(p, appt.id, opts.by);
     after(async () => {
       try {
         await syncAppointmentNow(appt.id);
@@ -255,14 +246,20 @@ export async function bookForProcess(
         console.error("[matricula:anamnese:after]", e);
       }
     });
+    if (linkError)
+      return {
+        ok: false,
+        error: `O horário foi reservado, mas não ficou ligado à matrícula (${linkError}) Confira em Novos alunos → Agendamentos.`,
+      };
     return { ok: true };
   } catch (e) {
+    if (!(e instanceof BookingError)) console.error("anamnese: agendar", e);
     return {
       ok: false,
       error:
-        e instanceof Error && e.message
+        e instanceof BookingError
           ? e.message
-          : "Não foi possível agendar.",
+          : "Não foi possível agendar. Tente de novo.",
     };
   }
 }

@@ -129,11 +129,10 @@ export function parseMoney(raw: string): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
 }
 
-export function maskCpf(cpf: string): string {
+/** CPF parcial (padrão LGPD): a ficha circula por link e e-mail. */
+function maskCpf(cpf: string): string {
   const d = cpf.replace(/\D/g, "");
-  return d.length === 11
-    ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
-    : cpf;
+  return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "";
 }
 
 /** Linhas de resumo (Ficha 1, card e e-mail). */
@@ -167,7 +166,7 @@ export function negotiationSummary(d: NegotiationData): string[] {
   return lines;
 }
 
-const esc = (s: unknown) =>
+export const esc = (s: unknown) =>
   String(s ?? "").replace(
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,

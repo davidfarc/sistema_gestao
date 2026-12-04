@@ -3,7 +3,7 @@
 import { publicDates, publicSlots } from "@/lib/anamnese/public-availability";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { requireEnrollmentActor } from "./access";
+import { actorName, requireEnrollmentActor } from "./access";
 import {
   appointmentInfo,
   bookForProcess,
@@ -16,20 +16,11 @@ import {
   type AnamneseInfo,
   type ProcRow,
 } from "./anamnese";
+import { patchTasks } from "./process-auto";
 
 /** Anamnese no card da matrícula (lado da equipe). */
 
 type R = { ok: true } | { ok: false; error: string };
-
-async function who(userId: string): Promise<string> {
-  const { data } = await createAdminClient()
-    .from("app_user")
-    .select("name, email")
-    .eq("id", userId)
-    .maybeSingle();
-  const u = data as { name: string | null; email: string | null } | null;
-  return u?.name || u?.email || "equipe";
-}
 
 async function mine(
   processId: string,
@@ -56,7 +47,11 @@ export async function processAnamnese(
   const appointment = await appointmentInfo(m.p.appointment_id);
   return {
     appointment:
-      appointment && appointment.status !== "CANCELLED" ? appointment : null,
+      appointment &&
+      appointment.status !== "CANCELLED" &&
+      appointment.status !== "NO_SHOW"
+        ? appointment
+        : null,
     segment: await segmentForTurma(turmaOf(m.p)),
     released: Boolean(m.p.tasks?.anamnese_liberada),
     familyMayBook: familyMayBook(m.p.tasks ?? {}),
@@ -88,7 +83,7 @@ export async function staffBookAnamnese(
   if (!m) return { ok: false, error: "Matrícula não encontrada." };
   return bookForProcess(m.p, slotId, {
     byStaff: true,
-    by: await who(m.userId),
+    by: await actorName(m.userId),
   });
 }
 
@@ -113,8 +108,12 @@ export async function linkExistingAnamnese(
       ok: false,
       error: "Esta anamnese já está ligada a outra matrícula.",
     };
-  await linkAppointment(m.p, appointmentId, await who(m.userId));
-  return { ok: true };
+  const error = await linkAppointment(
+    m.p,
+    appointmentId,
+    await actorName(m.userId),
+  );
+  return error ? { ok: false, error } : { ok: true };
 }
 
 export async function unlinkAnamnese(processId: string): Promise<R> {
@@ -131,17 +130,15 @@ export async function setAnamneseReleased(
 ): Promise<R> {
   const m = await mine(processId);
   if (!m) return { ok: false, error: "Matrícula não encontrada." };
-  const tasks = { ...(m.p.tasks ?? {}) };
-  if (on)
-    tasks.anamnese_liberada = {
-      s: "feito",
-      at: new Date().toISOString(),
-      by: await who(m.userId),
-    };
-  else delete tasks.anamnese_liberada;
-  const { error } = await createAdminClient()
-    .from("enrollment_process" as never)
-    .update({ tasks, updated_at: new Date().toISOString() } as never)
-    .eq("id", m.p.id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  const by = await actorName(m.userId);
+  const r = await patchTasks(m.p.id, (tasks) => {
+    if (on)
+      tasks.anamnese_liberada = {
+        s: "feito",
+        at: new Date().toISOString(),
+        by,
+      };
+    else delete tasks.anamnese_liberada;
+  });
+  return r.ok ? { ok: true } : r;
 }

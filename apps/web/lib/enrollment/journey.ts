@@ -17,6 +17,8 @@ export interface JourneyDoc {
   hint?: string;
   familyNA: boolean;
   state: "pendente" | "feito" | "na";
+  /** Marcado pela própria família (só assim ela pode desfazer). */
+  byFamily: boolean;
   files: string[];
 }
 export interface JourneyAnamnese {
@@ -28,41 +30,31 @@ export interface Journey {
   negotiation: { status: string; token: string | null } | null;
   docs: JourneyDoc[];
   released: boolean;
-  /** Ausente sem a migration 0081 (a etapa não aparece). */
-  anamnese?: JourneyAnamnese;
+  anamnese: JourneyAnamnese;
 }
 
 interface Row {
   child_id: string;
   tasks: TaskMap;
-  appointment_id?: string | null;
+  appointment_id: string | null;
   enrollment_negotiation: { status: string; token: string | null }[] | null;
 }
 
-/** Sem a migration 0078/0079, devolve vazio (nada fica travado). */
+/** Caminho da família por filho (negociação, documentos, fichas, anamnese). */
 export async function journeys(
   childIds: string[],
 ): Promise<Map<string, Journey>> {
   const out = new Map<string, Journey>();
   if (!childIds.length) return out;
   const db = createAdminClient();
-  let rows: Row[] | null = null;
-  // Do banco mais novo para o mais antigo (0081 → 0079 → 0078).
-  for (const cols of [
-    "child_id, tasks, appointment_id, enrollment_negotiation(status, token)",
-    "child_id, tasks, enrollment_negotiation(status, token)",
-    "child_id, tasks",
-  ]) {
-    const r = await db
-      .from("enrollment_process" as never)
-      .select(cols)
-      .in("child_id", childIds);
-    if (!r.error) {
-      rows = (r.data ?? []) as unknown as Row[];
-      break;
-    }
-  }
-  if (!rows) return out;
+  const { data, error } = await db
+    .from("enrollment_process" as never)
+    .select(
+      "child_id, tasks, appointment_id, enrollment_negotiation(status, token)",
+    )
+    .in("child_id", childIds);
+  if (error) return out;
+  const rows = (data ?? []) as unknown as Row[];
 
   for (const r of rows) {
     const tasks = r.tasks ?? {};
@@ -85,13 +77,11 @@ export async function journeys(
         hint: d.hint,
         familyNA: Boolean(d.familyNA),
         state: tasks[d.key]?.s ?? "pendente",
+        byFamily: tasks[d.key]?.by === "família",
         files: (tasks[d.key]?.files ?? []).map((f) => f.name),
       })),
       released: fichasReleased(tasks),
-      anamnese:
-        r.appointment_id === undefined
-          ? undefined
-          : await anamneseOf(r.appointment_id, tasks),
+      anamnese: await anamneseOf(r.appointment_id, tasks),
     });
   }
   return out;
@@ -106,7 +96,7 @@ async function anamneseOf(
   tasks: TaskMap,
 ): Promise<JourneyAnamnese> {
   const a = await appointmentInfo(appointmentId);
-  if (a && a.status !== "CANCELLED")
+  if (a && a.status !== "CANCELLED" && a.status !== "NO_SHOW")
     return {
       state: a.status === "COMPLETED" ? "done" : "booked",
       startsAt: a.startsAt,

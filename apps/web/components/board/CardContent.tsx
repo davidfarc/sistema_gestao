@@ -205,7 +205,7 @@ export function CardContent({
             <DemandPanel cardId={data.id} />
           </div>
           <div className="mb-6 empty:hidden">
-            <EnrollmentSlot cardId={data.id} onChanged={onChanged} />
+            <EnrollmentSlot cardId={data.id} boardId={data.boardId} onChanged={onChanged} />
           </div>
 
           <Section title="Descrição">

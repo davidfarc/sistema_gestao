@@ -16,6 +16,7 @@ import { SubmitButton } from "@/components/anamnese/submit-button";
 import { FilterBar } from "@/components/anamnese/filter-bar";
 import { AppointmentStatusBadge, SyncBadge } from "@/components/anamnese/status-badges";
 import { requireActor } from "@/lib/actor";
+import { canManageEnrollment } from "@/lib/enrollment/access";
 import { openProcessesForBooking } from "@/lib/enrollment/anamnese";
 import {
   cancelAppointmentAction, createAppointmentByStaffAction, rescheduleAppointmentAction, retrySyncAction, updateAppointmentAction,
@@ -60,7 +61,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   // Matrículas abertas sem anamnese: escolher uma preenche os dados pela ficha.
   const enrollments = staff
     ? await requireActor()
-        .then((a) => openProcessesForBooking(a.organizationId as string))
+        .then((a) => (canManageEnrollment(a) ? openProcessesForBooking(a.organizationId as string) : []))
         .catch(() => [])
     : [];
 

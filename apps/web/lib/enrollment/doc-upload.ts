@@ -4,7 +4,8 @@ import { driveConfigured, uploadFile } from "@/lib/drive/google";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { driveName, ensureStudentFolder } from "./drive-folder";
-import { ALL_TASKS, autoAdvance, factsOf, type TaskMap } from "./process";
+import { ALL_TASKS } from "./process";
+import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
 
 const TYPES: Record<string, string> = {
@@ -66,7 +67,7 @@ export async function storeEnrollmentDoc(input: {
   let q = db
     .from("enrollment_process" as never)
     .select(
-      "id, stage, tasks, drive_folder_id, turma, enrollment_child(data, submitted), enrollment_family(label)",
+      "id, drive_folder_id, turma, enrollment_child(data), enrollment_family(label)",
     );
   q =
     "childId" in input.where
@@ -77,14 +78,9 @@ export async function storeEnrollmentDoc(input: {
   const { data } = await q.maybeSingle();
   const p = data as unknown as {
     id: string;
-    stage: string;
-    tasks: TaskMap;
     drive_folder_id: string;
     turma: string;
-    enrollment_child: {
-      data: Record<string, Answers>;
-      submitted: Record<string, string>;
-    } | null;
+    enrollment_child: { data: Record<string, Answers> } | null;
     enrollment_family: { label: string } | null;
   } | null;
   if (!p) return { ok: false, error: "Card não encontrado.", status: 404 };
@@ -110,35 +106,26 @@ export async function storeEnrollmentDoc(input: {
       folder,
     );
 
-    // Relê as tarefas (dois envios ao mesmo tempo não se apagam).
-    const { data: fresh } = await db
-      .from("enrollment_process" as never)
-      .select("stage, tasks")
-      .eq("id", p.id)
-      .single();
-    const cur = (fresh as { stage: string; tasks: TaskMap } | null) ?? p;
-    const tasks: TaskMap = { ...(cur.tasks ?? {}) };
     const now = new Date().toISOString();
-    tasks[input.key] = {
-      s: "feito",
-      at: now,
-      by: input.by,
-      files: [...(tasks[input.key]?.files ?? []), { id: fileId, name }],
-    };
-    const stage = autoAdvance(
-      cur.stage,
-      tasks,
-      factsOf(p.enrollment_child?.submitted, turma),
+    const r = await patchTasks(
+      p.id,
+      (tasks) => {
+        tasks[input.key] = {
+          s: "feito",
+          at: now,
+          by: input.by,
+          files: [...(tasks[input.key]?.files ?? []), { id: fileId, name }],
+        };
+      },
+      { advance: true },
     );
-    await db
-      .from("enrollment_process" as never)
-      .update({
-        tasks,
-        stage,
-        updated_at: now,
-        ...(stage !== cur.stage ? { moved_at: now } : {}),
-      } as never)
-      .eq("id", p.id);
+    if (!r.ok)
+      return {
+        ok: false,
+        error: `O arquivo foi para o Drive, mas o card não foi atualizado: ${r.error}`,
+        status: 409,
+      };
+    const stage = r.stage;
     if (input.key === "negociacao") {
       // Ficha de negociação assinada à mão: a negociação em aberto vale como aceita.
       await db
@@ -155,10 +142,10 @@ export async function storeEnrollmentDoc(input: {
     }
     return { ok: true, stage, folder };
   } catch (e) {
+    console.error("matrícula: documento", e instanceof Error ? e.message : e);
     return {
       ok: false,
-      error:
-        e instanceof Error ? e.message : "Não foi possível enviar ao Drive.",
+      error: "Não foi possível enviar ao Drive. Tente de novo.",
       status: 502,
     };
   }

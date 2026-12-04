@@ -6,8 +6,9 @@ import { sendMail } from "@/lib/anamnese/mail";
 import { driveConfigured } from "@/lib/drive/google";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { requireEnrollmentActor } from "./access";
+import { actorName, requireEnrollmentActor } from "./access";
 import {
+  esc,
   EMPTY_NEGOTIATION,
   negotiationSummary,
   negotiationTerms,
@@ -15,6 +16,7 @@ import {
   type NegotiationData,
 } from "./negotiation";
 import { appUrl, savePdf, stamp, type NegotiationRow } from "./negotiation-pdf";
+import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
 
 /**
@@ -182,6 +184,21 @@ function cleanData(d: NegotiationData): NegotiationData {
   };
 }
 
+/** Mesmo conteúdo (o banco pode devolver as chaves em outra ordem). */
+function sameData(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(norm)
+      : v && typeof v === "object"
+        ? Object.fromEntries(
+            Object.keys(v as object)
+              .sort()
+              .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+
 /**
  * Salva a ficha. Rascunho: atualiza. Já enviada ou aceita: vira uma VERSÃO
  * NOVA (a anterior fica cancelada no histórico) e precisa de novo aceite.
@@ -224,13 +241,10 @@ export async function saveNegotiation(
   const rows = (data ?? []) as unknown as NegotiationRow[];
   const live = rows.find((r) => r.status !== "cancelada");
   const now = new Date().toISOString();
-  const { data: u } = await db
-    .from("app_user")
-    .select("name, email")
-    .eq("id", actor.userId as string)
-    .maybeSingle();
-  const who =
-    (u as { name: string | null; email: string | null } | null) ?? null;
+  // Nada mudou: não cria versão nova (nem pede novo aceite).
+  if (live && live.status !== "rascunho" && sameData(live.data, d))
+    return { ok: true, newVersion: false };
+  const who = await actorName(actor.userId as string);
 
   await db
     .from("enrollment_process" as never)
@@ -255,20 +269,12 @@ export async function saveNegotiation(
       .from("enrollment_negotiation" as never)
       .update({ status: "cancelada", updated_at: now } as never)
       .eq("id", live.id);
-    // Card volta a esperar o aceite da versão nova.
-    const { data: pr } = await db
-      .from("enrollment_process" as never)
-      .select("tasks")
-      .eq("id", processId)
-      .single();
-    const tasks = {
-      ...((pr as { tasks: Record<string, unknown> } | null)?.tasks ?? {}),
-    };
-    delete tasks.negociacao;
-    await db
-      .from("enrollment_process" as never)
-      .update({ tasks } as never)
-      .eq("id", processId);
+    // Card volta a esperar o aceite da versão nova (os arquivos ficam).
+    await patchTasks(processId, (tasks) => {
+      const files = tasks.negociacao?.files;
+      if (files?.length) tasks.negociacao = { files };
+      else delete tasks.negociacao;
+    });
   }
   const { error: e } = await db.from("enrollment_negotiation" as never).insert({
     organization_id: org,
@@ -278,7 +284,7 @@ export async function saveNegotiation(
     data: d,
     terms: negotiationTerms(d.ano),
     created_by: actor.userId,
-    created_by_name: who?.name || who?.email || "",
+    created_by_name: who === "equipe" ? "" : who,
   } as never);
   return e
     ? { ok: false, error: e.message }
@@ -334,15 +340,12 @@ export async function sendNegotiation(
   let emailed = "";
   if (n.data.resp_email) {
     const resumo = negotiationSummary(n.data)
-      .map(
-        (l) =>
-          `<li>${l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</li>`,
-      )
+      .map((l) => `<li>${esc(l)}</li>`)
       .join("");
     await sendMail(
       n.data.resp_email,
       `Ficha de negociação · ${n.data.aluno} · Matrícula ${n.data.ano}`,
-      `<p>Olá, ${n.data.resp_nome.split(" ")[0]}!</p><p>Segue a ficha de negociação da matrícula de <strong>${n.data.aluno}</strong> (${n.data.turma}) na Escola Eccoprime:</p><ul>${resumo}</ul><p>Para confirmar, abra o link abaixo, leia os termos e dê o seu aceite:</p><p><a href="${link}">${link}</a></p><p>Depois do aceite, você recebe uma cópia em PDF.</p><p>Escola Eccoprime</p>`,
+      `<p>Olá, ${esc(n.data.resp_nome.split(" ")[0])}!</p><p>Segue a ficha de negociação da matrícula de <strong>${esc(n.data.aluno)}</strong> (${esc(n.data.turma)}) na Escola Eccoprime:</p><ul>${resumo}</ul><p>Para confirmar, abra o link abaixo, leia os termos e dê o seu aceite:</p><p><a href="${link}">${link}</a></p><p>Depois do aceite, você recebe uma cópia em PDF.</p><p>Escola Eccoprime</p>`,
     )
       .then(() => (emailed = n.data.resp_email))
       .catch((e) =>

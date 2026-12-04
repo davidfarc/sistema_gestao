@@ -3,7 +3,8 @@
 import { normPhone } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { requireEnrollmentActor } from "./access";
+import { actorName, requireEnrollmentActor } from "./access";
+import { linkAppointment, loadProc } from "./anamnese";
 import { TURMAS } from "./form1";
 import { logEdit } from "./log";
 import { createFamily } from "./staff";
@@ -102,6 +103,18 @@ export async function startEnrollment(input: {
     };
 
   const db = createAdminClient();
+  if (input.appointmentId) {
+    const { data: taken } = await db
+      .from("enrollment_process" as never)
+      .select("id")
+      .eq("appointment_id", input.appointmentId)
+      .maybeSingle();
+    if (taken)
+      return {
+        ok: false,
+        error: "Esta anamnese já está ligada a outra matrícula.",
+      };
+  }
   let familyId = input.familyId ?? "";
   let childId = "";
 
@@ -161,27 +174,25 @@ export async function startEnrollment(input: {
   }
 
   // O processo (e o card) nascem por gatilho com o aluno (migrations 0078/0080).
-  const patch: Record<string, unknown> = { turma: input.turma };
-  if (input.appointmentId) patch.appointment_id = input.appointmentId;
-  let { data: proc } = await db
+  const { data: proc } = await db
     .from("enrollment_process" as never)
-    .update(patch as never)
+    .update({ turma: input.turma } as never)
     .eq("child_id", childId)
-    .select("card_id")
+    .select("id, card_id")
     .maybeSingle();
-  if (!proc && patch.appointment_id) {
-    // Banco ainda sem a migration 0081: grava o resto.
-    delete patch.appointment_id;
-    ({ data: proc } = await db
-      .from("enrollment_process" as never)
-      .update(patch as never)
-      .eq("child_id", childId)
-      .select("card_id")
-      .maybeSingle());
+  const pr = proc as { id: string; card_id: string | null } | null;
+  if (pr && input.appointmentId) {
+    const p = await loadProc({ id: pr.id });
+    if (p)
+      await linkAppointment(
+        p,
+        input.appointmentId,
+        await actorName(actor.userId as string),
+      );
   }
   return {
     ok: true,
     familyId,
-    cardId: (proc as { card_id: string | null } | null)?.card_id ?? null,
+    cardId: pr?.card_id ?? null,
   };
 }

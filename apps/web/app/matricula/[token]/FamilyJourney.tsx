@@ -257,14 +257,16 @@ export function FamilyJourney({
                       {d.state === "na" ? (
                         <span className="text-xs text-neutral-600">
                           {t.naDone}{" "}
-                          <button
-                            type="button"
-                            disabled={busy !== null}
-                            onClick={() => na(d.key, false)}
-                            className="font-semibold text-primary underline"
-                          >
-                            {t.undoNa}
-                          </button>
+                          {d.byFamily && (
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => na(d.key, false)}
+                              className="font-semibold text-primary underline"
+                            >
+                              {t.undoNa}
+                            </button>
+                          )}
                         </span>
                       ) : (
                         <span className="flex flex-wrap items-center gap-2">

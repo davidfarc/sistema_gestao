@@ -21,8 +21,8 @@ import {
 } from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
-import { advanceAfterSubmit } from "./process-auto";
-import { DOCS, type TaskMap } from "./process";
+import { advanceAfterSubmit, patchTasks } from "./process-auto";
+import { DOCS } from "./process";
 import { changedFields, currentEditor, logEdit } from "./log";
 import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
 
@@ -33,7 +33,6 @@ import { cleanAnswers, sectionErrors, type Answers, type Lang } from "./schema";
  */
 
 const TOKEN = /^[0-9a-f]{64}$/;
-const MAX_CHILDREN = 6;
 
 export interface FamilyView {
   label: string;
@@ -232,45 +231,6 @@ export async function saveChild(
   return { ok: true };
 }
 
-/** Mais um filho na mesma família: só a parte da criança começa em branco. */
-export async function addChild(
-  token: string,
-): Promise<Result<{ id: string; journey?: Journey }>> {
-  const f = await family(token);
-  if (!f) return { ok: false, error: "Link inválido ou vencido." };
-  const db = createAdminClient();
-  const { count } = await db
-    .from("enrollment_child" as never)
-    .select("id", { count: "exact", head: true })
-    .eq("family_id", f.id);
-  if ((count ?? 0) >= MAX_CHILDREN)
-    return {
-      ok: false,
-      error: "Limite de filhos nesta ficha. Fale com a secretaria.",
-    };
-  const { data, error } = await db
-    .from("enrollment_child" as never)
-    .insert({
-      organization_id: f.organization_id,
-      family_id: f.id,
-      position: count ?? 0,
-    } as never)
-    .select("id")
-    .single();
-  if (error || !data)
-    return { ok: false, error: "Não foi possível adicionar. Tente de novo." };
-  const id = (data as { id: string }).id;
-  await logEdit({
-    organizationId: f.organization_id,
-    familyId: f.id,
-    childId: id,
-    formId: "cadastro_matricula",
-    action: "novo_filho",
-    editor: await currentEditor(),
-  });
-  return { ok: true, id, journey: (await journeys([id])).get(id) };
-}
-
 const DOC_TYPES: Record<string, string> = {
   "application/pdf": "pdf",
   "image/png": "png",
@@ -448,24 +408,28 @@ export async function setFamilyDocNA(
   const def = DOCS.find((d) => d.key === key);
   if (!def?.familyNA)
     return { ok: false, error: "Este documento é obrigatório." };
-  const db = createAdminClient();
-  const { data } = await db
+  const { data } = await createAdminClient()
     .from("enrollment_process" as never)
-    .select("id, tasks")
+    .select("id")
     .eq("child_id", c.id)
     .maybeSingle();
-  const p = data as { id: string; tasks: TaskMap } | null;
+  const p = data as { id: string } | null;
   if (!p) return { ok: false, error: "Não foi possível salvar." };
-  const tasks: TaskMap = { ...(p.tasks ?? {}) };
-  if (tasks[key]?.files?.length)
-    return { ok: false, error: "Este documento já foi enviado." };
-  if (na) tasks[key] = { s: "na", at: new Date().toISOString(), by: "família" };
-  else delete tasks[key];
-  const { error } = await db
-    .from("enrollment_process" as never)
-    .update({ tasks, updated_at: new Date().toISOString() } as never)
-    .eq("id", p.id);
-  if (error) return { ok: false, error: "Não foi possível salvar." };
+  // A família só mexe no que ela mesma marcou (a decisão da equipe fica).
+  const r = await patchTasks(
+    p.id,
+    (tasks) => {
+      const cur = tasks[key];
+      if (cur?.files?.length) return "Este documento já foi enviado.";
+      if (cur?.s && cur.by !== "família")
+        return "A escola já registrou este documento.";
+      if (na)
+        tasks[key] = { s: "na", at: new Date().toISOString(), by: "família" };
+      else delete tasks[key];
+    },
+    { advance: true },
+  );
+  if (!r.ok) return r;
   return { ok: true, journey: (await journeys([c.id])).get(c.id) ?? null };
 }
 

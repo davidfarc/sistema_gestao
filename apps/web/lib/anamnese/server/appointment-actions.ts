@@ -13,6 +13,8 @@ import { getSettings } from "@/lib/anamnese/settings";
 import { retryEvent, syncAppointmentNow } from "@/lib/anamnese/calendar-sync";
 import { processNotifications } from "@/lib/anamnese/notifications";
 import { emailSchema, idSchema, nameSchema, optionalClassSchema, phoneSchema } from "@/lib/anamnese/validation";
+import { requireActor } from "@/lib/actor";
+import { canManageEnrollment } from "@/lib/enrollment/access";
 import { bookingContact, linkAppointment, loadProc, syncFromAppointment, turmaOf } from "@/lib/enrollment/anamnese";
 
 function refresh() {
@@ -106,7 +108,11 @@ export async function createAppointmentByStaffAction(_p: ActionState, fd: FormDa
     // e a anamnese entra no card dela.
     const processId = str(fd, "processId");
     const p = processId ? await loadProc({ id: processId }).catch(() => null) : null;
-    if (processId && !p) throw new ActionError("Matrícula não encontrada.");
+    if (processId) {
+      const actor = await requireActor().catch(() => null);
+      if (!p || !canManageEnrollment(actor) || p.organization_id !== actor?.organizationId)
+        throw new ActionError("Matrícula não encontrada.");
+    }
     if (p?.appointment_id) throw new ActionError("Esta matrícula já tem anamnese ligada. Veja no card da matrícula.");
     const fromFicha = p ? { ...bookingContact(p), studentClass: turmaOf(p) } : null;
     const pick = (k: "guardianName" | "studentName" | "studentClass" | "phone" | "email") => str(fd, k) || fromFicha?.[k] || "";
@@ -116,10 +122,10 @@ export async function createAppointmentByStaffAction(_p: ActionState, fd: FormDa
     });
     const appt = await bookSlot({ slotId, segmentId: slot.segmentId, ...d, byStaff: true });
     await audit({ userId: me.id, action: "APPOINTMENT_CREATED_BY_STAFF", entityType: "Appointment", entityId: appt.id, details: { code: appt.code } });
-    if (p) await linkAppointment(p, appt.id, me.name || "equipe");
+    const linkError = p ? await linkAppointment(p, appt.id, me.name || "equipe") : null;
     background(appt.id);
-    await syncFromAppointment(appt.id); // card da matrícula ligado a esta anamnese
     refresh();
+    if (linkError) return { ok: true, message: `Agendamento criado: ${appt.code}. Não ficou ligado à matrícula: ${linkError}` };
     return { ok: true, message: `Agendamento criado: ${appt.code}.` };
   });
 }
