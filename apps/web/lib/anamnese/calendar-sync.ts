@@ -11,8 +11,9 @@ type Full = Appointment & { psychologist: Psychologist; segment: SchoolSegment }
 /** Somente dados administrativos necessários — nenhum dado clínico vai para a agenda. */
 export function buildEventBody(a: Full): EventBody {
   return {
-    summary: `Anamnese – ${a.segment.name}`,
+    summary: `${a.kind === "DEVOLUTIVA" ? "Devolutiva (online)" : "Anamnese"} – ${a.segment.name}`,
     description: [
+      ...(a.meetUrl ? [`Google Meet: ${a.meetUrl}`] : []),
       `Aluno(a): ${a.studentName}`,
       ...(a.studentClass ? [`Turma: ${a.studentClass}`] : []),
       `Responsável: ${a.guardianName}`,
@@ -88,7 +89,23 @@ export async function syncEvent(eventId: string): Promise<"synced" | "skipped" |
       return "cancelled";
     }
 
-    await upsertEvent(conn, calendarId, ev.googleEventId, buildEventBody(appt), Boolean(ev.syncedAt));
+    // Devolutiva online: o primeiro evento sincronizado pede o Google Meet; o
+    // link fica no agendamento (vai para a família e para o outro evento).
+    const wantsMeet = appt.kind === "DEVOLUTIVA" && !appt.meetUrl;
+    const body = buildEventBody(appt);
+    if (wantsMeet)
+      body.conferenceData = {
+        createRequest: { requestId: `meet-${appt.id}`, conferenceSolutionKey: { type: "hangoutsMeet" } },
+      };
+    const saved = await upsertEvent(conn, calendarId, ev.googleEventId, body, Boolean(ev.syncedAt));
+    if (wantsMeet && saved?.hangoutLink) {
+      await prisma.appointment.update({ where: { id: appt.id }, data: { meetUrl: saved.hangoutLink } });
+      // O outro evento (agenda geral ou da psicóloga) ganha o link na descrição.
+      await prisma.googleCalendarEvent.updateMany({
+        where: { appointmentId: appt.id, id: { not: ev.id }, status: "SYNCED" },
+        data: { status: "PENDING", attempts: 0, nextAttemptAt: null },
+      });
+    }
     await prisma.googleCalendarEvent.update({
       where: { id: ev.id },
       data: {

@@ -298,6 +298,7 @@ export async function bookForProcess(
       studentClass: turma,
       byStaff: opts.byStaff,
       consentIp: opts.ip ?? null,
+      ...(opts.byStaff ? {} : { kind: "ANAMNESE" as const }),
     });
     const linkError = await linkAppointment(p, appt.id, opts.by);
     after(async () => {
@@ -406,4 +407,100 @@ export async function openProcessesForBooking(
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
+/* ── Devolutiva (Fase 2): 30 min, online, agendada pela família pelo link ── */
+
+const live = (s?: string) => s && s !== "CANCELLED" && s !== "NO_SHOW";
+
+/** A devolutiva abre depois da prova de sondagem (só no Fundamental). */
+export const devolutivaOpen = (p: ProcRow) =>
+  p.tasks.sondagem?.s === "feito" && /^Junior\b/.test(turmaOf(p));
+
+/** Psicóloga da anamnese (a devolutiva é preferencialmente com ela). */
+export async function anamnesePsychologist(
+  p: ProcRow,
+): Promise<string | undefined> {
+  if (!p.appointment_id) return undefined;
+  const a = await prisma.appointment
+    .findUnique({
+      where: { id: p.appointment_id },
+      select: { psychologistId: true },
+    })
+    .catch(() => null);
+  return a?.psychologistId;
+}
+
+export async function bookDevolutivaForProcess(
+  p: ProcRow,
+  slotId: string,
+  opts: { by: string; ip?: string | null },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!devolutivaOpen(p))
+    return { ok: false, error: "A devolutiva ainda não está liberada." };
+  if (p.devolutiva_appointment_id) {
+    const cur = await prisma.appointment
+      .findUnique({
+        where: { id: p.devolutiva_appointment_id },
+        select: { status: true },
+      })
+      .catch(() => null);
+    if (live(cur?.status))
+      return { ok: false, error: "A devolutiva já está marcada." };
+  }
+  const turma = turmaOf(p);
+  const seg = await segmentForTurma(turma);
+  if (!seg) return { ok: false, error: "Turma do aluno não definida." };
+  const c = bookingContact(p);
+  if (!c.studentName || !c.phone || !c.email)
+    return {
+      ok: false,
+      error: "Falta o nome do aluno, o celular ou o e-mail na Ficha 1.",
+    };
+  try {
+    const appt = await bookSlot({
+      slotId,
+      segmentId: seg.id,
+      ...c,
+      studentClass: turma,
+      byStaff: false,
+      consentIp: opts.ip ?? null,
+      kind: "DEVOLUTIVA",
+    });
+    const r = await patchTasks(
+      p.id,
+      (tasks) => {
+        tasks.devolutiva_agendada = {
+          s: "feito",
+          at: new Date().toISOString(),
+          by: opts.by,
+        };
+        return { devolutiva_appointment_id: appt.id };
+      },
+      { advance: true },
+    );
+    after(async () => {
+      try {
+        await syncAppointmentNow(appt.id); // cria o evento com o Google Meet
+        await processNotifications(10);
+      } catch (e) {
+        console.error("[matricula:devolutiva:after]", e);
+      }
+    });
+    if (!r.ok)
+      return {
+        ok: false,
+        error: `O horário foi reservado, mas não ficou ligado à matrícula (${r.error}). Fale com a secretaria.`,
+      };
+    return { ok: true };
+  } catch (e) {
+    if (!(e instanceof BookingError)) console.error("devolutiva: agendar", e);
+    return {
+      ok: false,
+      error:
+        e instanceof BookingError
+          ? e.message
+          : "Não foi possível agendar. Tente de novo.",
+    };
+  }
 }

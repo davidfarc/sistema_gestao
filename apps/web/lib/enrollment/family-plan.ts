@@ -26,6 +26,9 @@ export interface PlanInput {
   submitted: Record<string, string>;
   negotiationPending: boolean;
   appointmentId: string | null;
+  /** Devolutiva liberada (prova de sondagem feita, Fundamental). */
+  devolutivaOpen?: boolean;
+  devolutivaAppointmentId?: string | null;
 }
 
 export interface PlannedMessage {
@@ -65,6 +68,8 @@ export function familyStep(p: PlanInput): Purpose | null {
   if (!p.submitted.ficha_estudante) return "ficha_estudante";
   if (p.tasks.contrato?.s === "feito" && !p.appointmentId)
     return "anamnese_liberada";
+  if (p.devolutivaOpen && !p.devolutivaAppointmentId)
+    return "devolutiva_liberada";
   return null;
 }
 
@@ -79,6 +84,8 @@ export function stillRelevant(purpose: Purpose, p: PlanInput): boolean {
       return !p.negotiationPending && !p.submitted.ficha_estudante;
     case "anamnese_liberada":
       return !p.appointmentId;
+    case "devolutiva_liberada":
+      return Boolean(p.devolutivaOpen) && !p.devolutivaAppointmentId;
     default:
       return true;
   }
@@ -121,6 +128,13 @@ export function planSteps(
       purpose: "anamnese_liberada",
       key: `${p.id}:prox:anamnese_liberada`,
       dueAt: new Date(t.contrato.at!),
+    });
+
+  if (p.devolutivaOpen && !p.devolutivaAppointmentId && after(t.sondagem?.at))
+    out.push({
+      purpose: "devolutiva_liberada",
+      key: `${p.id}:prox:devolutiva_liberada`,
+      dueAt: new Date(t.sondagem!.at!),
     });
 
   const step = familyStep(p);

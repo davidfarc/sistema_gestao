@@ -49,6 +49,8 @@ export type BookInput = {
   consentIp?: string | null;
   /** Agendamento feito pela equipe (ignora antecedência mínima e duplicidade). */
   byStaff?: boolean;
+  /** Exige horário deste tipo (anamnese ou devolutiva). */
+  kind?: "ANAMNESE" | "DEVOLUTIVA";
   now?: Date;
 };
 
@@ -76,6 +78,7 @@ export async function bookSlot(input: BookInput): Promise<Appointment> {
       });
 
       if (slot.segmentId !== input.segmentId) throw fail("SEGMENT_MISMATCH");
+      if (input.kind && slot.kind !== input.kind) throw fail("SLOT_UNAVAILABLE");
       if (!slot.psychologist.active || slot.psychologist.deletedAt) throw fail("SLOT_UNAVAILABLE");
       if (slot.startsAt <= now) throw fail("SLOT_IN_PAST");
       if (!input.byStaff) {

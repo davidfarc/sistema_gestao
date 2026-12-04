@@ -10,6 +10,9 @@ import {
   familyAnamneseDates,
   familyAnamneseSlots,
   familyBookAnamnese,
+  familyBookDevolutiva,
+  familyDevolutivaDates,
+  familyDevolutivaSlots,
   setFamilyDocNA,
 } from "@/lib/enrollment/public";
 import { FORM_PATH } from "@/lib/enrollment/forms";
@@ -55,6 +58,17 @@ const T = {
     f2Done: "Fichas concluídas: seus dados foram enviados.",
     waitContract:
       "Agora o seu contrato será elaborado. Aguarde o envio do contrato no seu e-mail: com ele, o agendamento da anamnese abre aqui.",
+    sDev: "Devolutiva",
+    devOpen:
+      "Anamnese e prova de sondagem concluídas. Agora escolha o dia e o horário da devolutiva com a psicóloga: 30 minutos, online, pelo Google Meet.",
+    devBooked: (w: string, p: string) =>
+      `Devolutiva marcada para ${w}, com ${p}. É online, pelo Google Meet.`,
+    devBookedPlain: "Devolutiva marcada. É online, pelo Google Meet.",
+    devMeet: "Entrar na reunião (Google Meet)",
+    devMeetSoon: "O link da reunião chega por e-mail e WhatsApp.",
+    devDone: "Devolutiva realizada. Matrícula concluída: seja bem-vindo(a)!",
+    devWait:
+      "Depois da anamnese e da prova de sondagem, a devolutiva abre aqui para você agendar.",
     seeDocs: "Ver documentos enviados",
     hideDocs: "Esconder documentos",
   },
@@ -97,6 +111,17 @@ const T = {
     f2Done: "Forms complete: your information has been sent.",
     waitContract:
       "Your contract will now be prepared. Watch your e-mail for it: once it arrives, booking the intake interview opens here.",
+    sDev: "Feedback meeting",
+    devOpen:
+      "Intake interview and placement test done. Now choose the day and time of the feedback meeting with the psychologist: 30 minutes, online, on Google Meet.",
+    devBooked: (w: string, p: string) =>
+      `Feedback meeting booked for ${w}, with ${p}. It is online, on Google Meet.`,
+    devBookedPlain: "Feedback meeting booked. It is online, on Google Meet.",
+    devMeet: "Join the meeting (Google Meet)",
+    devMeetSoon: "The meeting link will arrive by e-mail and WhatsApp.",
+    devDone: "Feedback meeting done. Enrollment complete: welcome!",
+    devWait:
+      "After the intake interview and the placement test, the feedback meeting opens here for booking.",
     seeDocs: "Show uploaded documents",
     hideDocs: "Hide documents",
   },
@@ -138,12 +163,21 @@ export function FamilyJourney({
   const f1 = Boolean(submitted.cadastro_matricula);
   const f2 = Boolean(submitted.ficha_estudante);
   const an = journey.anamnese;
+  const dev = journey.devolutiva;
   const loadDates = useCallback(
     (m: string) => familyAnamneseDates(token, childId, m),
     [token, childId],
   );
   const loadSlots = useCallback(
     (d: string) => familyAnamneseSlots(token, childId, d),
+    [token, childId],
+  );
+  const loadDevDates = useCallback(
+    (m: string) => familyDevolutivaDates(token, childId, m),
+    [token, childId],
+  );
+  const loadDevSlots = useCallback(
+    (d: string) => familyDevolutivaSlots(token, childId, d),
     [token, childId],
   );
 
@@ -185,7 +219,6 @@ export function FamilyJourney({
   }
 
   type St = "ok" | "now" | "todo";
-  const anOk = an.state === "done" || an.state === "booked";
   const steps: { key: string; label: string; state: St }[] = [
     ...(neg
       ? [
@@ -215,8 +248,26 @@ export function FamilyJourney({
     {
       key: "an",
       label: t.sAn,
-      state: anOk ? "ok" : an.state === "open" ? "now" : "todo",
+      state:
+        an.state === "done"
+          ? "ok"
+          : an.state === "open" || an.state === "booked"
+            ? "now"
+            : "todo",
     },
+    ...(dev.state === "na"
+      ? []
+      : [
+          {
+            key: "dev",
+            label: t.sDev,
+            state: (dev.state === "done"
+              ? "ok"
+              : dev.state === "open" || dev.state === "booked"
+                ? "now"
+                : "todo") as St,
+          },
+        ]),
   ];
 
   /** Botão para uma ficha: rola até ela se for esta página; senão, abre a outra. */
@@ -391,7 +442,62 @@ export function FamilyJourney({
     now = (
       <div className="text-sm text-neutral-700">
         {an.state === "done" ? (
-          t.anDone
+          dev.state === "na" ? (
+            t.anDone
+          ) : dev.state === "done" ? (
+            t.devDone
+          ) : dev.state === "booked" ? (
+            <div className="grid gap-2">
+              <p>
+                {dev.startsAt
+                  ? t.devBooked(
+                      new Date(dev.startsAt).toLocaleString(
+                        lang === "en" ? "en-US" : "pt-BR",
+                        {
+                          timeZone: "America/Recife",
+                          weekday: "long",
+                          day: "2-digit",
+                          month: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      ),
+                      dev.psychologist ?? "",
+                    )
+                  : t.devBookedPlain}
+              </p>
+              {dev.meetUrl ? (
+                <a
+                  href={dev.meetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
+                >
+                  {t.devMeet}
+                </a>
+              ) : (
+                <p className="text-neutral-600">{t.devMeetSoon}</p>
+              )}
+            </div>
+          ) : dev.state === "open" ? (
+            <div className="grid gap-2">
+              <p>{t.devOpen}</p>
+              <AnamnesePicker
+                lang={lang}
+                loadDates={loadDevDates}
+                loadSlots={loadDevSlots}
+                onBook={async (slotId) => {
+                  const r = await familyBookDevolutiva(token, childId, slotId);
+                  if (r.ok && r.journey) onChange(r.journey);
+                  return r;
+                }}
+              />
+            </div>
+          ) : (
+            <>
+              {t.anDone} {t.devWait}
+            </>
+          )
         ) : an.state === "booked" && an.startsAt ? (
           t.anBooked(
             new Date(an.startsAt).toLocaleString(

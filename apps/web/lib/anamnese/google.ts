@@ -145,6 +145,10 @@ export type EventBody = {
   end: { dateTime: string; timeZone: string };
   status?: "confirmed" | "cancelled";
   extendedProperties?: { private: Record<string, string> };
+  /** Pede um link do Google Meet (devolutiva online). */
+  conferenceData?: {
+    createRequest: { requestId: string; conferenceSolutionKey: { type: "hangoutsMeet" } };
+  };
 };
 
 async function call(conn: GoogleCalendarConnection, calendarId: string, method: string, path: string, body?: unknown) {
@@ -165,11 +169,22 @@ async function call(conn: GoogleCalendarConnection, calendarId: string, method: 
   throw new GoogleApiError(res.status, `Google Calendar ${res.status}: ${text.slice(0, 300)}`);
 }
 
-/** Cria o evento com ID determinístico; se já existir (409), atualiza — nunca duplica. */
-export async function upsertEvent(conn: GoogleCalendarConnection, calendarId: string, eventId: string, body: EventBody, knownToExist: boolean) {
+/**
+ * Cria o evento com ID determinístico; se já existir (409), atualiza — nunca duplica.
+ * Devolve o evento do Google (com `hangoutLink` quando há Meet).
+ */
+export async function upsertEvent(
+  conn: GoogleCalendarConnection,
+  calendarId: string,
+  eventId: string,
+  body: EventBody,
+  knownToExist: boolean,
+): Promise<{ hangoutLink?: string } | null> {
   const full = { ...body, id: eventId, status: "confirmed" as const };
-  const insert = () => call(conn, calendarId, "POST", "", full);
-  const update = () => call(conn, calendarId, "PUT", `/${eventId}`, full);
+  // Com pedido de Meet, o Google só cria a reunião com conferenceDataVersion=1.
+  const q = body.conferenceData ? "?conferenceDataVersion=1" : "";
+  const insert = () => call(conn, calendarId, "POST", q, full);
+  const update = () => call(conn, calendarId, "PUT", `/${eventId}${q}`, full);
   try {
     return await (knownToExist ? update() : insert());
   } catch (e) {
