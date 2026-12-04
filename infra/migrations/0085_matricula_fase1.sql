@@ -1,6 +1,7 @@
--- 0085_matricula_sem_pagamento.sql — Pipeline "Matrículas" sem a coluna Pagamento.
--- Aplicar junto com a publicação da Fase 1. Aditiva e idempotente.
+-- 0085_matricula_fase1.sql — Matrícula, Fase 1. Aditiva e idempotente.
+-- Aplicar junto com a publicação da Fase 1.
 --
+-- 1) Pipeline "Matrículas" sem a coluna Pagamento.
 -- A 1ª mensalidade deixou de ser uma etapa: ela vira um selo no card
 -- ("1ª mensalidade pendente", calculado pelo app) e a anamnese abre quando a
 -- tarefa "Contrato" é marcada.
@@ -80,3 +81,53 @@ begin
   return v_board;
 end$$;
 revoke all on function public.enrollment_board(uuid) from public, anon, authenticated;
+
+-- 2) WhatsApp automático para a família (fila da matrícula).
+--  - Novos usos de template: início da matrícula, anamnese liberada,
+--    devolutiva liberada, agendamento confirmado e lembrete do agendamento.
+--  - enrollment_message: cada mensagem planejada para uma matrícula, com a hora
+--    de sair. A rotina de 5 em 5 minutos planeja e envia; a "chave" impede repetir.
+--  - enrollment_message_setting: liga e desliga a fila por organização. Começa
+--    DESLIGADA; ao ligar, só valem etapas concluídas dali em diante (as
+--    matrículas antigas não recebem uma enxurrada de mensagens).
+
+alter table wa_template_use drop constraint if exists wa_template_use_purpose_check;
+alter table wa_template_use add constraint wa_template_use_purpose_check check (purpose in (
+  'ficha_cadastro', 'ficha_estudante', 'pesquisa_reuniao', 'matricula_inicio',
+  'anamnese_liberada', 'devolutiva_liberada', 'agendamento_confirmado', 'agendamento_lembrete'));
+
+create table if not exists enrollment_message (
+  id              uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references organization(id),
+  process_id      uuid not null references enrollment_process(id) on delete cascade,
+  purpose         text not null,
+  key             text not null unique,             -- impede mandar a mesma mensagem duas vezes
+  due_at          timestamptz not null,
+  payload         jsonb not null default '{}'::jsonb,
+  status          text not null default 'pendente'
+                    check (status in ('pendente', 'enviada', 'cancelada', 'ignorada', 'erro')),
+  note            text,                              -- motivo de ignorada, cancelada ou erro
+  attempts        integer not null default 0,
+  sent_at         timestamptz,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index if not exists enrollment_message_due_idx on enrollment_message (due_at) where status = 'pendente';
+create index if not exists enrollment_message_process_idx on enrollment_message (process_id, created_at desc);
+
+create table if not exists enrollment_message_setting (
+  organization_id uuid primary key references organization(id),
+  enabled         boolean not null default false,
+  started_at      timestamptz,
+  updated_at      timestamptz not null default now()
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['enrollment_message', 'enrollment_message_setting'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('alter table %I force row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+  end loop;
+end$$;
