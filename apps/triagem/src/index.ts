@@ -1,7 +1,7 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
 import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
-import { aeSync, hourlyDue } from "./aesync.ts";
+import { aeSync, digestCatchUp, hourlyDue } from "./aesync.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -170,6 +170,18 @@ async function agendaEdu(request: Request, env: Env, url: URL): Promise<Response
   return text("não encontrado", 404);
 }
 
+/** Resumos do dia (idempotente: o banco marca quem já recebeu). */
+async function sendDigests(env: Env, catchUp = false): Promise<void> {
+  const monday = new Date().getUTCDay() === 1;
+  const daily = await rpc(env, "triage_digests", { p_weekly: false });
+  if (daily === null) console.error("resumos: triage_digests falhou");
+  // O que já foi no resumo não se repete no aviso de hora em hora.
+  if (Number(daily)) await rpc(env, "triage_coord_alerts", { p_send: false });
+  const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
+  if (!catchUp || Number(daily) || Number(weekly))
+    console.log(`resumos${catchUp ? " (repescagem)" : ""}: diário ${String(daily)}, pendências de segunda ${String(weekly)}`);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const ae = await agendaEdu(request, env, new URL(request.url));
@@ -194,12 +206,7 @@ export default {
   async scheduled(event: { cron?: string }, env: Env): Promise<void> {
     if (event.cron === "30 10 * * 1-5") {
       // 7h30 em São Paulo: resumo diário e, na segunda, também as pendências ainda sem resposta (direção).
-      const monday = new Date().getUTCDay() === 1;
-      const daily = await rpc(env, "triage_digests", { p_weekly: false });
-      // O que já foi no resumo não se repete no aviso de hora em hora.
-      await rpc(env, "triage_coord_alerts", { p_send: false });
-      const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
-      console.log(`resumos: diário ${String(daily)}, pendências de segunda ${String(weekly)}`);
+      await sendDigests(env);
       return;
     }
     if (event.cron === "2-59/5 * * * *") {
@@ -208,6 +215,8 @@ export default {
       if (ae.gravadas || ae.canais) console.log(`agenda edu: ${ae.gravadas} conversa(s) gravada(s), ${ae.canais} canal(is) varrido(s)`);
       return;
     }
+    // Se a rodada das 7h30 falhou, manda o que faltou (até o meio-dia).
+    if (digestCatchUp(new Date())) await sendDigests(env, true);
     const r = await runTick(env);
     if (r.classificadas || r.avisos) console.log(`triagem: ${r.classificadas} classificada(s), ${r.avisos} aviso(s) pelo relógio`);
     // De hora em hora, no horário comercial: P0 e P1 novos para a coordenação, numa mensagem só.

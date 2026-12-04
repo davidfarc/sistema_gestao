@@ -96,7 +96,13 @@ test("rotas do Agenda Edu exigem a senha", async () => {
 });
 
 test("Agenda Edu: Ouvidoria de hora em hora no horário comercial; varredura dos outros canais só das 5h às 7h", async () => {
-  const { aeSync, inSweepWindow, hourlyDue } = await import("./aesync.ts");
+  const { aeSync, inSweepWindow, hourlyDue, digestCatchUp } = await import("./aesync.ts");
+  // Repescagem do resumo: dia útil, 7h35 às 11h59 em Recife.
+  assert.equal(digestCatchUp(new Date("2026-12-04T10:30:00Z")), false); // 7h30 (a rodada própria)
+  assert.equal(digestCatchUp(new Date("2026-12-04T10:35:00Z")), true);
+  assert.equal(digestCatchUp(new Date("2026-12-04T14:55:00Z")), true);
+  assert.equal(digestCatchUp(new Date("2026-12-04T15:00:00Z")), false); // meio-dia
+  assert.equal(digestCatchUp(new Date("2026-12-05T11:00:00Z")), false); // sábado
   const env = { AGENDAEDU_CLIENT_ID: "i", AGENDAEDU_CLIENT_SECRET: "s", AGENDAEDU_SCHOOL_TOKEN: "t" };
   const fake = (async (url: string) => {
     const u = String(url);

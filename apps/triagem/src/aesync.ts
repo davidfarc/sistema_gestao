@@ -46,6 +46,16 @@ export const hourlyDue = (now: Date) => {
   return r.weekday >= 1 && r.weekday <= 5 && r.hour >= 7 && r.hour < 17 && r.minute >= 55;
 };
 
+/**
+ * Repescagem do resumo das 7h30: dia útil, das 7h35 às 11h59. Se a rodada das
+ * 7h30 falhou ou não aconteceu, a rodada de 5 em 5 minutos manda o que faltou
+ * (o banco não repete o resumo de quem já recebeu no dia).
+ */
+export const digestCatchUp = (now: Date) => {
+  const r = recifeNow(now);
+  return r.weekday >= 1 && r.weekday <= 5 && ((r.hour === 7 && r.minute >= 35) || (r.hour >= 8 && r.hour < 12));
+};
+
 /** Janela da varredura diária: dia útil, das 5h às 6h59 em Recife. */
 export const inSweepWindow = (now: Date) => {
   const r = recifeNow(now);
