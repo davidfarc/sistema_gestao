@@ -5,6 +5,8 @@ export interface Label {
   acao: string;
   gravidade: string;
   risco_escalar: string;
+  /** nenhum | fisico | sexual: o que leva à P0. */
+  risco_integridade: string;
   queixa_formal: boolean;
   confianca: string;
   motivo_direcao: string;

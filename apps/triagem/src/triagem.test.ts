@@ -58,11 +58,11 @@ test("rodada: classifica o pendente, grava com a versão do prompt e roda o rel�
       if (fn === "triage_tick") return 2;
       return { ok: true };
     },
-    async () => ({ assunto: ["pedagogico"], acao: "pede_resposta", gravidade: "alta", risco_escalar: "medio", queixa_formal: true, confianca: "alta", motivo_direcao: "x" }),
+    async () => ({ assunto: ["pedagogico"], acao: "pede_resposta", gravidade: "alta", risco_escalar: "medio", risco_integridade: "nenhum", queixa_formal: true, confianca: "alta", motivo_direcao: "x" }),
   );
   assert.deepEqual(r, { classificadas: 1, avisos: 2 });
   assert.deepEqual(calls.map((c) => c[0]), ["triage_to_classify", "triage_save", "triage_tick"]);
-  assert.equal(calls[1]![1].p_version, "v3.1-wa");
+  assert.equal(calls[1]![1].p_version, "v3.2-wa");
 });
 
 test("áudio da família com o arquivo no webhook: grava e depois transcreve; o da equipe não", async () => {

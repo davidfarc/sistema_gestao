@@ -193,13 +193,13 @@ export default {
 
   async scheduled(event: { cron?: string }, env: Env): Promise<void> {
     if (event.cron === "30 10 * * 1-5") {
-      // 7h30 em São Paulo: resumo diário e, na segunda, também o semanal (P3).
+      // 7h30 em São Paulo: resumo diário e, na segunda, também as pendências ainda sem resposta (direção).
       const monday = new Date().getUTCDay() === 1;
       const daily = await rpc(env, "triage_digests", { p_weekly: false });
       // O que já foi no resumo não se repete no aviso de hora em hora.
       await rpc(env, "triage_coord_alerts", { p_send: false });
       const weekly = monday ? await rpc(env, "triage_digests", { p_weekly: true }) : 0;
-      console.log(`resumos: diário ${String(daily)}, semanal ${String(weekly)}`);
+      console.log(`resumos: diário ${String(daily)}, pendências de segunda ${String(weekly)}`);
       return;
     }
     if (event.cron === "2-59/5 * * * *") {
