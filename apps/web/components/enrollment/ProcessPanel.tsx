@@ -99,24 +99,25 @@ export function ProcessPanel({
             ))}
           </select>
         </label>
-        {d.token && (
+        {d.familyId && (
           <>
+            {/* Só leitura: a edição fica no "Editar ficha" de Novos alunos → Matrículas. */}
             <a
-              href={`/matricula/${d.token}?equipe=1`}
+              href={`/novos-alunos/matriculas?familia=${d.familyId}&ficha=cadastro_matricula`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm"
             >
-              <FileText className="h-4 w-4" aria-hidden="true" /> Ficha 1{" "}
+              <FileText className="h-4 w-4" aria-hidden="true" /> Ver Ficha 1{" "}
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
             <a
-              href={`/matricula/${d.token}/estudante?equipe=1`}
+              href={`/novos-alunos/matriculas?familia=${d.familyId}&ficha=ficha_estudante`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-sm"
             >
-              <FileText className="h-4 w-4" aria-hidden="true" /> Ficha 2{" "}
+              <FileText className="h-4 w-4" aria-hidden="true" /> Ver Ficha 2{" "}
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           </>
