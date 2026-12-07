@@ -122,7 +122,11 @@ export default function NegotiationPanel({
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await sendNegotiation(processId);
+                const r = await sendNegotiation(processId).catch(() => ({
+                  ok: false as const,
+                  error:
+                    "Não foi possível concluir agora. Confira a conexão e tente de novo (se demorar, recarregue a página).",
+                }));
                 if (!r.ok) return setMsg(r.error);
                 await navigator.clipboard
                   ?.writeText(r.link)
@@ -170,7 +174,13 @@ export default function NegotiationPanel({
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await regenerateNegotiationPdf(processId);
+                const r = await regenerateNegotiationPdf(processId).catch(
+                  () => ({
+                    ok: false as const,
+                    error:
+                      "Não foi possível concluir agora. Confira a conexão e tente de novo (se demorar, recarregue a página).",
+                  }),
+                );
                 setMsg(
                   r.ok ? "PDF gerado na pasta do aluno." : (r.error ?? "Erro."),
                 );
@@ -292,15 +302,23 @@ function NegotiationForm({
           return setError(
             "Há um valor em reais inválido. Use, por exemplo, 3.624,00.",
           );
-        const pct = discount.trim() ? Number(discount.replace(",", ".")) : null;
+        // Aceita "10", "10%", "10,5 %" (a equipe costuma digitar o símbolo).
+        const pctText = discount.replace(/[%\s]/g, "").replace(",", ".");
+        const pct = pctText ? Number(pctText) : null;
         if (pct != null && !(pct >= 0 && pct <= 100))
           return setError("Desconto na mensalidade: use um % entre 0 e 100.");
         startSave(async () => {
+          // Um erro do servidor (sessão vencida, rede) não pode travar o
+          // formulário: vira mensagem e o botão volta a funcionar.
           const r = await saveNegotiation(processId, {
             ...d,
             ...values,
             desconto_mensalidade: pct,
-          });
+          }).catch(() => ({
+            ok: false as const,
+            error:
+              "Não foi possível concluir agora. Confira a conexão e tente de novo (se demorar, recarregue a página).",
+          }));
           if (!r.ok) return setError(r.error);
           onSaved(
             r.newVersion
