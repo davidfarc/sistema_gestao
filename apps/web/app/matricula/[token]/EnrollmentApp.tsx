@@ -9,7 +9,7 @@ import {
   Paperclip,
   Users,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
 import { FORMS, formAnswers } from "@/lib/enrollment/forms";
@@ -100,6 +100,11 @@ export function EnrollmentApp({
     initial.children[0]?.id ?? null,
   );
   const [step, setStep] = useState(0);
+  // Vindo do botão "próxima ficha" de um filho (?filho=<id>): abre nele.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("filho");
+    if (id && initial.children.some((c) => c.id === id)) setActive(id);
+  }, [initial.children]);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );

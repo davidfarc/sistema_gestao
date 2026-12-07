@@ -275,7 +275,8 @@ export function FamilyJourney({
     const here = target === formId;
     const href = here
       ? "#ficha"
-      : `/matricula/${token}${FORM_PATH[target] ?? ""}`;
+      : // Leva o filho junto: sem isso a outra página abre no primeiro filho.
+        `/matricula/${token}${FORM_PATH[target] ?? ""}?filho=${encodeURIComponent(childId)}`;
     return (
       <a
         href={href}

@@ -38,6 +38,16 @@ export default function MatriculasPage() {
   const [error, setError] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const [canDelete, setCanDelete] = useState(false);
+  // Link do card ("Ver Ficha 1/2"): abre já na família e na ficha, só leitura.
+  const [startForm, setStartForm] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const fam = q.get("familia");
+    if (fam) {
+      setOpenId(fam);
+      setStartForm(q.get("ficha"));
+    }
+  }, []);
 
   const reload = (arch = archived) =>
     listFamilies(arch)
@@ -172,17 +182,17 @@ export default function MatriculasPage() {
         </table>
       </div>
 
-      {openId && <Detail familyId={openId} onChanged={() => reload()} />}
+      {openId && <Detail familyId={openId} startForm={startForm} onChanged={() => reload()} />}
     </div>
   );
 }
 
-function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => void }) {
+function Detail({ familyId, startForm, onChanged }: { familyId: string; startForm?: string | null; onChanged: () => void }) {
   const [d, setD] = useState<FamilyDetail | null>(null);
   const [link, setLink] = useState<{ link: string; expiresAt: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [wa, setWa] = useState<{ busy: boolean; msg?: { ok: boolean; text: string } }>({ busy: false });
-  const [formId, setFormId] = useState<string>(FORM1.id);
+  const [formId, setFormId] = useState<string>(startForm && FORMS[startForm] ? startForm : FORM1.id);
   const form = FORMS[formId] ?? FORM1;
   const formLink = link ? `${link.link}${FORM_PATH[formId] ?? ""}` : "";
 
@@ -203,10 +213,14 @@ function Detail({ familyId, onChanged }: { familyId: string; onChanged: () => vo
     }
   }
 
+  useEffect(() => {
+    if (d && startForm) document.getElementById("detalhe-familia")?.scrollIntoView({ block: "start" });
+  }, [d, startForm]);
+
   if (!d) return <p className="text-sm text-secondary">Carregando…</p>;
 
   return (
-    <section className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5">
+    <section id="detalhe-familia" className="grid gap-5 rounded-xl border border-neutral-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg text-primary">{d.label}</h2>
         <div role="tablist" aria-label="Ficha" className="flex rounded-lg border border-neutral-300 p-0.5 text-sm">

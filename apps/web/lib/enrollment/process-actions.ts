@@ -23,6 +23,7 @@ import type { Answers } from "./schema";
 export interface ProcessDetail {
   id: string;
   familyLabel: string;
+  familyId: string;
   token: string;
   student: string;
   turma: string;
@@ -48,7 +49,7 @@ interface Row {
   tasks: TaskMap;
   drive_folder_id: string;
   turma?: string;
-  enrollment_family: { label: string; token: string; data: Answers } | null;
+  enrollment_family: { id: string; label: string; token: string; data: Answers } | null;
   enrollment_child: {
     data: Record<string, Answers>;
     submitted: Record<string, string>;
@@ -56,7 +57,7 @@ interface Row {
 }
 
 const SELECT =
-  "id, stage, tasks, drive_folder_id, turma, enrollment_family(label, token, data), enrollment_child(data, submitted)";
+  "id, stage, tasks, drive_folder_id, turma, enrollment_family(id, label, token, data), enrollment_child(data, submitted)";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 async function load(id: string, org: string): Promise<Row | null> {
@@ -103,6 +104,7 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
   return {
     id: r.id,
     familyLabel: r.enrollment_family?.label ?? "",
+    familyId: r.enrollment_family?.id ?? "",
     token: r.enrollment_family?.token ?? "",
     student:
       str(f1.aluno_nome) ||
