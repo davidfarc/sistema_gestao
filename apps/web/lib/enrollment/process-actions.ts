@@ -7,6 +7,8 @@ import {
   ALL_TASKS,
   factsOf,
   fichasReleased,
+  fmtDateBR,
+  transferDeadline,
   STAGE_IDS,
   taskState,
   type TaskMap,
@@ -41,6 +43,8 @@ export interface ProcessDetail {
   >;
   folderUrl: string;
   released: { on: boolean; by?: string; at?: string; auto: boolean };
+  /** A família disse que a transferência definitiva ainda não foi emitida. */
+  transfer: { deadline: string; at: string } | null;
 }
 
 interface Row {
@@ -49,7 +53,12 @@ interface Row {
   tasks: TaskMap;
   drive_folder_id: string;
   turma?: string;
-  enrollment_family: { id: string; label: string; token: string; data: Answers } | null;
+  enrollment_family: {
+    id: string;
+    label: string;
+    token: string;
+    data: Answers;
+  } | null;
   enrollment_child: {
     data: Record<string, Answers>;
     submitted: Record<string, string>;
@@ -122,8 +131,21 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
       on: Boolean(r.tasks?.fichas_liberadas),
       by: r.tasks?.fichas_liberadas?.by,
       at: r.tasks?.fichas_liberadas?.at,
-      auto: fichasReleased(r.tasks ?? {}) && !r.tasks?.fichas_liberadas,
+      auto:
+        fichasReleased(r.tasks ?? {}, submitted) && !r.tasks?.fichas_liberadas,
     },
+    transfer:
+      r.tasks?.transferencia_prazo?.s === "feito"
+        ? {
+            deadline: fmtDateBR(
+              transferDeadline(
+                str(f1.ano_letivo),
+                r.tasks.transferencia_prazo.at,
+              ),
+            ),
+            at: r.tasks.transferencia_prazo.at ?? "",
+          }
+        : null,
   };
 }
 

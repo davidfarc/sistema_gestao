@@ -11,7 +11,8 @@ export type Purpose =
   | "anamnese_liberada"
   | "devolutiva_liberada"
   | "agendamento_confirmado"
-  | "agendamento_lembrete";
+  | "agendamento_lembrete"
+  | "transferencia_pendente";
 export type Source =
   | "responsavel"
   | "aluno"
@@ -22,7 +23,8 @@ export type Source =
   | "quando"
   | "hora"
   | "psicologa"
-  | "local";
+  | "local"
+  | "prazo";
 
 export const SOURCES: Record<Source, { label: string; example: string }> = {
   responsavel: { label: "Nome do responsável", example: "Maria" },
@@ -35,6 +37,7 @@ export const SOURCES: Record<Source, { label: string; example: string }> = {
   hora: { label: "Hora do agendamento", example: "14:00" },
   psicologa: { label: "Psicóloga", example: "Ana" },
   local: { label: "Local ou link da reunião", example: "na escola" },
+  prazo: { label: "Prazo da transferência definitiva", example: "15/02/2027" },
 };
 
 export const PURPOSES: Record<
@@ -125,6 +128,16 @@ export const PURPOSES: Record<
       body: "Olá, {{1}}! Lembrete: a {{2}} de {{3}} é {{4}}, às {{5}}, {{6}}. Até lá!",
       variables: ["responsavel", "tipo", "aluno", "quando", "hora", "local"],
       button: "",
+    },
+  },
+  transferencia_pendente: {
+    label: "Transferência definitiva pendente (cobrança em janeiro e fevereiro)",
+    path: "matricula",
+    sources: ["responsavel", "aluno", "prazo", "escola"],
+    suggestion: {
+      body: "Olá, {{1}}! Ainda não recebemos a transferência definitiva (histórico escolar) de {{2}}. O prazo de entrega é {{3}}. Se você já enviou por outro canal, desconsidere esta mensagem. Se ainda não enviou, envie pelo botão abaixo.",
+      variables: ["responsavel", "aluno", "prazo"],
+      button: "Enviar documento",
     },
   },
 };

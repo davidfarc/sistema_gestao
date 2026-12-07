@@ -73,6 +73,9 @@ const toInput = (r: Row): PlanInput => ({
     /^Junior\b/.test(
       str(r.enrollment_child?.data?.cadastro_matricula?.turma) || r.turma || "",
     ),
+  turma:
+    str(r.enrollment_child?.data?.cadastro_matricula?.turma) || r.turma || "",
+  anoLetivo: str(r.enrollment_child?.data?.cadastro_matricula?.ano_letivo),
 });
 
 export async function runFamilyMessages(

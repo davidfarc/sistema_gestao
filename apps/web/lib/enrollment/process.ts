@@ -18,6 +18,12 @@ export interface TaskDef {
   /** Não segura o card: fica como selo até ser marcada (ex.: 1ª mensalidade). */
   nonBlocking?: boolean;
   hint?: string;
+  /** Explicação extra, atrás de um botão (i) no link da família. */
+  info?: string;
+  /** Só do Junior 2 em diante; antes disso fica "não se aplica" sozinho. */
+  junior2?: boolean;
+  /** A família pode dizer que ainda não foi emitido (aceita o prazo de entrega). */
+  later?: boolean;
 }
 export interface StageDef {
   id: string;
@@ -43,20 +49,23 @@ export const DOCS: TaskDef[] = [
   {
     key: "doc_quitacao",
     label: "Declaração de quitação",
-    familyNA: true,
     hint: "Da escola anterior.",
+    info: "A mesma declaração pode valer como quitação e como vínculo escolar, desde que diga a turma do aluno. Nesse caso, envie o mesmo arquivo nos dois.",
+    junior2: true,
   },
   {
     key: "doc_vinculo",
     label: "Declaração de vínculo escolar",
-    familyNA: true,
     hint: "Da escola anterior.",
+    info: "A mesma declaração pode valer como quitação e como vínculo escolar, desde que diga a turma do aluno. Nesse caso, envie o mesmo arquivo nos dois.",
+    junior2: true,
   },
   {
     key: "doc_historico",
-    label: "Transferência / histórico escolar",
-    familyNA: true,
+    label: "Transferência definitiva (histórico escolar)",
     hint: "Da escola anterior.",
+    junior2: true,
+    later: true,
   },
   {
     key: "doc_pastor",
@@ -151,6 +160,18 @@ export const STAGES: StageDef[] = [
       },
     ],
   },
+  {
+    id: "transferencia",
+    label: "Aguardando transferência definitiva",
+    tasks: [
+      {
+        key: "transferencia",
+        label: "Transferência definitiva entregue",
+        auto: true,
+        hint: 'Do Junior 2 em diante. Anda sozinha quando o documento chega (pela família ou anexado em Documentos). Para dispensar, marque "não se aplica" no documento.',
+      },
+    ],
+  },
   { id: "concluido", label: "Concluído", tasks: [] },
 ];
 
@@ -193,6 +214,17 @@ export function taskState(
   if (key === "ficha1")
     return submitted.cadastro_matricula ? "feito" : "pendente";
   if (key === "ficha2") return submitted.ficha_estudante ? "feito" : "pendente";
+  if (key === "transferencia") {
+    const h = taskState("doc_historico", tasks, submitted);
+    return h === "pendente" ? "pendente" : h;
+  }
+  if (
+    DOC_JUNIOR2.has(key) &&
+    !tasks[key]?.s &&
+    submitted.turma &&
+    !fromJunior2(submitted.turma)
+  )
+    return "na";
   if (
     (key === "sondagem" ||
       key === "devolutiva" ||
@@ -211,7 +243,8 @@ export function stageDone(
   submitted: Record<string, string>,
 ): boolean {
   // Fichas liberadas pela equipe: a coluna Documentos não segura o card.
-  if (stage.id === "documentos" && tasks.fichas_liberadas) return true;
+  if (stage.id === "documentos")
+    return Boolean(tasks.fichas_liberadas) || docsResolved(tasks, submitted);
   return stage.tasks.every(
     (t) => t.nonBlocking || taskState(t.key, tasks, submitted) !== "pendente",
   );
@@ -236,6 +269,59 @@ export function autoAdvance(
  * Fichas liberadas para a família: todos os documentos resolvidos (enviados
  * ou "não se aplica"), ou a equipe liberou sem esperar (para não travar).
  */
-export function fichasReleased(tasks: TaskMap): boolean {
-  return Boolean(tasks.fichas_liberadas) || DOCS.every((d) => tasks[d.key]?.s);
+export function fichasReleased(
+  tasks: TaskMap,
+  facts: Record<string, string>,
+): boolean {
+  return Boolean(tasks.fichas_liberadas) || docsResolved(tasks, facts);
 }
+
+/** Turma do Junior 2 em diante ("Junior 2A", "Junior 10"). Sem turma: exige. */
+export function fromJunior2(turma: string | undefined): boolean {
+  if (!turma) return true;
+  const m = /^Junior\s*(\d+)/i.exec(turma.trim());
+  return Boolean(m && Number(m[1]) >= 2);
+}
+
+const DOC_JUNIOR2 = new Set(DOCS.filter((d) => d.junior2).map((d) => d.key));
+
+/**
+ * Documento resolvido: enviado, "não se aplica" (ou fora do Junior 2+), ou,
+ * na transferência definitiva, a família aceitou o prazo de entrega.
+ */
+export function docResolved(
+  key: string,
+  tasks: TaskMap,
+  facts: Record<string, string>,
+): boolean {
+  if (taskState(key, tasks, facts) !== "pendente") return true;
+  return key === "doc_historico" && tasks.transferencia_prazo?.s === "feito";
+}
+
+export const docsResolved = (tasks: TaskMap, facts: Record<string, string>) =>
+  DOCS.every((d) => docResolved(d.key, tasks, facts));
+
+/**
+ * Prazo da transferência definitiva: 15/02 do ano letivo; se a família só
+ * aceitou depois disso, 60 dias a partir do aceite. Data "AAAA-MM-DD".
+ */
+export function transferDeadline(ano: string, acceptedAt?: string): string {
+  const base = /^\d{4}$/.test(ano) ? `${ano}-02-15` : "";
+  const from = (acceptedAt ?? new Date().toISOString()).slice(0, 10);
+  if (base && from <= base) return base;
+  const d = new Date(`${from}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 60);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Cobranças da transferência: 26 e 4 dias antes do prazo (20/01 e 11/02). */
+export function transferReminders(deadline: string): string[] {
+  return [26, 4].map((n) => {
+    const d = new Date(`${deadline}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  });
+}
+
+export const fmtDateBR = (iso: string) =>
+  `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;

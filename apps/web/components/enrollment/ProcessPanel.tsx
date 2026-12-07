@@ -200,6 +200,17 @@ export function ProcessPanel({
                 )}
               </div>
             )}
+            {(s.id === "documentos" || s.id === "transferencia") &&
+              d.transfer && (
+                <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  A família declarou em {fmt(d.transfer.at)} que a transferência
+                  definitiva ainda não foi emitida pela escola anterior. Prazo
+                  de entrega: até {d.transfer.deadline}.
+                  {d.tasks.doc_historico?.state === "pendente"
+                    ? " Cobranças automáticas por WhatsApp 26 e 4 dias antes do prazo."
+                    : ""}
+                </p>
+              )}
             {s.id === "anamnese" && (
               <ProcessAnamnese
                 processId={d.id}
