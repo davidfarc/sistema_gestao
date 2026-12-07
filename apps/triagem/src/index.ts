@@ -1,7 +1,7 @@
 import { phoneVariants } from "../../../packages/core/src/phone.ts";
 
 import { aeDiagnose, shape, type AeEnv } from "./agendaedu.ts";
-import { aeSync, digestCatchUp, hourlyDue } from "./aesync.ts";
+import { aeSync, digestCatchUp, hourlyDue, recifeNow } from "./aesync.ts";
 import { classify } from "./classify.ts";
 import { parseVilaEvent } from "./parse.ts";
 import { transcribe } from "./transcribe.ts";
@@ -204,9 +204,12 @@ export default {
   },
 
   async scheduled(event: { cron?: string }, env: Env): Promise<void> {
-    if (event.cron === "30 10 * * 1-5") {
+    if (event.cron === "30 10 * * MON-FRI") {
       // 7h30 em São Paulo: resumo diário e, na segunda, também as pendências ainda sem resposta (direção).
-      await sendDigests(env);
+      // No Cloudflare, "1-5" no dia da semana é domingo a quinta (1 = domingo): por isso
+      // o cron usa nomes, e a data de Recife confere de novo que é dia útil.
+      const wd = recifeNow(new Date()).weekday;
+      if (wd >= 1 && wd <= 5) await sendDigests(env);
       return;
     }
     if (event.cron === "2-59/5 * * * *") {
