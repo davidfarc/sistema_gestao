@@ -8,7 +8,9 @@ import {
   DOCS,
   factsOf,
   fichasReleased,
+  fmtDateBR,
   taskState,
+  transferDeadline,
   type TaskMap,
 } from "./process";
 
@@ -23,6 +25,14 @@ export interface JourneyDoc {
   label: string;
   hint?: string;
   familyNA: boolean;
+  /** Explicação extra (botão de informação). */
+  info?: string;
+  /** Pode ser adiado: "ainda não foi emitido pela escola anterior". */
+  later: boolean;
+  /** Prazo de entrega se a família adiar (dd/mm/aaaa). */
+  deadline?: string;
+  /** A família já aceitou o prazo (quando adiou). */
+  deferredAt?: string;
   state: "pendente" | "feito" | "na";
   /** Marcado pela própria família (só assim ela pode desfazer). */
   byFamily: boolean;
@@ -58,6 +68,7 @@ interface Row {
   turma: string;
   enrollment_child: {
     turma: string | null;
+    ano: string | null;
     submitted: Record<string, string> | null;
   } | null;
   enrollment_negotiation: { status: string; token: string | null }[] | null;
@@ -73,7 +84,7 @@ export async function journeys(
   const { data, error } = await db
     .from("enrollment_process" as never)
     .select(
-      "child_id, tasks, appointment_id, devolutiva_appointment_id, turma, enrollment_child(submitted, turma:data->cadastro_matricula->>turma), enrollment_negotiation(status, token)",
+      "child_id, tasks, appointment_id, devolutiva_appointment_id, turma, enrollment_child(submitted, turma:data->cadastro_matricula->>turma, ano:data->cadastro_matricula->>ano_letivo), enrollment_negotiation(status, token)",
     )
     .in("child_id", childIds);
   if (error) return out;
@@ -81,6 +92,11 @@ export async function journeys(
 
   for (const r of rows) {
     const tasks = r.tasks ?? {};
+    const facts = factsOf(
+      r.enrollment_child?.submitted,
+      r.enrollment_child?.turma,
+      r.turma,
+    );
     const live =
       (r.enrollment_negotiation ?? []).find((n) => n.status !== "cancelada") ??
       null;
@@ -98,12 +114,28 @@ export async function journeys(
         key: d.key,
         label: d.label,
         hint: d.hint,
+        info: d.info,
         familyNA: Boolean(d.familyNA),
-        state: tasks[d.key]?.s ?? "pendente",
+        later: Boolean(d.later),
+        ...(d.later
+          ? {
+              deadline: fmtDateBR(
+                transferDeadline(
+                  r.enrollment_child?.ano ?? "",
+                  tasks.transferencia_prazo?.at,
+                ),
+              ),
+              deferredAt:
+                tasks.transferencia_prazo?.s === "feito"
+                  ? tasks.transferencia_prazo.at
+                  : undefined,
+            }
+          : {}),
+        state: taskState(d.key, tasks, facts),
         byFamily: tasks[d.key]?.by === "família",
         files: (tasks[d.key]?.files ?? []).map((f) => f.name),
       })),
-      released: fichasReleased(tasks),
+      released: fichasReleased(tasks, facts),
       contrato: tasks.contrato?.s === "feito",
       anamnese: await anamneseOf(r.appointment_id, tasks),
       devolutiva: await devolutivaOf(r, tasks),

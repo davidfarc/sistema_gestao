@@ -2,7 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { autoAdvance, DOCS, factsOf, type TaskMap } from "./process";
+import { autoAdvance, factsOf, fichasReleased, type TaskMap } from "./process";
 
 /**
  * Depois de um envio de ficha: o card do aluno anda para frente se a etapa
@@ -95,7 +95,14 @@ export async function patchTasks(
       opts.advance &&
       !tasks.negociacao?.s &&
       !(p.enrollment_negotiation ?? []).some((n) => n.status !== "cancelada") &&
-      (tasks.fichas_liberadas || DOCS.every((d) => tasks[d.key]?.s))
+      fichasReleased(
+        tasks,
+        factsOf(
+          p.enrollment_child?.submitted,
+          p.enrollment_child?.turma,
+          p.turma,
+        ),
+      )
     )
       tasks.negociacao = {
         ...(tasks.negociacao?.files ? { files: tasks.negociacao.files } : {}),

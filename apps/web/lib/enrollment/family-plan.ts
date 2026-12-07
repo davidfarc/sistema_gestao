@@ -17,7 +17,14 @@ import { businessDaysBetween } from "@ecco/core";
 
 import type { Purpose } from "@/lib/meta/purposes";
 
-import { fichasReleased, DOCS, type TaskMap } from "./process";
+import {
+  docResolved,
+  fichasReleased,
+  DOCS,
+  transferDeadline,
+  transferReminders,
+  type TaskMap,
+} from "./process";
 
 export interface PlanInput {
   id: string;
@@ -29,7 +36,25 @@ export interface PlanInput {
   /** Devolutiva liberada (prova de sondagem feita, Fundamental). */
   devolutivaOpen?: boolean;
   devolutivaAppointmentId?: string | null;
+  /** Turma (decide os documentos do Junior 2 em diante). */
+  turma?: string;
+  /** Ano letivo da matrícula (prazo da transferência definitiva). */
+  anoLetivo?: string;
 }
+
+const factsOfPlan = (p: PlanInput): Record<string, string> =>
+  p.turma ? { turma: p.turma } : {};
+
+/** Transferência definitiva adiada pela família e ainda não entregue. */
+const transferPending = (p: PlanInput) =>
+  p.tasks.transferencia_prazo?.s === "feito" && !docResolvedNow(p);
+const docResolvedNow = (p: PlanInput) =>
+  // Sem o aceite do prazo: entregue, "não se aplica" ou fora do Junior 2+.
+  docResolved(
+    "doc_historico",
+    { ...p.tasks, transferencia_prazo: {} },
+    factsOfPlan(p),
+  );
 
 export interface PlannedMessage {
   purpose: Purpose;
@@ -63,7 +88,7 @@ const max = (...xs: (string | undefined | null)[]) =>
 /** Etapa em que a família está agora (para o link e o lembrete). */
 export function familyStep(p: PlanInput): Purpose | null {
   if (p.negotiationPending) return null;
-  if (!fichasReleased(p.tasks)) return "matricula_inicio";
+  if (!fichasReleased(p.tasks, factsOfPlan(p))) return "matricula_inicio";
   if (!p.submitted.cadastro_matricula) return "ficha_cadastro";
   if (!p.submitted.ficha_estudante) return "ficha_estudante";
   if (p.tasks.contrato?.s === "feito" && !p.appointmentId)
@@ -77,7 +102,7 @@ export function familyStep(p: PlanInput): Purpose | null {
 export function stillRelevant(purpose: Purpose, p: PlanInput): boolean {
   switch (purpose) {
     case "matricula_inicio":
-      return !p.negotiationPending && !fichasReleased(p.tasks);
+      return !p.negotiationPending && !fichasReleased(p.tasks, factsOfPlan(p));
     case "ficha_cadastro":
       return !p.negotiationPending && !p.submitted.cadastro_matricula;
     case "ficha_estudante":
@@ -86,6 +111,8 @@ export function stillRelevant(purpose: Purpose, p: PlanInput): boolean {
       return !p.appointmentId;
     case "devolutiva_liberada":
       return Boolean(p.devolutivaOpen) && !p.devolutivaAppointmentId;
+    case "transferencia_pendente":
+      return transferPending(p);
     default:
       return true;
   }
@@ -103,7 +130,7 @@ export function planSteps(
 
   if (
     !p.negotiationPending &&
-    fichasReleased(t) &&
+    fichasReleased(t, factsOfPlan(p)) &&
     !p.submitted.cadastro_matricula
   ) {
     const at = t.fichas_liberadas
@@ -136,6 +163,28 @@ export function planSteps(
       key: `${p.id}:prox:devolutiva_liberada`,
       dueAt: new Date(t.sondagem!.at!),
     });
+
+  // Transferência definitiva adiada: duas cobranças antes do prazo (20/01 e
+  // 11/02 no prazo padrão de 15/02), às 9h, só se ainda não chegou.
+  if (transferPending(p)) {
+    const deadline = transferDeadline(
+      p.anoLetivo ?? "",
+      t.transferencia_prazo?.at,
+    );
+    for (const day of transferReminders(deadline)) {
+      const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+      const due = recifeAt(y, m - 1, d, 9);
+      if (due.getTime() < now.getTime() - 2 * 24 * HOUR) continue; // passou
+      out.push({
+        purpose: "transferencia_pendente",
+        key: `${p.id}:transf:${day}`,
+        dueAt: due,
+        payload: {
+          prazo: `${deadline.slice(8, 10)}/${deadline.slice(5, 7)}/${deadline.slice(0, 4)}`,
+        },
+      });
+    }
+  }
 
   const step = familyStep(p);
   if (step) {

@@ -425,6 +425,45 @@ export async function setFamilyDocNA(
   return { ok: true, journey: (await journeys([c.id])).get(c.id) ?? null };
 }
 
+/**
+ * Transferência definitiva ainda não emitida: a família aceita o termo do
+ * prazo de entrega (registrado com data e hora). Resolve a etapa Documentos;
+ * o card espera o documento na coluna "Aguardando transferência definitiva" e
+ * a família recebe as cobranças antes do prazo.
+ */
+export async function deferTransfer(
+  token: string,
+  childId: string,
+): Promise<Result<{ journey: Journey | null }>> {
+  const f = await family(token);
+  if (!f) return { ok: false, error: "Link inválido ou vencido." };
+  const c = await child(f.id, childId);
+  if (!c) return { ok: false, error: "Ficha não encontrada." };
+  const { data } = await createAdminClient()
+    .from("enrollment_process" as never)
+    .select("id")
+    .eq("child_id", c.id)
+    .maybeSingle();
+  const p = data as { id: string } | null;
+  if (!p) return { ok: false, error: "Não foi possível salvar." };
+  const r = await patchTasks(
+    p.id,
+    (tasks) => {
+      if (tasks.doc_historico?.s || tasks.doc_historico?.files?.length)
+        return "Este documento já foi registrado.";
+      if (tasks.transferencia_prazo?.s) return;
+      tasks.transferencia_prazo = {
+        s: "feito",
+        at: new Date().toISOString(),
+        by: "família (ciência do prazo da transferência definitiva)",
+      };
+    },
+    { advance: true },
+  );
+  if (!r.ok) return r;
+  return { ok: true, journey: (await journeys([c.id])).get(c.id) ?? null };
+}
+
 /** Caminho atualizado de um filho (depois de enviar um documento). */
 export async function childJourney(
   token: string,

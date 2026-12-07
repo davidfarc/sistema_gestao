@@ -915,6 +915,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
   - Cobranças automáticas (WhatsApp oficial, novo uso `transferencia_pendente`): 20/01 e 11/02 (configuráveis por ano), só se o documento ainda não chegou.
   - Matrícula de fevereiro em diante: o documento vai junto com os outros (sem o botão). A confirmar a janela do botão (proposta: agosto a janeiro).
 - **Fichas no card (07/12)**: os botões "Ficha 1" / "Ficha 2" do card abrem hoje a ficha da família em modo equipe, editável (`/matricula/<token>?equipe=1`). O David acha perigoso: trocar por uma visualização só leitura (a mesma de Novos alunos → Matrículas, já na família/aluno), deixando a edição só pelo "Editar ficha" de lá.
+- **Transferência definitiva: FEITO (07/12, F3.2, migration 0088)**:
+  - `doc_historico` virou "Transferência definitiva (histórico escolar)". Quitação, vínculo e transferência têm `junior2`: com turma abaixo do Junior 2 (ou Infantil) ficam "não se aplica" sozinhos; do Junior 2 em diante (ou sem turma) são obrigatórios, sem "não se aplica" da família (a equipe pode marcar no card). Botão (i) em quitação e vínculo explica que a mesma declaração serve para os dois se disser a turma.
+  - Botão "Ainda não foi emitido pela escola anterior" (sempre disponível, decisão do David: sem janela de meses): aviso + termo + "Li e concordo" → `tasks.transferencia_prazo` (feito, data, "família (ciência...)"). O documento conta como resolvido para liberar as fichas; a família continua podendo enviar pelo link.
+  - Prazo: 15/02 do ano letivo da Ficha 1 (`cadastro_matricula.ano_letivo`); se o aceite for depois disso, aceite + 60 dias. Cobranças (uso `transferencia_pendente`, variáveis responsável, aluno, prazo): 26 e 4 dias antes do prazo (20/01 e 11/02), 9h, só se o documento ainda não chegou.
+  - Coluna nova `transferencia` antes de Concluído (tarefa automática que espelha o documento). Card do Junior 2+ sem o documento para nela; chegando (família ou equipe), vai sozinho para Concluído.
+  - 0088: cria a coluna nos pipelines Matrículas existentes, atualiza `enrollment_board()` e aceita o uso `transferencia_pendente`. Aplicar ANTES de publicar.
+
 ### Banco
 
 | Migration | O que faz | Situação |
