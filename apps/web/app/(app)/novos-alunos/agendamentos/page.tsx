@@ -15,6 +15,7 @@ import { ActionForm } from "@/components/anamnese/action-form";
 import { SubmitButton } from "@/components/anamnese/submit-button";
 import { FilterBar } from "@/components/anamnese/filter-bar";
 import { AppointmentStatusBadge, SyncBadge } from "@/components/anamnese/status-badges";
+import { AppointmentQuickPanel, AppointmentQuickStatus } from "@/components/anamnese/quick-buttons";
 import { requireActor } from "@/lib/actor";
 import { canManageEnrollment } from "@/lib/enrollment/access";
 import { openProcessesForBooking } from "@/lib/enrollment/anamnese";
@@ -68,7 +69,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   const qs = (extra: Record<string, string>) => filtersToQuery(f, extra);
   const pages = Math.ceil(total / PAGE);
   const slotLabel = (s: (typeof freeSlots)[number], withSegment = true) =>
-    `${withSegment ? `${s.segment.name} — ` : ""}${fmtDate(s.startsAt)} ${fmtTime(s.startsAt)} — ${s.psychologist.name}`;
+    `${s.kind === "DEVOLUTIVA" ? "Devolutiva · " : ""}${withSegment ? `${s.segment.name} — ` : ""}${fmtDate(s.startsAt)} ${fmtTime(s.startsAt)} — ${s.psychologist.name}`;
 
   return (
     <>
@@ -132,6 +133,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
           <CardContent className="space-y-6">
             <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
               {[
+                ["Tipo", detail.kind === "DEVOLUTIVA" ? "Devolutiva (online)" : "Anamnese"],
                 ["Segmento", detail.segment.name], ["Turma / série", detail.studentClass ?? "—"], ["Psicóloga", detail.psychologist.name],
                 ["Data e horário", `${fmtDate(detail.startsAt)} · ${fmtTime(detail.startsAt)} às ${fmtTime(detail.endsAt)}`],
                 ["Telefone", formatPhone(detail.phone)], ["E-mail", detail.email],
@@ -142,6 +144,18 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
                 <div key={k} className="flex justify-between gap-3 border-b py-1.5 border-surface-medium"><dt className="text-secondary">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
               ))}
             </dl>
+
+            {canManageAppointment(user, detail, settings) && detail.status !== "CANCELLED" && (
+              <AppointmentQuickPanel a={detail} infantil={detail.segment.slug === "educacao-infantil"} />
+            )}
+            {detail.meetUrl && (
+              <p className="text-sm">
+                Devolutiva online:{" "}
+                <a className="font-semibold text-primary underline" href={detail.meetUrl} target="_blank" rel="noreferrer">
+                  {detail.meetUrl}
+                </a>
+              </p>
+            )}
 
             <div>
               <h3 className="mb-2 text-sm font-semibold">Google Agenda</h3>
@@ -165,28 +179,23 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
             {canManageAppointment(user, detail, settings) && detail.status !== "CANCELLED" && (
               <div className="grid gap-6 lg:grid-cols-3">
                 <ActionForm action={updateAppointmentAction} className="space-y-3 lg:col-span-1">
-                  <h3 className="text-sm font-semibold">Editar dados e situação</h3>
+                  <h3 className="text-sm font-semibold">Editar dados</h3>
                   <input type="hidden" name="appointmentId" value={detail.id} />
                   <Field label="Responsável"><Input name="guardianName" defaultValue={detail.guardianName} required /></Field>
                   <Field label="Aluno(a)"><Input name="studentName" defaultValue={detail.studentName} required /></Field>
                   <Field label="Turma / série"><Input name="studentClass" defaultValue={detail.studentClass ?? ""} maxLength={40} /></Field>
                   <Field label="Telefone"><Input name="phone" defaultValue={detail.phone} required /></Field>
                   <Field label="E-mail"><Input name="email" type="email" defaultValue={detail.email} required /></Field>
-                  <Field label="Situação">
-                    <Select name="status" defaultValue={detail.status}>
-                      <option value="CONFIRMED">Confirmado</option><option value="COMPLETED">Realizado</option><option value="NO_SHOW">Não compareceu</option>
-                    </Select>
-                  </Field>
                   <SubmitButton size="sm">Salvar</SubmitButton>
                 </ActionForm>
 
                 <ActionForm action={rescheduleAppointmentAction} className="space-y-3">
                   <h3 className="text-sm font-semibold">Remarcar</h3>
                   <input type="hidden" name="appointmentId" value={detail.id} />
-                  <Field label="Novo horário (mesmo segmento)">
+                  <Field label="Novo horário (mesmo segmento e tipo)">
                     <Select name="newSlotId" required>
                       <option value="">Selecione…</option>
-                      {freeSlots.filter((s) => s.segmentId === detail.segmentId).map((s) => <option key={s.id} value={s.id}>{slotLabel(s, false)}</option>)}
+                      {freeSlots.filter((s) => s.segmentId === detail.segmentId && s.kind === detail.kind).map((s) => <option key={s.id} value={s.id}>{slotLabel(s, false)}</option>)}
                     </Select>
                   </Field>
                   <SubmitButton size="sm" variant="outline">Remarcar</SubmitButton>
@@ -210,7 +219,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
         <Card>
           <Table>
             <thead>
-              <tr><Th>Aluno</Th><Th>Turma</Th><Th>Responsável</Th><Th>Segmento</Th><Th>Psicóloga</Th><Th>Data</Th><Th>Horário</Th><Th>Status</Th><Th>Agenda Google</Th><Th /></tr>
+              <tr><Th>Aluno</Th><Th>Tipo</Th><Th>Turma</Th><Th>Responsável</Th><Th>Segmento</Th><Th>Psicóloga</Th><Th>Data</Th><Th>Horário</Th><Th>Status</Th><Th>Agenda Google</Th><Th /></tr>
             </thead>
             <tbody>
               {rows.map((a) => {
@@ -218,13 +227,21 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
                 return (
                   <tr key={a.id} className={a.status === "CANCELLED" ? "opacity-60" : ""}>
                     <Td className="font-medium">{a.studentName}</Td>
+                    <Td className="whitespace-nowrap">{a.kind === "DEVOLUTIVA" ? "Devolutiva" : "Anamnese"}</Td>
                     <Td className="whitespace-nowrap">{a.studentClass ?? "—"}</Td>
                     <Td>{a.guardianName}</Td>
                     <Td>{a.segment.name}</Td>
                     <Td>{a.psychologist.name}</Td>
                     <Td className="whitespace-nowrap">{fmtDate(a.startsAt)}</Td>
                     <Td className="whitespace-nowrap tabular-nums">{fmtTime(a.startsAt)}</Td>
-                    <Td><AppointmentStatusBadge status={a.status} /></Td>
+                    <Td>
+                      <div className="grid gap-1">
+                        <AppointmentStatusBadge status={a.status} />
+                        {a.status === "CONFIRMED" && a.startsAt < new Date() && canManageAppointment(user, a, settings) && (
+                          <AppointmentQuickStatus id={a.id} status={a.status} />
+                        )}
+                      </div>
+                    </Td>
                     <Td>{worst ? <SyncBadge status={worst.status} /> : "—"}</Td>
                     <Td><Link className="font-semibold text-primary hover:underline" href={`?${qs({ ver: a.id, ...(page > 1 ? { pg: String(page) } : {}) })}`}>Detalhes</Link></Td>
                   </tr>

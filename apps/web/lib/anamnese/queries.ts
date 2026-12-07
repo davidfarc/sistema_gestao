@@ -13,6 +13,7 @@ export type Filters = {
   segmentId?: string;
   psychologistId?: string;
   status?: AppointmentStatus;
+  kind?: "ANAMNESE" | "DEVOLUTIVA";
   q?: string;
 };
 
@@ -56,6 +57,7 @@ export function parseFilters(sp: SP, defaults: Period = "mes"): Filters {
     segmentId: one(sp.segmento),
     psychologistId: one(sp.psicologa),
     status: status && STATUSES.includes(status) ? status : undefined,
+    kind: one(sp.tipo) === "ANAMNESE" || one(sp.tipo) === "DEVOLUTIVA" ? (one(sp.tipo) as "ANAMNESE" | "DEVOLUTIVA") : undefined,
     q: one(sp.q)?.slice(0, 80),
   };
 }
@@ -67,6 +69,7 @@ export function appointmentWhere(user: SessionUser, f: Filters): Prisma.Appointm
     ...(f.segmentId ? { segmentId: f.segmentId } : {}),
     ...(vis.psychologistId ? { psychologistId: vis.psychologistId } : f.psychologistId ? { psychologistId: f.psychologistId } : {}),
     ...(f.status ? { status: f.status } : {}),
+    ...(f.kind ? { kind: f.kind } : {}),
     ...(f.q
       ? {
           OR: [
@@ -90,6 +93,8 @@ export async function dashboardStats(user: SessionUser, f: Filters) {
     startsAt: { gte: startOfLocalDay(f.from), lt: endOfLocalDay(f.to) },
     ...(f.segmentId ? { segmentId: f.segmentId } : {}),
     ...(vis.psychologistId ? { psychologistId: vis.psychologistId } : f.psychologistId ? { psychologistId: f.psychologistId } : {}),
+
+    ...(f.kind ? { kind: f.kind } : {}),
   };
 
   const [total, byStatus, bySegment, byPsy, slotsByStatus, upcoming, segments, psychologists] = await Promise.all([
@@ -140,6 +145,7 @@ export function filtersToQuery(f: Partial<Filters>, extra: Record<string, string
   if (f.segmentId) p.set("segmento", f.segmentId);
   if (f.psychologistId) p.set("psicologa", f.psychologistId);
   if (f.status) p.set("status", f.status);
+  if (f.kind) p.set("tipo", f.kind);
   if (f.q) p.set("q", f.q);
   for (const [k, v] of Object.entries(extra)) p.set(k, v);
   return p.toString();

@@ -24,11 +24,23 @@ function layout(s: AppSettings, title: string, inner: string): string {
 </div></body></html>`;
 }
 
+const isDev = (a: Full) => a.kind === "DEVOLUTIVA";
+const Word = (a: Full) => (isDev(a) ? "Devolutiva" : "Anamnese");
+const word = (a: Full) => (isDev(a) ? "devolutiva" : "anamnese");
+/** Devolutiva é online: no lugar das orientações de comparecimento, o Meet. */
+const instructions = (s: AppSettings, a: Full) =>
+  isDev(a)
+    ? a.meetUrl
+      ? `A devolutiva é online, pelo Google Meet: <a href="${a.meetUrl}">${esc(a.meetUrl)}</a>`
+      : "A devolutiva é online, pelo Google Meet. O link da reunião fica no link da matrícula e chega pelo WhatsApp."
+    : esc(s.attendanceInstructions).replace(/\n/g, "<br>");
+
 function details(a: Full): string {
   const row = (k: string, v: string) =>
     `<tr><td style="padding:6px 12px 6px 0;color:#6b7280;white-space:nowrap">${k}</td><td style="padding:6px 0;font-weight:600">${esc(v)}</td></tr>`;
   return `<table style="border-collapse:collapse;margin:12px 0">${[
     row("Código", a.code),
+    row("Tipo", isDev(a) ? "Devolutiva (online)" : "Anamnese"),
     row("Aluno(a)", a.studentName),
     ...(a.studentClass ? [row("Turma / série", a.studentClass)] : []),
     row("Responsável", a.guardianName),
@@ -41,12 +53,12 @@ function details(a: Full): string {
 
 function familyBooking(s: AppSettings, a: Full) {
   return {
-    subject: `Anamnese confirmada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
+    subject: `${Word(a)} confirmada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
     html: layout(
       s,
       "Agendamento confirmado",
-      `<p>Olá, <strong>${esc(a.guardianName)}</strong>! Sua anamnese foi agendada com sucesso.</p>${details(a)}
-<p><strong>Orientações para comparecimento</strong><br>${esc(s.attendanceInstructions).replace(/\n/g, "<br>")}</p>
+      `<p>Olá, <strong>${esc(a.guardianName)}</strong>! Sua ${word(a)} foi agendada com sucesso.</p>${details(a)}
+<p><strong>${isDev(a) ? "Como participar" : "Orientações para comparecimento"}</strong><br>${instructions(s, a)}</p>
 ${s.schoolContactPhone ? `<p>Dúvidas? Fale com a escola: <strong>${esc(s.schoolContactPhone)}</strong>.</p>` : ""}`,
     ),
   };
@@ -54,10 +66,10 @@ ${s.schoolContactPhone ? `<p>Dúvidas? Fale com a escola: <strong>${esc(s.school
 
 function staffBooking(s: AppSettings, a: Full, who: string) {
   return {
-    subject: `Nova anamnese – ${a.segment.name} – ${fmtDate(a.startsAt)} ${fmtTime(a.startsAt)}`,
+    subject: `Nova ${word(a)} – ${a.segment.name} – ${fmtDate(a.startsAt)} ${fmtTime(a.startsAt)}`,
     html: layout(
       s,
-      "Nova anamnese agendada",
+      `Nova ${word(a)} agendada`,
       `<p>${esc(who)}, uma família realizou um novo agendamento.</p>${details(a)}
 <p>Telefone: <strong>${esc(a.phone)}</strong><br>E-mail: <strong>${esc(a.email)}</strong></p>
 <p><a href="${appUrl()}/novos-alunos/agendamentos">Abrir em Novos alunos</a></p>`,
@@ -67,7 +79,7 @@ function staffBooking(s: AppSettings, a: Full, who: string) {
 
 function cancellation(s: AppSettings, a: Full, forFamily: boolean) {
   return {
-    subject: `Anamnese cancelada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
+    subject: `${Word(a)} cancelada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
     html: layout(
       s,
       "Agendamento cancelado",
@@ -79,24 +91,24 @@ ${forFamily ? `<p>Se desejar, você pode escolher um novo horário em <a href="$
 
 function reschedule(s: AppSettings, a: Full, oldStart: Date) {
   return {
-    subject: `Anamnese remarcada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
+    subject: `${Word(a)} remarcada – ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
     html: layout(
       s,
       "Agendamento remarcado",
-      `<p>Olá, <strong>${esc(a.guardianName)}</strong>. Sua anamnese foi remarcada (antes: ${fmtDate(oldStart)} às ${fmtTime(oldStart)}).</p>${details(a)}
-<p>${esc(s.attendanceInstructions).replace(/\n/g, "<br>")}</p>`,
+      `<p>Olá, <strong>${esc(a.guardianName)}</strong>. Sua ${word(a)} foi remarcada (antes: ${fmtDate(oldStart)} às ${fmtTime(oldStart)}).</p>${details(a)}
+<p>${instructions(s, a)}</p>`,
     ),
   };
 }
 
 function reminder(s: AppSettings, a: Full) {
   return {
-    subject: `Lembrete: anamnese em ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
+    subject: `Lembrete: ${word(a)} em ${fmtDate(a.startsAt)} às ${fmtTime(a.startsAt)}`,
     html: layout(
       s,
-      "Lembrete da sua anamnese",
+      `Lembrete da sua ${word(a)}`,
       `<p>Olá, <strong>${esc(a.guardianName)}</strong>! Este é um lembrete do seu agendamento.</p>${details(a)}
-<p>${esc(s.attendanceInstructions).replace(/\n/g, "<br>")}</p>`,
+<p>${instructions(s, a)}</p>`,
     ),
   };
 }

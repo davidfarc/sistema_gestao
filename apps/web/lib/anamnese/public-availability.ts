@@ -12,21 +12,25 @@ export async function publicWindow(now = new Date()) {
   };
 }
 
-export async function publicDates(segmentId: string, month: string) {
+type Kind = "ANAMNESE" | "DEVOLUTIVA";
+
+export async function publicDates(segmentId: string, month: string, kind: Kind = "ANAMNESE", psychologistId?: string) {
   const { min, max } = await publicWindow();
   const first = `${month}-01`;
   const next = new Date(`${first}T12:00:00Z`);
   next.setUTCMonth(next.getUTCMonth() + 1);
   const last = addDaysKey(next.toISOString().slice(0, 10), -1);
-  const dates = await availableDates(segmentId, first, last, min);
+  const dates = await availableDates(segmentId, first, last, min, kind, psychologistId);
   return dates.filter((d) => startOfLocalDay(d) <= max);
 }
 
-export async function publicSlots(segmentId: string, date: string) {
+export async function publicSlots(segmentId: string, date: string, kind: Kind = "ANAMNESE", psychologistId?: string) {
   const { min, max } = await publicWindow();
   const rows = await prisma.availabilitySlot.findMany({
     where: {
       segmentId,
+      kind,
+      ...(psychologistId ? { psychologistId } : {}),
       status: "AVAILABLE",
       startsAt: { gte: new Date(Math.max(startOfLocalDay(date).getTime(), min.getTime())), lt: new Date(Math.min(endOfLocalDay(date).getTime(), max.getTime())) },
       psychologist: { active: true, deletedAt: null },

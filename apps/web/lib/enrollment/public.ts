@@ -13,7 +13,10 @@ import {
   type NegotiationData,
 } from "./negotiation";
 import {
+  anamnesePsychologist,
+  bookDevolutivaForProcess,
   bookForProcess,
+  devolutivaOpen,
   familyMayBook,
   loadProc,
   segmentForTurma,
@@ -483,6 +486,73 @@ export async function familyBookAnamnese(
   const h = await headers();
   const r = await bookForProcess(b.p, slotId, {
     byStaff: false,
+    by: "família (pelo link)",
+    ip: h.get("cf-connecting-ip"),
+  });
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    journey: (await journeys([childId])).get(childId) ?? null,
+  };
+}
+
+/* ── Devolutiva pelo link (depois da prova de sondagem; 30 min, online) ── */
+
+async function devolutivaProc(token: string, childId: string) {
+  const f = await family(token);
+  if (!f) return null;
+  const c = await child(f.id, childId);
+  if (!c) return null;
+  const p = await loadProc({ child_id: c.id }).catch(() => null);
+  if (!p || !devolutivaOpen(p) || p.tasks.devolutiva_agendada?.s) return null;
+  const seg = await segmentForTurma(turmaOf(p));
+  if (!seg) return null;
+  // Com a psicóloga da anamnese, se ela tiver horário de devolutiva no mês;
+  // senão, com qualquer uma do segmento.
+  return { p, seg, psy: await anamnesePsychologist(p) };
+}
+
+export async function familyDevolutivaDates(
+  token: string,
+  childId: string,
+  month: string,
+): Promise<string[]> {
+  if (!/^\d{4}-\d{2}$/.test(month)) return [];
+  const b = await devolutivaProc(token, childId);
+  if (!b) return [];
+  const mine = b.psy
+    ? await publicDates(b.seg.id, month, "DEVOLUTIVA", b.psy)
+    : [];
+  return mine.length ? mine : publicDates(b.seg.id, month, "DEVOLUTIVA");
+}
+
+export async function familyDevolutivaSlots(
+  token: string,
+  childId: string,
+  date: string,
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const b = await devolutivaProc(token, childId);
+  if (!b) return [];
+  const mine = b.psy
+    ? await publicSlots(b.seg.id, date, "DEVOLUTIVA", b.psy)
+    : [];
+  return mine.length ? mine : publicSlots(b.seg.id, date, "DEVOLUTIVA");
+}
+
+export async function familyBookDevolutiva(
+  token: string,
+  childId: string,
+  slotId: string,
+): Promise<Result<{ journey: Journey | null }>> {
+  const b = await devolutivaProc(token, childId);
+  if (!b)
+    return {
+      ok: false,
+      error: "A devolutiva ainda não está liberada. Fale com a secretaria.",
+    };
+  const h = await headers();
+  const r = await bookDevolutivaForProcess(b.p, slotId, {
     by: "família (pelo link)",
     ip: h.get("cf-connecting-ip"),
   });

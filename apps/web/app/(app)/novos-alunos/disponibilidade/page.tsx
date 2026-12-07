@@ -100,6 +100,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                 <Field label="Segmento">
                   <Select name="segmentId" required>{segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
                 </Field>
+                <Field label="Tipo"><Select name="kind" defaultValue="ANAMNESE"><option value="ANAMNESE">Anamnese (presencial)</option><option value="DEVOLUTIVA">Devolutiva (online, use 30 min)</option></Select></Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Data inicial"><Input type="date" name="startDate" defaultValue={todayKey()} min={todayKey()} required /></Field>
                   <Field label="Data final"><Input type="date" name="endDate" defaultValue={addDaysKey(todayKey(), 30)} min={todayKey()} required /></Field>
@@ -136,6 +137,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
               <ActionForm action={releaseSpecificDateAction} className="space-y-3">
                 {hidden}
                 <Field label="Segmento"><Select name="segmentId">{segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
+                <Field label="Tipo"><Select name="kind" defaultValue="ANAMNESE"><option value="ANAMNESE">Anamnese (presencial)</option><option value="DEVOLUTIVA">Devolutiva (online, use 30 min)</option></Select></Field>
                 <Field label="Data"><Input type="date" name="date" min={todayKey()} required /></Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Início"><Input type="time" name="start" defaultValue="08:00" required /></Field>
@@ -174,6 +176,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                   <span>
                     <strong>{r.weekdays.map((d) => WEEKDAY_LABELS[d]).join(", ")}</strong> · {minutesToHHmm(r.startMinute)}–{minutesToHHmm(r.endMinute)} · {r.durationMinutes} min
                     {r.gapMinutes ? ` (+${r.gapMinutes} min)` : ""} · {r.segment.name}
+                    {r.kind === "DEVOLUTIVA" && <> · <strong>Devolutiva</strong></>}
                     <span className="block text-xs text-secondary">
                       {r.startDate.toISOString().slice(0, 10).split("-").reverse().join("/")} a {r.endDate.toISOString().slice(0, 10).split("-").reverse().join("/")}
                     </span>
@@ -211,7 +214,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                   return (
                     <li key={s.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                       <span className="w-24 font-mono font-semibold tabular-nums">{fmtTime(s.startsAt)}–{fmtTime(s.endsAt)}</span>
-                      <span className="text-secondary">{s.segment.name}</span>
+                      <span className="text-secondary">{s.segment.name}{s.kind === "DEVOLUTIVA" ? " · Devolutiva" : ""}</span>
                       <Badge variant={s.status === "AVAILABLE" ? "success" : s.status === "BOOKED" ? "default" : "muted"}>
                         {s.status === "AVAILABLE" ? "Livre" : s.status === "BOOKED" ? "Agendado" : "Bloqueado"}
                       </Badge>

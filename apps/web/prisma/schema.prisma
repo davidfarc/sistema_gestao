@@ -7,7 +7,7 @@
 // cliente usa o adaptador pg (driverAdapters), como no guia do OpenNext.
 
 generator client {
-  provider        = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -33,6 +33,11 @@ enum AppointmentStatus {
   CANCELLED
   COMPLETED
   NO_SHOW
+}
+
+enum AppointmentKind {
+  ANAMNESE
+  DEVOLUTIVA
 }
 
 enum CalendarTarget {
@@ -105,14 +110,14 @@ model Psychologist {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  user         User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  segments     PsychologistSegment[]
-  rules        AvailabilityRule[]
-  slots        AvailabilitySlot[]
-  appointments Appointment[]
-  connections  GoogleCalendarConnection[]
+  user          User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  segments      PsychologistSegment[]
+  rules         AvailabilityRule[]
+  slots         AvailabilitySlot[]
+  appointments  Appointment[]
+  connections   GoogleCalendarConnection[]
   /// Outras psicólogas cujos dados administrativos esta pode ver (autorizado pelo admin).
-  canViewOthers Boolean                  @default(false)
+  canViewOthers Boolean                    @default(false)
 
   @@index([active])
 }
@@ -148,43 +153,46 @@ model PsychologistSegment {
 
 /// Regra recorrente: gera AvailabilitySlot entre startDate e endDate.
 model AvailabilityRule {
-  id              String   @id @default(cuid())
+  id              String          @id @default(cuid())
   psychologistId  String
   segmentId       String
-  startDate       DateTime @db.Date
-  endDate         DateTime @db.Date
+  startDate       DateTime        @db.Date
+  endDate         DateTime        @db.Date
   /// 0 = domingo ... 6 = sábado
   weekdays        Int[]
   /// Minutos desde 00:00 (horário local de Recife)
   startMinute     Int
   endMinute       Int
   durationMinutes Int
-  gapMinutes      Int      @default(0)
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  gapMinutes      Int             @default(0)
+  /// Anamnese (presencial) ou devolutiva (30 min, online)
+  kind            AppointmentKind @default(ANAMNESE)
+  active          Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  psychologist Psychologist  @relation(fields: [psychologistId], references: [id], onDelete: Cascade)
-  segment      SchoolSegment @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  psychologist Psychologist       @relation(fields: [psychologistId], references: [id], onDelete: Cascade)
+  segment      SchoolSegment      @relation(fields: [segmentId], references: [id], onDelete: Restrict)
   slots        AvailabilitySlot[]
 
   @@index([psychologistId, active])
 }
 
 model AvailabilitySlot {
-  id             String     @id @default(cuid())
+  id             String          @id @default(cuid())
   psychologistId String
   segmentId      String
   ruleId         String?
-  startsAt       DateTime   @db.Timestamptz(3)
-  endsAt         DateTime   @db.Timestamptz(3)
-  status         SlotStatus @default(AVAILABLE)
+  startsAt       DateTime        @db.Timestamptz(3)
+  endsAt         DateTime        @db.Timestamptz(3)
+  status         SlotStatus      @default(AVAILABLE)
+  kind           AppointmentKind @default(ANAMNESE)
   blockReason    String?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
-  psychologist Psychologist     @relation(fields: [psychologistId], references: [id], onDelete: Cascade)
-  segment      SchoolSegment    @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  psychologist Psychologist      @relation(fields: [psychologistId], references: [id], onDelete: Cascade)
+  segment      SchoolSegment     @relation(fields: [segmentId], references: [id], onDelete: Restrict)
   rule         AvailabilityRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
   appointments Appointment[]
 
@@ -205,33 +213,38 @@ model Appointment {
   startsAt       DateTime          @db.Timestamptz(3)
   endsAt         DateTime          @db.Timestamptz(3)
   status         AppointmentStatus @default(CONFIRMED)
+  kind           AppointmentKind   @default(ANAMNESE)
+  /// Link do Google Meet (devolutiva online), criado com o evento no Google
+  meetUrl        String?
+  /// Prova de sondagem feita (Fundamental), marcada pela psicóloga
+  sondagemAt     DateTime?         @db.Timestamptz(3)
 
-  guardianName   String
-  studentName    String
+  guardianName String
+  studentName  String
   /// Turma/série do aluno, informada pela família (texto livre curto; nulo nos agendamentos antigos)
-  studentClass   String?
-  phone          String
-  email          String
+  studentClass String?
+  phone        String
+  email        String
 
   consentAt      DateTime
   consentVersion String
   consentIp      String?
 
-  cancelledAt    DateTime?
-  cancelReason   String?
-  cancelledById  String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  cancelledById     String?
   rescheduledFromId String?
-  reminderSentAt DateTime?
+  reminderSentAt    DateTime?
   /// Para retenção/anonimização LGPD
-  anonymizedAt   DateTime?
+  anonymizedAt      DateTime?
 
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  slot         AvailabilitySlot @relation(fields: [slotId], references: [id], onDelete: Restrict)
-  psychologist Psychologist     @relation(fields: [psychologistId], references: [id], onDelete: Restrict)
-  segment      SchoolSegment    @relation(fields: [segmentId], references: [id], onDelete: Restrict)
-  events       GoogleCalendarEvent[]
+  slot          AvailabilitySlot      @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  psychologist  Psychologist          @relation(fields: [psychologistId], references: [id], onDelete: Restrict)
+  segment       SchoolSegment         @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+  events        GoogleCalendarEvent[]
   notifications Notification[]
 
   // Índice único PARCIAL (slotId WHERE status IN ('CONFIRMED','COMPLETED','NO_SHOW'))
@@ -244,19 +257,19 @@ model Appointment {
 }
 
 model GoogleCalendarConnection {
-  id             String         @id @default(cuid())
-  kind           ConnectionKind
+  id              String         @id @default(cuid())
+  kind            ConnectionKind
   /// Preenchido quando kind = PSYCHOLOGIST; nulo para a agenda geral da equipe.
-  psychologistId String?
-  googleEmail    String
+  psychologistId  String?
+  googleEmail     String
   /// Refresh token criptografado (AES-256-GCM, formato iv:tag:ciphertext em base64)
   refreshTokenEnc String
   /// ID do calendário que recebe os eventos ("primary" ou id específico)
-  calendarId     String         @default("primary")
-  active         Boolean        @default(true)
-  lastError      String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  calendarId      String         @default("primary")
+  active          Boolean        @default(true)
+  lastError       String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   psychologist Psychologist? @relation(fields: [psychologistId], references: [id], onDelete: Cascade)
 
@@ -264,22 +277,22 @@ model GoogleCalendarConnection {
 }
 
 model GoogleCalendarEvent {
-  id            String         @id @default(cuid())
-  appointmentId String
-  target        CalendarTarget
+  id             String         @id @default(cuid())
+  appointmentId  String
+  target         CalendarTarget
   /// ID determinístico enviado ao Google (evita duplicados nas retentativas)
-  googleEventId String
-  calendarId    String?
+  googleEventId  String
+  calendarId     String?
   /// Psicóloga dona da agenda onde o evento (target PSYCHOLOGIST) está hoje. Permite remover da agenda antiga numa remarcação.
   psychologistId String?
-  status        SyncStatus     @default(PENDING)
-  attempts      Int            @default(0)
-  lastError     String?
-  lastAttemptAt DateTime?
-  nextAttemptAt DateTime?
-  syncedAt      DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  status         SyncStatus     @default(PENDING)
+  attempts       Int            @default(0)
+  lastError      String?
+  lastAttemptAt  DateTime?
+  nextAttemptAt  DateTime?
+  syncedAt       DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
 

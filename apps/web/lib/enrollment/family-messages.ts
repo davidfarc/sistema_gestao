@@ -30,6 +30,8 @@ interface Row {
   created_at: string;
   tasks: TaskMap;
   appointment_id: string | null;
+  devolutiva_appointment_id: string | null;
+  turma: string;
   family_id: string;
   enrollment_family: {
     token: string;
@@ -65,6 +67,12 @@ const toInput = (r: Row): PlanInput => ({
     (n) => n.status !== "aceita" && n.status !== "cancelada",
   ),
   appointmentId: r.appointment_id,
+  devolutivaAppointmentId: r.devolutiva_appointment_id,
+  devolutivaOpen:
+    r.tasks?.sondagem?.s === "feito" &&
+    /^Junior\b/.test(
+      str(r.enrollment_child?.data?.cadastro_matricula?.turma) || r.turma || "",
+    ),
 });
 
 export async function runFamilyMessages(
@@ -86,7 +94,7 @@ export async function runFamilyMessages(
     const { data } = await db
       .from("enrollment_process" as never)
       .select(
-        "id, organization_id, created_at, tasks, appointment_id, family_id, enrollment_family(token, label, data), enrollment_child(data, submitted), enrollment_negotiation(status)",
+        "id, organization_id, created_at, tasks, appointment_id, devolutiva_appointment_id, turma, family_id, enrollment_family(token, label, data), enrollment_child(data, submitted), enrollment_negotiation(status)",
       )
       .eq("organization_id", s.organization_id)
       .is("archived_at", null)
@@ -100,16 +108,21 @@ export async function runFamilyMessages(
       for (const m of planSteps(toInput(r), startedAt, now))
         planned.push({ ...m, processId: r.id });
 
-    // Agendamentos ligados (anamnese; a devolutiva entra na Fase 2).
-    const apptIds = rows
-      .map((r) => r.appointment_id)
-      .filter((x): x is string => !!x);
-    const appts = apptIds.length
+    // Agendamentos ligados: anamnese (na escola) e devolutiva (online, Meet).
+    const procOf = new Map<string, Row>();
+    for (const r of rows) {
+      if (r.appointment_id) procOf.set(r.appointment_id, r);
+      if (r.devolutiva_appointment_id)
+        procOf.set(r.devolutiva_appointment_id, r);
+    }
+    const appts = procOf.size
       ? await prisma.appointment
           .findMany({
-            where: { id: { in: apptIds } },
+            where: { id: { in: [...procOf.keys()] } },
             select: {
               id: true,
+              kind: true,
+              meetUrl: true,
               startsAt: true,
               createdAt: true,
               status: true,
@@ -120,8 +133,19 @@ export async function runFamilyMessages(
       : [];
     const wantedAppt = new Set<string>();
     for (const a of appts) {
-      const r = rows.find((x) => x.appointment_id === a.id);
+      const r = procOf.get(a.id);
       if (!r || a.createdAt.toISOString() < startedAt) continue;
+      const dev = a.kind === "DEVOLUTIVA";
+      // Devolutiva: espera o link do Meet (até 30 min) para a confirmação já levar o link.
+      if (
+        dev &&
+        !a.meetUrl &&
+        now.getTime() - a.createdAt.getTime() < 30 * 60_000
+      ) {
+        wantedAppt.add(`${r.id}:ag:${a.id}:`); // não cancela o que já existe
+
+        continue;
+      }
       for (const m of planAppointment(
         r.id,
         {
@@ -130,8 +154,12 @@ export async function runFamilyMessages(
           createdAt: a.createdAt,
           status: a.status,
           psychologist: first(a.psychologist.name),
-          kind: "anamnese",
-          location: "na escola",
+          kind: dev ? "devolutiva" : "anamnese",
+          location: dev
+            ? a.meetUrl
+              ? `online, pelo Google Meet: ${a.meetUrl}`
+              : "online, pelo Google Meet (o link está na página da matrícula)"
+            : "na escola",
         },
         now,
       )) {
@@ -165,7 +193,11 @@ export async function runFamilyMessages(
       .eq("status", "pendente")
       .like("key", "%:ag:%");
     const stale = ((pendAppt ?? []) as { id: string; key: string }[])
-      .filter((m) => !wantedAppt.has(m.key))
+      .filter(
+        (m) =>
+          !wantedAppt.has(m.key) &&
+          ![...wantedAppt].some((w) => w.endsWith(":") && m.key.startsWith(w)),
+      )
       .map((m) => m.id);
     if (stale.length)
       await db

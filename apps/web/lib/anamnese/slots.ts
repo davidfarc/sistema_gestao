@@ -50,7 +50,14 @@ export type GenerateResult = { created: number; skippedPast: number; skippedConf
  */
 export async function persistSlots(
   tx: Tx,
-  args: { psychologistId: string; segmentId: string; ruleId: string | null; times: SlotTime[]; now?: Date },
+  args: {
+    psychologistId: string;
+    segmentId: string;
+    ruleId: string | null;
+    times: SlotTime[];
+    now?: Date;
+    kind?: "ANAMNESE" | "DEVOLUTIVA";
+  },
 ): Promise<GenerateResult> {
   const now = args.now ?? new Date();
   const future = args.times.filter((t) => t.startsAt > now);
@@ -82,6 +89,7 @@ export async function persistSlots(
         ruleId: args.ruleId,
         startsAt: t.startsAt,
         endsAt: t.endsAt,
+        kind: args.kind ?? "ANAMNESE",
       })),
     });
   }
@@ -89,11 +97,20 @@ export async function persistSlots(
 }
 
 /** Datas (yyyy-MM-dd, Recife) que possuem ao menos um horário LIVRE no segmento dentro de [from, to]. */
-export async function availableDates(segmentId: string, fromKey: string, toKey: string, minStart: Date): Promise<string[]> {
+export async function availableDates(
+  segmentId: string,
+  fromKey: string,
+  toKey: string,
+  minStart: Date,
+  kind: "ANAMNESE" | "DEVOLUTIVA" = "ANAMNESE",
+  psychologistId?: string,
+): Promise<string[]> {
   const from = new Date(Math.max(startOfLocalDay(fromKey).getTime(), minStart.getTime()));
   const rows = await prisma.availabilitySlot.findMany({
     where: {
       segmentId,
+      kind,
+      ...(psychologistId ? { psychologistId } : {}),
       status: "AVAILABLE",
       startsAt: { gte: from, lt: endOfLocalDay(toKey) },
       psychologist: { active: true, deletedAt: null },

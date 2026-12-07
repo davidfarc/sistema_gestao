@@ -36,11 +36,18 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário invá
 
 const commonSchema = z.object({
   segmentId: idSchema,
+  kind: z.enum(["ANAMNESE", "DEVOLUTIVA"]).default("ANAMNESE"),
   durationMinutes: z.coerce.number().int().min(10, "Duração mínima: 10 min").max(240, "Duração máxima: 240 min"),
   gapMinutes: z.coerce.number().int().min(0).max(120),
 });
 
-async function createRules(me: SessionUser, psychologistId: string, segmentId: string, rules: RuleInput[]) {
+async function createRules(
+  me: SessionUser,
+  psychologistId: string,
+  segmentId: string,
+  rules: RuleInput[],
+  kind: "ANAMNESE" | "DEVOLUTIVA" = "ANAMNESE",
+) {
   const total = rules.reduce((n, r) => n + expandRule(r).length, 0);
   if (total === 0) throw new ActionError("Nenhum horário seria gerado com estas configurações.");
   if (total > MAX_SLOTS) throw new ActionError(`Muitos horários de uma vez (${total}). Reduza o período.`);
@@ -54,10 +61,10 @@ async function createRules(me: SessionUser, psychologistId: string, segmentId: s
             psychologistId, segmentId,
             startDate: new Date(r.startDate), endDate: new Date(r.endDate),
             weekdays: r.weekdays, startMinute: r.startMinute, endMinute: r.endMinute,
-            durationMinutes: r.durationMinutes, gapMinutes: r.gapMinutes,
+            durationMinutes: r.durationMinutes, gapMinutes: r.gapMinutes, kind,
           },
         });
-        const g = await persistSlots(tx, { psychologistId, segmentId, ruleId: rule.id, times: expandRule(r) });
+        const g = await persistSlots(tx, { psychologistId, segmentId, ruleId: rule.id, times: expandRule(r), kind });
         // regra sem nenhum horário gerado não fica registrada como "ativa"
         if (g.created === 0) await tx.availabilityRule.delete({ where: { id: rule.id } });
         result.created += g.created;
@@ -75,7 +82,7 @@ async function createRules(me: SessionUser, psychologistId: string, segmentId: s
     },
     { timeout: 30_000, maxWait: 10_000 },
   );
-  await audit({ userId: me.id, action: "AVAILABILITY_RELEASED", entityType: "Psychologist", entityId: psychologistId, details: { segmentId, ...result } });
+  await audit({ userId: me.id, action: "AVAILABILITY_RELEASED", entityType: "Psychologist", entityId: psychologistId, details: { segmentId, kind, ...result } });
   revalidatePath("/novos-alunos/disponibilidade");
   revalidatePath("/novos-alunos/agenda");
   return result;
@@ -91,7 +98,7 @@ export async function releaseAvailabilityAction(_p: ActionState, fd: FormData): 
   return run(async () => {
     const me = await requireUserForAction(["ADMIN", "PSYCHOLOGIST"]);
     const psychologistId = await resolvePsychologist(me, fd);
-    const common = commonSchema.parse({ segmentId: str(fd, "segmentId"), durationMinutes: str(fd, "durationMinutes"), gapMinutes: str(fd, "gapMinutes") || 0 });
+    const common = commonSchema.parse({ segmentId: str(fd, "segmentId"), kind: str(fd, "kind") || undefined, durationMinutes: str(fd, "durationMinutes"), gapMinutes: str(fd, "gapMinutes") || 0 });
     await assertSegmentOfPsychologist(psychologistId, common.segmentId);
 
     const startDate = dateKeySchema.parse(str(fd, "startDate"));
@@ -112,7 +119,7 @@ export async function releaseAvailabilityAction(_p: ActionState, fd: FormData): 
       rules.push({ startDate, endDate, weekdays: [d], startMinute: sm, endMinute: em, durationMinutes: common.durationMinutes, gapMinutes: common.gapMinutes });
     }
     if (!rules.length) throw new ActionError("Selecione ao menos um dia da semana.");
-    return summary(await createRules(me, psychologistId, common.segmentId, rules));
+    return summary(await createRules(me, psychologistId, common.segmentId, rules, common.kind));
   });
 }
 
@@ -121,7 +128,7 @@ export async function releaseSpecificDateAction(_p: ActionState, fd: FormData): 
   return run(async () => {
     const me = await requireUserForAction(["ADMIN", "PSYCHOLOGIST"]);
     const psychologistId = await resolvePsychologist(me, fd);
-    const common = commonSchema.parse({ segmentId: str(fd, "segmentId"), durationMinutes: str(fd, "durationMinutes"), gapMinutes: str(fd, "gapMinutes") || 0 });
+    const common = commonSchema.parse({ segmentId: str(fd, "segmentId"), kind: str(fd, "kind") || undefined, durationMinutes: str(fd, "durationMinutes"), gapMinutes: str(fd, "gapMinutes") || 0 });
     await assertSegmentOfPsychologist(psychologistId, common.segmentId);
     const date = dateKeySchema.parse(str(fd, "date"));
     const sm = hhmmToMinutes(timeSchema.parse(str(fd, "start")));
@@ -130,7 +137,7 @@ export async function releaseSpecificDateAction(_p: ActionState, fd: FormData): 
     return summary(
       await createRules(me, psychologistId, common.segmentId, [
         { startDate: date, endDate: date, weekdays: [weekdayOf(date)], startMinute: sm, endMinute: em, durationMinutes: common.durationMinutes, gapMinutes: common.gapMinutes },
-      ]),
+      ], common.kind),
     );
   });
 }

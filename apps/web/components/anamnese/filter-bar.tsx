@@ -59,6 +59,13 @@ export function FilterBar({
           </Select>
         </label>
       )}
+      <label className="space-y-1 text-xs font-medium text-secondary">Tipo
+        <Select name="tipo" defaultValue={f.kind ?? ""} className="text-primary">
+          <option value="">Anamnese e devolutiva</option>
+          <option value="ANAMNESE">Anamnese</option>
+          <option value="DEVOLUTIVA">Devolutiva</option>
+        </Select>
+      </label>
       {showStatus && (
         <label className="space-y-1 text-xs font-medium text-secondary">Status
           <Select name="status" defaultValue={f.status ?? ""} className="text-primary">

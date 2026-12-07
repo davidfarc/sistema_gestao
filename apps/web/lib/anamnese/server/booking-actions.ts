@@ -60,6 +60,7 @@ export async function createBookingAction(_prev: ActionState, fd: FormData): Pro
       phone: d.phone,
       email: d.email,
       consentIp: ip === "unknown" ? null : ip,
+      kind: "ANAMNESE", // a página pública só agenda anamnese
     });
 
     // Google Calendar e e-mails rodam DEPOIS da resposta; se falharem, o cron reprocessa (outbox).
