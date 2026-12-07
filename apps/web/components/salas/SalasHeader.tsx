@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { Users, UserCheck, Clock, Gauge, Sun, Moon, RotateCcw, FlaskConical, Database } from "lucide-react";
 import { useSalasControls } from "@/lib/salas/SalasContext";
-import { DAYS, DAY_LABELS } from "@/lib/salas/logic";
+import { DAYS, DAY_LABELS, todayISO, weekdayFromISO } from "@/lib/salas/logic";
 import type { Day, Vila } from "@/lib/salas/types";
 
 interface Stats {
@@ -60,6 +60,8 @@ export default function SalasHeader({ stats }: { stats: Stats }) {
   const { vila, day, shift, scenario, year, currentYear, years, setYear, setVila, setDay, setShift, setScenario, resetSim } =
     useSalasControls();
   const sim = scenario === "simulated";
+  // Fim de semana: a escala só tem dias úteis, então a tela abre na segunda (SalasContext).
+  const weekend = weekdayFromISO(todayISO()) === null;
 
   return (
     <div className="space-y-5">
@@ -76,6 +78,9 @@ export default function SalasHeader({ stats }: { stats: Stats }) {
               {sim ? "Cenário Simulado" : "Cenário Real"}
             </span>{" "}
             <span className="ml-1">{DAY_LABELS[day]}</span>
+            {weekend && day === "segunda" && (
+              <span className="ml-1 text-xs">(hoje é fim de semana: mostrando a próxima segunda-feira)</span>
+            )}
             {year !== currentYear && (
               <span className="ml-2 inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-warning/15 text-warning">
                 Previsão {year}: inclui pré-matrículas
