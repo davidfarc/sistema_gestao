@@ -28,6 +28,6 @@
   // 10h30 UTC = 7h30 em São Paulo, de segunda a sexta: resumos.
   // 2, 7, 12… minutos: leitura do Agenda Edu (Ouvidoria só às :57 no horário comercial;
   // os outros canais das 5h às 7h). Fora disso a rodada termina sem pedir nada.
-  "triggers": { "crons": ["*/5 * * * *", "2-59/5 * * * *", "30 10 * * 1-5"] },
+  "triggers": { "crons": ["*/5 * * * *", "2-59/5 * * * *", "30 10 * * MON-FRI"] },
   "observability": { "enabled": true }
 }
