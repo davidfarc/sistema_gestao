@@ -43,6 +43,12 @@ export interface Field {
   derived?: boolean;
   /** Texto longo com a caixinha "Não se aplica" (grava NA_VALUE). */
   allowNA?: boolean;
+  /**
+   * Opções obrigatórias pelas outras respostas: ficam marcadas e travadas
+   * (ex.: os dias de Prime da turma). Quem garante o valor gravado é o
+   * `derive` das fichas; aqui é só a tela.
+   */
+  fixed?: (answers: Answers) => string[];
 }
 
 /** Valor gravado quando a família marca "Não se aplica" num campo com allowNA. */

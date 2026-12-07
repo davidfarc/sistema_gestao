@@ -922,6 +922,10 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
   - Coluna nova `transferencia` antes de Concluído (tarefa automática que espelha o documento). Card do Junior 2+ sem o documento para nela; chegando (família ou equipe), vai sozinho para Concluído.
   - 0088: cria a coluna nos pipelines Matrículas existentes, atualiza `enrollment_board()` e aceita o uso `transferencia_pendente`. Aplicar ANTES de publicar.
 
+- **Psicólogas internas (07/12, migration 0089)**: e-mail fora do domínio deixava as psicólogas "externas" e o acesso a Novos alunos (dados das famílias) é recusado a externos. A 0089 marca como internas as usuárias cujo e-mail é de psicóloga ativa na Central de Agendamentos; o acesso a Novos alunos é marcado depois, em Usuários. Papéis de gestão continuam só para o domínio (checagem por domínio). Psicóloga nova que ainda não entrou no sistema: rodar a 0089 de novo depois do primeiro login.
+
+- **Prime obrigatório na Ficha 1 (07/12)**: regra da escola: Junior 1 a 4, terça; Junior 5 a 8, quinta (Prime 1); Junior 9 a 12, segunda e quarta (Prime 2). Infantil: sem dia obrigatório. Na ficha, "Participa do Prime?" fica "Sim" travado e os dias da turma marcados e travados; a família pode marcar mais dias. `primeFixedDays`/`applyPrimeRule` (form1.ts); `Field.fixed` trava as opções na tela; `derive` aplica a regra nas respostas (Fichas 1 e 2) e `saveChild` grava na Ficha 1.
+
 ### Banco
 
 | Migration | O que faz | Situação |

@@ -523,6 +523,7 @@ function SectionCard({
             key={f.id}
             field={f}
             value={answers[f.id]}
+            fixed={f.fixed?.(answers) ?? []}
             lang={lang}
             error={errors.has(f.id)}
             onChange={(v) => onChange(f, v)}
@@ -538,6 +539,7 @@ function SectionCard({
 function FieldInput({
   field: f,
   value,
+  fixed,
   lang,
   error,
   onChange,
@@ -547,6 +549,8 @@ function FieldInput({
 }: {
   field: Field;
   value: Answers[string];
+  /** Opções obrigatórias: marcadas e travadas. */
+  fixed: string[];
   lang: Lang;
   error: boolean;
   onChange: (v: Answers[string]) => void;
@@ -621,11 +625,17 @@ function FieldInput({
         <div className="flex flex-wrap gap-2">
           {(f.options ?? []).map((o) => {
             const on = multi ? list.includes(o.value) : str === o.value;
+            // Travada: obrigatória (fica marcada) ou, num "radio" com resposta
+            // obrigatória, as outras opções.
+            const stuck = multi
+              ? fixed.includes(o.value)
+              : fixed.length > 0 && !fixed.includes(o.value);
             return (
               <button
                 key={o.value}
                 type="button"
                 aria-pressed={on}
+                disabled={stuck}
                 onClick={() =>
                   onChange(
                     multi
@@ -636,7 +646,8 @@ function FieldInput({
                   )
                 }
                 className={
-                  "min-h-11 rounded-xl border px-4 text-sm font-medium " +
+                  "min-h-11 rounded-xl border px-4 text-sm font-medium disabled:cursor-not-allowed " +
+                  (stuck && !on ? "opacity-40 " : "") +
                   (on
                     ? "border-primary bg-primary text-white"
                     : error

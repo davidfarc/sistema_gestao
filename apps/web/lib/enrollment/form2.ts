@@ -1,4 +1,4 @@
-import { TURMAS } from "./form1";
+import { primeFixedDays, TURMAS } from "./form1";
 import { opt, t, type Field, type FormDef, type Text } from "./schema";
 
 /**
@@ -130,6 +130,7 @@ export const FORM2: FormDef = {
             opt("Não", "No"),
             opt("Ainda não sei", "Not sure yet"),
           ],
+          fixed: (a) => (primeFixedDays(a.turma).length ? ["Sim"] : []),
         },
         {
           id: "resp_preenchimento",
