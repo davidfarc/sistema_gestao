@@ -23,6 +23,7 @@ import {
   turmaOf,
 } from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
+import { applyPrimeRule, FORM1 } from "./form1";
 import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
 import { familyByToken } from "./family-link";
 import { advanceAfterSubmit, patchTasks } from "./process-auto";
@@ -183,6 +184,12 @@ async function child(familyId: string, childId: string) {
 }
 
 /** Salva sozinho, aos poucos: dados de um filho nesta ficha. */
+/** Só os campos do Prime mudam pela regra (o resto fica como gravado). */
+function pickPrime(data: Answers, ruled: Answers): Answers {
+  if (ruled === data) return data;
+  return { ...data, prime: ruled.prime, prime_dias: ruled.prime_dias };
+}
+
 export async function saveChild(
   token: string,
   formId: string,
@@ -196,9 +203,12 @@ export async function saveChild(
   if (!c) return { ok: false, error: "Ficha não encontrada." };
   const current = c.data ?? {};
   const picked = pick(patch, fieldIds(form, "crianca"));
+  const merged = { ...(current[formId] ?? {}), ...picked };
   const data = {
     ...current,
-    [formId]: { ...(current[formId] ?? {}), ...picked },
+    // Ficha 1: Prime obrigatório pela turma já gravado (sem esperar o envio).
+    [formId]:
+      formId === FORM1.id ? pickPrime(merged, applyPrimeRule(merged)) : merged,
   };
   const { error } = await createAdminClient()
     .from("enrollment_child" as never)

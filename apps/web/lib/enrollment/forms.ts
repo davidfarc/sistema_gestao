@@ -1,4 +1,4 @@
-import { FORM1, segmentOf } from "./form1";
+import { applyPrimeRule, FORM1, segmentOf } from "./form1";
 import { FORM2 } from "./form2";
 import type { Answers, FormDef } from "./schema";
 
@@ -48,7 +48,8 @@ export function fieldIds(
 /** Campos calculados pelo sistema a partir das respostas. */
 export function derive(answers: Answers): Answers {
   const turma = typeof answers.turma === "string" ? answers.turma : "";
-  return { ...answers, segmento: segmentOf(turma) };
+  // Prime obrigatório pela turma: "Sim" e os dias da turma marcados.
+  return applyPrimeRule({ ...answers, segmento: segmentOf(turma) });
 }
 
 /** Valor aceito de uma resposta: texto, lista de textos ou marcação. */

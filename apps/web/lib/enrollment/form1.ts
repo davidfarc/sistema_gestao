@@ -1,5 +1,12 @@
 import { schoolYears } from "./negotiation";
-import { opt, t, type Field, type FormDef, type Text } from "./schema";
+import {
+  opt,
+  t,
+  type Answers,
+  type Field,
+  type FormDef,
+  type Text,
+} from "./schema";
 
 /**
  * Formulário 1 v2: Ficha do Estudante 2027 (antes "Cadastro de Matrícula") (documento aprovado pela escola).
@@ -40,6 +47,35 @@ export function segmentOf(turma: string): string {
   if (!m) return turma ? "Educação Infantil" : "";
   const n = Number(m[1]);
   return n <= 5 ? "Fundamental I" : n <= 9 ? "Fundamental II" : "Ensino Médio";
+}
+
+/**
+ * Prime (turno da tarde) obrigatório no Fundamental e no Médio (regra da
+ * escola, 07/12): Junior 1 a 4, terça; Junior 5 a 8, quinta (Prime 1);
+ * Junior 9 a 12, segunda e quarta (Prime 2). A família pode marcar mais dias.
+ * Educação Infantil: sem dia obrigatório.
+ */
+export function primeFixedDays(turma: unknown): string[] {
+  const m = /^Junior\s*(\d+)/i.exec(
+    typeof turma === "string" ? turma.trim() : "",
+  );
+  if (!m) return [];
+  const n = Number(m[1]);
+  return n <= 4 ? ["Terça"] : n <= 8 ? ["Quinta"] : ["Segunda", "Quarta"];
+}
+
+/** Aplica a regra do Prime nas respostas: "Sim" e os dias obrigatórios marcados. */
+export function applyPrimeRule(a: Answers): Answers {
+  const fixed = primeFixedDays(a.turma);
+  if (!fixed.length) return a;
+  const dias = Array.isArray(a.prime_dias) ? a.prime_dias : [];
+  return {
+    ...a,
+    prime: "Sim",
+    prime_dias: DAYS.map((d) => d.value).filter(
+      (d) => fixed.includes(d) || dias.includes(d),
+    ),
+  };
 }
 
 const UFS = [
@@ -350,19 +386,29 @@ export const FORM1: FormDef = {
             "O estudante pretende participar do Prime (turno da tarde)?",
             "Will the student attend Prime (afternoon)?",
           ),
+          help: t(
+            "No Fundamental e no Médio, o Prime é obrigatório em pelo menos um dia, conforme a turma.",
+            "In Elementary, Middle and High School, Prime is required on at least one day, depending on the grade.",
+          ),
           required: true,
           options: [
             opt("Sim", "Yes"),
             opt("Não", "No"),
             opt("Ainda não sei", "Not sure yet"),
           ],
+          fixed: (a) => (primeFixedDays(a.turma).length ? ["Sim"] : []),
         },
         {
           id: "prime_dias",
           type: "checks",
           label: t("Quais dias?", "Which days?"),
+          help: t(
+            "O dia obrigatório da turma já vem marcado. Se quiser, marque outros dias.",
+            "The grade's required day is already marked. You may add other days.",
+          ),
           options: DAYS,
           showIf: { field: "prime", in: ["Sim"] },
+          fixed: (a) => primeFixedDays(a.turma),
         },
         {
           id: "aluno_nome",
