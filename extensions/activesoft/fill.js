@@ -4,6 +4,8 @@
  * - acha cada campo pelo rótulo visível, nunca pela posição;
  * - preenche e dispara os eventos da página (React);
  * - não escolhe o plano de pagamento (escolha da secretaria);
+ * - contrato: com desconto acima de 30%, abre "Gerar contrato avulso/aditivo"
+ *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
  * - NUNCA clica em Salvar, Gravar, Próximo, Confirmar, Alterar ou qualquer
  *   botão que grave ou avance: só abre janelas de formulário (Novo desconto,
  *   Alterar vencimento, Alterar aglutinação) e marca opções;
@@ -530,6 +532,61 @@
     return r;
   }
 
+  // ---------- Contratos da turma ("Ver contrato(s)") ----------
+  // Até 30% de desconto: o contrato principal ("Gerar contrato", sem escolha
+  // de modelo). Acima de 30%: só o de descontos especiais, pela janela
+  // "Gerar contrato avulso/aditivo". A extensão só abre a janela e escolhe o
+  // modelo; quem gera (e dispara o e-mail para as assinaturas) é a secretaria.
+  async function janelaContrato(r, m) {
+    const el = field("Modelo do contrato", { select: true });
+    if (!el) return r.no("Modelo do contrato: campo não encontrado");
+    const ano = String(m.periodo || "");
+    const ok = await choose(el, "", (t) => norm(t).includes("desc. especiais") && (!ano || t.includes(ano)));
+    if (ok) {
+      el.closest('[class*="control"]').style.outline = MARK;
+      r.ok(`Modelo do contrato: ${selectValue(el)}`);
+    } else r.no(`Modelo do contrato: não achei o "(DESC. ESPECIAIS)" de ${ano}; escolha você.`);
+    r.info('Confira e clique você em "Gerar contrato": o ActiveSoft manda o PDF por e-mail para quem assina.');
+  }
+
+  async function telaContratos(p) {
+    const r = report("Contratos da turma");
+    const m = p.matricula;
+    const root = scopeRoot();
+    if (root !== document) {
+      if (norm(root.textContent).startsWith("gerar contrato avulso") && m.contratoEspecial) await janelaContrato(r, m);
+      else r.no("Janela aberta sem dados do sistema. Feche e use a extensão de novo.");
+      return r;
+    }
+    const ativos = [...document.querySelectorAll("tbody tr")]
+      .filter(visible)
+      .map((t) => norm(t.innerText))
+      .filter((t) => t && !t.includes("cancelado"));
+    const especial = ativos.some((t) => t.includes("desc. especiais"));
+    const principal = ativos.some((t) => t.includes("principal") && !t.includes("desc. especiais"));
+    if (m.modeloContrato) r.info(`Modelo de contrato: ${m.modeloContrato}.`);
+    if (!m.contratoEspecial) {
+      if (especial) r.no("Há um contrato de descontos especiais, mas a negociação não passa de 30%: confira.");
+      if (principal) r.info("O contrato principal já foi gerado: confira a situação das assinaturas.");
+      else r.info('Use "Gerar contrato" → "Gerar contrato" (o modelo principal da turma; não há o que escolher).');
+      return r;
+    }
+    if (especial) {
+      r.info("O contrato de descontos especiais já foi gerado: confira a situação das assinaturas.");
+      return r;
+    }
+    if (principal) {
+      r.no("Já existe um contrato principal não cancelado. Com desconto acima de 30% vale só o especial: confira com a direção antes de gerar outro.");
+      return r;
+    }
+    const b = [...document.querySelectorAll("button")].find((x) => visible(x) && norm(x.textContent).startsWith("gerar contrato avulso"));
+    if (!b) return (r.no('Botão "Gerar contrato avulso/aditivo" não encontrado.'), r);
+    b.click(); // só abre a janela
+    await sleep(1500);
+    await janelaContrato(r, m);
+    return r;
+  }
+
   // ---------- Entrada ----------
   window.__eccoFill = async (pacote, opts = {}) => {
     // Trava de segurança: nenhum clique em botão que grava, mesmo por engano.
@@ -548,9 +605,10 @@
       if (/^\/alunos\/(cadastrar|\d+\/editar)/.test(path)) r = await novoAluno(pacote);
       else if (/^\/responsaveis\/cadastrar/.test(path) || field("CPF ou CNPJ")) r = await novoResponsavel(pacote, opts.pessoa || "pai");
       else if (/^\/alunos\/\d+\/matricular/.test(path)) r = await novaMatricula(pacote, opts);
+      else if (/^\/alunos\/\d+\/documentos\//.test(path)) r = await telaContratos(pacote);
       else {
         r = report("Tela não reconhecida");
-        r.no("Abra Novo aluno, Novo responsável ou Nova matrícula.");
+        r.no("Abra Novo aluno, Novo responsável, Nova matrícula ou os Contratos da turma.");
       }
       return { tela: r.tela, preenchidos: r.preenchidos, naoPreenchidos: r.naoPreenchidos, avisos: r.avisos };
     } finally {

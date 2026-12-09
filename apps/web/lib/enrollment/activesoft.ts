@@ -96,6 +96,11 @@ export interface AsPacote {
     };
     /** Modelo de contrato pela % de desconto (regra da escola). */
     modeloContrato: string;
+    /**
+     * Desconto acima de 30%: só o contrato de descontos especiais, gerado em
+     * "Gerar contrato avulso/aditivo" (sem o contrato principal).
+     */
+    contratoEspecial: boolean;
     desconto: {
       nome: string;
       percentual: number;
@@ -248,14 +253,15 @@ export function periodoDesconto(
 
 /**
  * Modelo de contrato pela % de desconto na mensalidade: até 30%, o contrato
- * normal; acima de 30%, o de descontos especiais.
+ * principal ("Gerar contrato"); acima de 30%, só o de descontos especiais
+ * ("Gerar contrato avulso/aditivo", modelo "(DESC. ESPECIAIS)").
  */
 export function modeloContrato(pct: number | null | undefined): string {
-  if (!pct || pct <= 0) return "Contrato normal (sem desconto na mensalidade)";
+  if (!pct || pct <= 0) return "Contrato principal (sem desconto na mensalidade)";
   const v = Number.isInteger(pct) ? String(pct) : String(pct).replace(".", ",");
   return pct > 30
-    ? `Contrato de descontos especiais (desconto de ${v}%, acima de 30%)`
-    : `Contrato normal (desconto de ${v}%, até 30%)`;
+    ? `Só o contrato de descontos especiais (desconto de ${v}%, acima de 30%)`
+    : `Contrato principal (desconto de ${v}%, até 30%)`;
 }
 
 /**
@@ -395,6 +401,7 @@ export function toActiveSoft(e: AsEntrada): AsPacote {
         negociado: [prime, parcelas ? `${parcelas}x` : ""].filter(Boolean).join(", "),
       },
       modeloContrato: modeloContrato(desconto?.percentual),
+      contratoEspecial: (desconto?.percentual ?? 0) > 30,
       desconto,
       vencimentoDia: dia >= 1 && dia <= 31 ? dia : null,
       naoAglutinar: true,

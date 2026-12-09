@@ -26,6 +26,7 @@
 - 1.1 feito: 10 testes em `apps/web/lib/enrollment/activesoft.test.ts`.
 - 1.2, 2.1 e 3.1: código pronto; falta o teste no preview com login (rotas 401/pacote, caixa do card, extensão listando alunos).
 - 3.2, 3.3 e 3.4: testados no ActiveSoft real, sem salvar, com dados fictícios: Novo aluno (dados pessoais, endereço, complementares; filiação inexistente cai no resumo), Novo responsável (todos os campos, celular com máscara), Nova matrícula (Período/Curso/Série, 9 documentos, plano só mostrado (a extensão não marca), janela do desconto com 40,00%, vencimento dia 10 com os 12 títulos marcados, "Permitir aglutinação" desligado). A filiação é buscada pelo nome com conferência do CPF mascarado (o ActiveSoft não busca por CPF). Falta: secretaria, print dos planos de 2027 e uma matrícula real.
+- Tela de contratos (09/12, pedido do David): testada numa aluna real com contrato assinado: com 40% só avisou (já há principal), com 20% orientou o principal; a janela avulsa ficou com "CONTRATO EDUCACIONAL ECCOPRIME 2027 (DESC. ESPECIAIS)" e foi cancelada. Nada gerado.
 - 4.1: sugestões no guia (Claude Docs) aguardando aceite; PDF a exportar depois do aceite.
 - 4.2 feito.
 

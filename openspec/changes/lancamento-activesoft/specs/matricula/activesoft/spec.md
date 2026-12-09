@@ -53,12 +53,17 @@ Com a secretaria logada no ActiveSoft, a extensão MUST preencher a tela aberta 
 - **THEN** a extensão lista o que não preencheu e não altera mais nada
 
 ### Requirement: Modelo de contrato indicado pelo sistema; plano de pagamento com a secretaria
-O sistema MUST indicar o modelo de contrato pela % de desconto negociada: até 30%, o contrato normal; acima de 30%, o de descontos especiais. O card e o resumo da extensão MUST mostrar esse modelo. A extensão MUST NOT escolher o plano de pagamento: ela mostra o que foi negociado e a secretaria escolhe.
+O sistema MUST indicar o contrato pela % de desconto negociada: até 30%, o contrato principal; acima de 30%, só o de descontos especiais (sem o principal). O card e o resumo da extensão MUST mostrar essa indicação. Na tela de contratos da turma, com desconto acima de 30% e sem contrato válido, a extensão MUST abrir "Gerar contrato avulso/aditivo" com o modelo "(DESC. ESPECIAIS)" do ano escolhido e MUST NOT gerar o contrato. A extensão MUST NOT escolher o plano de pagamento: ela mostra o que foi negociado e a secretaria escolhe.
 
 #### Scenario: Desconto acima de 30%
 - **GIVEN** uma negociação com 40% de desconto
 - **WHEN** a secretaria está na etapa Contrato
-- **THEN** o card mostra "Contrato de descontos especiais (desconto de 40%, acima de 30%)"
+- **THEN** o card mostra "Só o contrato de descontos especiais (desconto de 40%, acima de 30%)"
+
+#### Scenario: Tela de contratos com contrato já gerado
+- **GIVEN** a turma já tem um contrato não cancelado
+- **WHEN** a secretaria usa a extensão na tela de contratos
+- **THEN** a extensão só avisa e não abre nenhuma janela
 
 #### Scenario: Passo do plano de pagamento
 - **WHEN** a secretaria usa a extensão no passo "Plano de pagamento"

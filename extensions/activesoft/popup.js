@@ -17,6 +17,7 @@ const SCREENS = {
   aluno: "Novo aluno: dados pessoais, filiação, endereço e dados complementares.",
   responsavel: "Novo responsável.",
   matricula: "Nova matrícula: o passo aberto.",
+  contrato: "Contratos da turma (Ver contrato(s)).",
 };
 
 function detectScreen(url) {
@@ -31,6 +32,7 @@ function detectScreen(url) {
   if (/^\/alunos\/(cadastrar|\d+\/editar)/.test(p)) return "aluno";
   if (/^\/responsaveis\/cadastrar/.test(p)) return "responsavel";
   if (/^\/alunos\/\d+\/matricular/.test(p)) return "matricula";
+  if (/^\/alunos\/\d+\/documentos\//.test(p)) return "contrato";
   return "outra";
 }
 
@@ -152,7 +154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ? "Abra o ActiveSoft nesta aba (siga03.activesoft.com.br)."
     : SCREENS[screen]
       ? `Tela: ${SCREENS[screen]}`
-      : "Abra Novo aluno, Novo responsável ou Nova matrícula no ActiveSoft.";
+      : "Abra Novo aluno, Novo responsável, Nova matrícula ou os Contratos da turma no ActiveSoft.";
   $("aluno").addEventListener("change", async () => {
     await chrome.storage.session.set({ aluno: $("aluno").value });
     $("resultado").innerHTML = "";

@@ -67,8 +67,9 @@ export function ContractCheck({
         </li>
         <li>
           No passo &ldquo;Plano de pagamento&rdquo;, escolha você o plano (a
-          extensão não escolhe). Depois emita o contrato no modelo indicado
-          abaixo e envie à família.
+          extensão não escolhe). Depois, em Turmas → Relatórios → Contratos,
+          use a extensão de novo e gere o contrato indicado abaixo (com
+          desconto acima de 30%, só o de descontos especiais).
         </li>
         <li>Marque &ldquo;Contrato emitido&rdquo; aqui embaixo.</li>
       </ol>

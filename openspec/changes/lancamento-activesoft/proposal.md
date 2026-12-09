@@ -33,7 +33,7 @@ A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negocia�
     - dia de vencimento pedido pela família.
 
     A secretaria escolhe a turma A/B e o plano de pagamento e confere as parcelas.
-  - **Contrato:** o sistema indica o modelo pela % de desconto (até 30%, normal; acima de 30%, descontos especiais), no card e no resumo da extensão. (Correção do David em 09/12: a escolha que fica com a secretaria é o plano de pagamento, não o modelo de contrato.)
+  - **Contrato:** o sistema indica o contrato pela % de desconto (até 30%, o principal; acima de 30%, só o de descontos especiais), no card e no resumo da extensão. Na tela de contratos da turma, a extensão deixa o modelo "(DESC. ESPECIAIS)" escolhido na janela "Gerar contrato avulso/aditivo"; quem gera é a secretaria. (Correção do David em 09/12: a escolha que fica com a secretaria é o plano de pagamento, não o modelo de contrato.)
 - **Documentos:** todos chegam pelo link. Os que estão resolvidos no sistema aparecem como "entregue" na matrícula do ActiveSoft. A transferência definitiva pendente aparece como "aguardando". A foto 3x4 recebida por WhatsApp continua aceita (a equipe anexa no card), mas o guia orienta pedir pelo link.
 - **Card:** a tarefa "Contrato" passa a mostrar um passo a passo curto (conferir, preencher, escolher o plano, emitir no modelo indicado, enviar), e "Contrato assinado" continua manual.
 
