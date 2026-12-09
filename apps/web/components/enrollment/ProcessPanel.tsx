@@ -75,6 +75,12 @@ export function ProcessPanel({
       className="rounded-lg border border-outline-variant p-4"
     >
       <h2 className="mb-1 text-base font-semibold text-primary">Matrícula</h2>
+      {d.ageAlert && (
+        <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          ⚠ {d.ageAlert}. Só um aviso: confira se a turma foi escolhida de
+          propósito.
+        </p>
+      )}
       <p className="mb-3 text-sm text-secondary">
         {[d.student, d.turma, d.familyLabel].filter(Boolean).join(" · ")}
         {(d.contact || d.phone) && (

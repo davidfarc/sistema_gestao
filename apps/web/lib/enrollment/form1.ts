@@ -278,13 +278,13 @@ export const TERMO_REQUERIMENTO: Text = t(
 );
 
 export const TERMO_LGPD: Text = t(
-  "Na qualidade de responsável legal pelo(a) estudante, autorizo a Escola Eccoprime a coletar e tratar os dados pessoais informados nesta ficha e na Ficha de Saúde e Rotina, incluindo dados de saúde e de desenvolvimento, exclusivamente para fins de prestação dos serviços educacionais, cumprimento de obrigações legais, segurança e cuidado do(a) estudante. Os dados sensíveis serão acessados apenas pelas equipes que precisam deles para esses fins e não serão compartilhados com terceiros, salvo por obrigação legal ou em situação de emergência envolvendo a saúde do(a) estudante. Posso solicitar acesso, correção ou exclusão dos dados a qualquer momento junto à secretaria, nos termos da Lei nº 13.709/2018 (LGPD).",
-  "As the student's legal guardian, I authorize Escola Eccoprime to collect and process the personal data provided in this form and in the Health and Routine Form, including health and development data, exclusively to provide educational services, comply with legal obligations, and ensure the student's safety and care. Sensitive data will be accessed only by the teams that need it for these purposes and will not be shared with third parties, except by legal obligation or in a health emergency involving the student. I may request access, correction or deletion of the data at any time from the school office, under Law No. 13,709/2018 (LGPD).",
+  "Na qualidade de responsável legal pelo(a) estudante, autorizo a Escola Eccoprime a coletar e tratar os dados pessoais informados nesta ficha e na Ficha de Saúde e Rotina, incluindo dados de saúde e de desenvolvimento, exclusivamente para fins de prestação dos serviços educacionais, cumprimento de obrigações legais, segurança e cuidado do(a) estudante. Os dados sensíveis serão acessados apenas pelas equipes que precisam deles para esses fins e não serão compartilhados com terceiros, salvo por obrigação legal ou em situação de emergência envolvendo a saúde do(a) estudante. Posso solicitar acesso, correção ou exclusão dos dados a qualquer momento junto à secretaria, nos termos da Lei nº 13.709/2018 (LGPD). Se a matrícula não for concluída, os dados desta ficha e os documentos enviados são apagados em até 12 meses.",
+  "As the student's legal guardian, I authorize Escola Eccoprime to collect and process the personal data provided in this form and in the Health and Routine Form, including health and development data, exclusively to provide educational services, comply with legal obligations, and ensure the student's safety and care. Sensitive data will be accessed only by the teams that need it for these purposes and will not be shared with third parties, except by legal obligation or in a health emergency involving the student. I may request access, correction or deletion of the data at any time from the school office, under Law No. 13,709/2018 (LGPD). If the enrollment is not completed, the data in this form and the documents sent are deleted within 12 months.",
 );
 
 export const FORM1: FormDef = {
   id: "cadastro_matricula",
-  version: "2027-v3",
+  version: "2027-v4",
   title: t("Ficha do Estudante 2027", "Student Form 2027"),
   opening: t(
     "Bem-vindos à Eccoprime! Este é o cadastro oficial de matrícula. Tenha em mãos a certidão de nascimento e o CPF do estudante e os documentos dos pais. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
@@ -428,6 +428,24 @@ export const FORM1: FormDef = {
           label: t("Sexo", "Sex"),
           required: true,
           options: [opt("Feminino", "Female"), opt("Masculino", "Male")],
+        },
+        {
+          id: "aluno_cor_raca",
+          type: "radio",
+          label: t("Cor/raça", "Race/ethnicity"),
+          help: t(
+            "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Já vem marcada como “Não declarada”; troque se quiser.",
+            "Self-declared by the guardian, as required by the Brazilian School Census (INEP). It starts as “Not declared”; change it if you wish.",
+          ),
+          required: true,
+          options: [
+            opt("Branca", "White"),
+            opt("Preta", "Black"),
+            opt("Parda", "Brown (mixed)"),
+            opt("Amarela", "Asian"),
+            opt("Indígena", "Indigenous"),
+            opt("Não declarada", "Not declared"),
+          ],
         },
         {
           id: "aluno_naturalidade",

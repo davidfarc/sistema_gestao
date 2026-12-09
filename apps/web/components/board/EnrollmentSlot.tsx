@@ -16,10 +16,13 @@ export function EnrollmentSlot({
   cardId,
   boardId,
   onChanged,
+  onDetected,
 }: {
   cardId: string;
   boardId: string;
   onChanged: () => void;
+  /** Avisa se o card é de uma matrícula (o aviso de arquivar muda). */
+  onDetected?: (isEnrollment: boolean) => void;
 }) {
   const [processId, setProcessId] = useState<string | null>(null);
   useEffect(() => {
@@ -27,7 +30,11 @@ export function EnrollmentSlot({
     boardOnce ??= enrollmentBoardId().catch(() => null);
     boardOnce
       .then((b) => (b && b === boardId ? processForCard(cardId) : null))
-      .then((id) => alive && setProcessId(id))
+      .then((id) => {
+        if (!alive) return;
+        setProcessId(id);
+        onDetected?.(Boolean(id));
+      })
       .catch(() => alive && setProcessId(null));
     return () => {
       alive = false;

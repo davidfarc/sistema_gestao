@@ -116,6 +116,12 @@ export const STAGES: StageDef[] = [
         hint: "Ao marcar, o agendamento da anamnese abre no link da família.",
       },
       {
+        key: "contrato_assinado",
+        label: "Contrato assinado pela família",
+        nonBlocking: true,
+        hint: 'Não segura o card. Confira no ActiveSoft em "Situação das assinaturas".',
+      },
+      {
         key: "pagamento",
         label: "1ª mensalidade paga",
         nonBlocking: true,

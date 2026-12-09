@@ -1,5 +1,6 @@
 "use server";
 
+import { ageVsTurma } from "@/lib/enrollment/age";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { actorName, requireEnrollmentActor } from "./access";
@@ -45,6 +46,8 @@ export interface ProcessDetail {
   released: { on: boolean; by?: string; at?: string; auto: boolean };
   /** A família disse que a transferência definitiva ainda não foi emitida. */
   transfer: { deadline: string; at: string } | null;
+  /** Aviso de idade × turma (só aviso, nunca trava). */
+  ageAlert: string | null;
 }
 
 interface Row {
@@ -134,6 +137,11 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
       auto:
         fichasReleased(r.tasks ?? {}, submitted) && !r.tasks?.fichas_liberadas,
     },
+    ageAlert: ageVsTurma(
+      f1.aluno_nascimento,
+      str(f1.turma) || r.turma,
+      f1.ano_letivo,
+    ),
     transfer:
       r.tasks?.transferencia_prazo?.s === "feito"
         ? {

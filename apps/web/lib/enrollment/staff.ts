@@ -1,5 +1,6 @@
 "use server";
 
+import { purgeChild } from "./purge";
 import { randomBytes } from "node:crypto";
 
 import { requireEnrollmentActor } from "./access";
@@ -143,52 +144,12 @@ export async function deleteEnrollment(
   const actor = await requireEnrollmentActor();
   if (!actor.permissions.has("user:manage"))
     return { ok: false, error: "Só o administrador pode excluir matrículas." };
-  const db = createAdminClient();
-  const { data: kid } = await db
-    .from("enrollment_child" as never)
-    .select("id, family_id, enrollment_process(card_id)")
-    .eq("id", childId)
-    .eq("organization_id", actor.organizationId as string)
-    .maybeSingle();
-  const k = kid as {
-    id: string;
-    family_id: string;
-    enrollment_process:
-      | { card_id: string | null }
-      | { card_id: string | null }[]
-      | null;
-  } | null;
-  if (!k) return { ok: false, error: "Matrícula não encontrada." };
-  const proc = Array.isArray(k.enrollment_process)
-    ? k.enrollment_process[0]
-    : k.enrollment_process;
-  const { error } = await db
-    .from("enrollment_child" as never)
-    .delete()
-    .eq("id", k.id);
-  if (error) return { ok: false, error: "Não foi possível excluir." };
-  if (proc?.card_id) {
-    const { error: cardErr } = await db
-      .from("card")
-      .delete()
-      .eq("id", proc.card_id);
-    // Card com histórico preso a outras tabelas: some do quadro, arquivado.
-    if (cardErr)
-      await db
-        .from("card")
-        .update({ archived_at: new Date().toISOString() } as never)
-        .eq("id", proc.card_id);
-  }
-  const { count } = await db
-    .from("enrollment_child" as never)
-    .select("id", { count: "exact", head: true })
-    .eq("family_id", k.family_id);
-  if (!count)
-    await db
-      .from("enrollment_family" as never)
-      .delete()
-      .eq("id", k.family_id);
-  return { ok: true };
+  return purgeChild(
+    createAdminClient(),
+    childId,
+    actor.organizationId as string,
+    { full: false },
+  );
 }
 
 /** Procura agendamentos de anamnese (nome do aluno ou do responsável) para aproveitar os dados. */

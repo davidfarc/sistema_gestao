@@ -17,6 +17,9 @@ export const FORM_PATH: Record<string, string> = {
 /** O que a Ficha 2 traz pronto da Ficha 1 (a família só confere). */
 const PREFILL_FROM_FORM1 = ["aluno_nome", "aluno_nascimento", "turma", "prime"];
 
+/** Resposta padrão da cor/raça (Censo Escolar). */
+export const COR_RACA_PADRAO = "Não declarada";
+
 /** Respostas de uma criança numa ficha: família + (pré-preenchido) + o que já respondeu nela. */
 export function formAnswers(
   formId: string,
@@ -24,7 +27,9 @@ export function formAnswers(
   childData: Record<string, Answers>,
 ): Answers {
   const base: Answers = {};
-  if (formId !== FORM1.id) {
+  // Cor/raça começa marcada como "Não declarada"; a família muda se quiser.
+  if (formId === FORM1.id) base.aluno_cor_raca = COR_RACA_PADRAO;
+  else {
     const f1 = childData[FORM1.id] ?? {};
     for (const k of PREFILL_FROM_FORM1)
       if (f1[k] !== undefined) base[k] = f1[k];

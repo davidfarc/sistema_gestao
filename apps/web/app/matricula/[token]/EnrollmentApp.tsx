@@ -580,6 +580,17 @@ function FieldInput({
           {f.help[lang]}
         </span>
       )}
+      {f.link && (
+        <a
+          href={f.link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="mt-0.5 block text-sm font-semibold text-primary underline"
+        >
+          {f.link.text[lang]}
+        </a>
+      )}
     </span>
   );
 

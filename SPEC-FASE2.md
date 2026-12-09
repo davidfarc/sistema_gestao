@@ -926,6 +926,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 
 - **Prime obrigatório na Ficha 1 (07/12)**: regra da escola: Junior 1 a 4, terça; Junior 5 a 8, quinta (Prime 1); Junior 9 a 12, segunda e quarta (Prime 2). Infantil: sem dia obrigatório. Na ficha, "Participa do Prime?" fica "Sim" travado e os dias da turma marcados e travados; a família pode marcar mais dias. `primeFixedDays`/`applyPrimeRule` (form1.ts); `Field.fixed` trava as opções na tela; `derive` aplica a regra nas respostas (Fichas 1 e 2) e `saveChild` grava na Ficha 1.
 
+- **Ajustes do processo de matrícula (09/12, OpenSpec `ajustes-processo-matricula`, migration 0090)**:
+  - Arquivar a matrícula (card ou tela) cancela na hora as mensagens de WhatsApp pendentes (gatilho em `enrollment_process.archived_at`) e, no cron de 5 min, a anamnese/devolutiva futuras confirmadas, sem e-mail à família (`cancelAppointment({notify:false})`). O aviso de arquivar no card diz isso.
+  - Retenção (LGPD): arquivadas há mais de 12 meses e nunca concluídas são apagadas às 3h (Recife): criança, processo, negociação, mensagens, card, família sem outro filho, documentos do bucket; pasta do Drive para a lixeira (`purgeChild` em purge.ts, `trashFile`). Termo LGPD da Ficha 1 informa o prazo.
+  - Ficha 1: `aluno_cor_raca` (Censo Escolar, com "Não declarada"). Ficha 2, conforme parecer do advogado (07/12): ajuda sem "atenção especial", "Qual?" opcional; sem consentimento separado (o termo LGPD da Ficha 1 cobre). Cor/raça vem "Não declarada" por padrão.
+  - Card: aviso de idade × turma (Junior N pede N+5 anos em 31/03; `ageVsTurma`, com testes em apps/web) e tarefa `contrato_assinado` sem trava.
+  - Lançamento no ActiveSoft (vídeo de 07/12 transcrito): change separada, a planejar.
+
 ### Banco
 
 | Migration | O que faz | Situação |

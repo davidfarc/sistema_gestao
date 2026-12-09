@@ -142,7 +142,14 @@ export async function bookSlot(input: BookInput): Promise<Appointment> {
   }
 }
 
-export type CancelInput = { appointmentId: string; byUserId?: string | null; reason?: string | null; releaseSlot?: boolean };
+export type CancelInput = {
+  appointmentId: string;
+  byUserId?: string | null;
+  reason?: string | null;
+  releaseSlot?: boolean;
+  /** false: não avisa a família por e-mail (ex.: matrícula arquivada). Padrão: avisa. */
+  notify?: boolean;
+};
 
 /** Cancela, libera o horário (por padrão) e marca os eventos do Google para remoção. */
 export async function cancelAppointment(input: CancelInput): Promise<Appointment> {
@@ -166,7 +173,7 @@ export async function cancelAppointment(input: CancelInput): Promise<Appointment
       data: { status: input.releaseSlot === false ? "BLOCKED" : "AVAILABLE", blockReason: input.releaseSlot === false ? "Cancelado" : null },
     });
     await markEventsPending(tx, appt.id);
-    await queueCancellationNotifications(tx, appt.id, settings);
+    if (input.notify !== false) await queueCancellationNotifications(tx, appt.id, settings);
     return updated;
   });
 }

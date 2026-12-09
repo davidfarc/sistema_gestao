@@ -36,6 +36,8 @@ export interface Field {
   type: FieldType;
   label: Text;
   help?: Text;
+  /** Link mostrado depois da ajuda (ex.: Política de Privacidade). */
+  link?: { href: string; text: Text };
   required?: boolean;
   options?: { value: string; label: Text }[];
   showIf?: Condition;
