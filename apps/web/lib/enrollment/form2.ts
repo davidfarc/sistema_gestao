@@ -72,7 +72,7 @@ export const TERMO_RETIRADA: Text = t(
 
 export const FORM2: FormDef = {
   id: "ficha_estudante",
-  version: "2027-v3",
+  version: "2027-v4",
   title: t("Ficha de Saúde e Rotina 2027", "Health and Routine Form 2027"),
   opening: t(
     "Esta ficha reúne o que a escola precisa para cuidar bem do(a) seu(sua) filho(a): saúde, quem pode buscá-lo(a), contatos de emergência, rotina e um pouco sobre a família. O que você preenche fica salvo: pode parar e continuar depois pelo mesmo link. Sua ficha só está validada quando você receber o comprovante de preenchimento no seu e-mail.",
@@ -419,6 +419,20 @@ export const FORM2: FormDef = {
       ),
       fields: [
         {
+          // Parecer jurídico de 07/12/2026: consentimento específico para dados sensíveis.
+          id: "consentimento_dados_sensiveis",
+          type: "consent",
+          label: t(
+            "Autorizo a escola a usar as informações de saúde e desenvolvimento desta seção somente para o acolhimento pedagógico do(a) estudante (LGPD, arts. 11 e 14).",
+            "I authorize the school to use the health and development information in this section only for the student's educational support (LGPD, arts. 11 and 14).",
+          ),
+          link: {
+            href: "/privacidade",
+            text: t("Ler a Política de Privacidade", "Read the Privacy Policy"),
+          },
+          required: true,
+        },
+        {
           // O id fica o mesmo para não perder as respostas já dadas.
           id: "necessidade_especial",
           type: "radio",
@@ -427,8 +441,8 @@ export const FORM2: FormDef = {
             "Does the student have any specific needs?",
           ),
           help: t(
-            "Por exemplo: dislexia, discalculia, TDAH (déficit de atenção e hiperatividade), TEA (autismo), deficiência intelectual, deficiência visual ou auditiva, ou outra condição que exija atenção especial na aprendizagem.",
-            "For example: dyslexia, dyscalculia, ADHD, autism (ASD), intellectual disability, visual or hearing impairment, or another condition that calls for special attention in learning.",
+            "Por exemplo: dislexia, discalculia, TDAH (déficit de atenção e hiperatividade), TEA (autismo), deficiência intelectual, deficiência visual ou auditiva, ou outra condição que peça adaptações ou recursos de apoio na aprendizagem.",
+            "For example: dyslexia, dyscalculia, ADHD, autism (ASD), intellectual disability, visual or hearing impairment, or another condition that calls for adjustments or support resources in learning.",
           ),
           required: true,
           options: [
@@ -441,7 +455,10 @@ export const FORM2: FormDef = {
           id: "necessidade_qual",
           type: "text",
           label: t("Qual?", "Which one?"),
-          required: true,
+          help: t(
+            "Opcional. Se preferir, conte pessoalmente na anamnese.",
+            "Optional. If you prefer, tell us in person at the intake interview.",
+          ),
           showIf: {
             field: "necessidade_especial",
             in: ["Sim", "Em investigação"],

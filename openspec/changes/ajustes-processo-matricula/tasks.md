@@ -12,12 +12,12 @@
 - [ ] 2.1 Criar `trashFile(id)` em `lib/drive/google.ts` (manda para a lixeira, não apaga de vez); verificar com `pnpm typecheck`
 - [ ] 2.2 Extrair da exclusão do administrador (`lib/enrollment/staff.ts`) uma função reutilizável que também manda a pasta do Drive para a lixeira e cancela agendamentos restantes; verificar que o botão "Excluir" continua funcionando no preview
 - [ ] 2.3 Criar `lib/enrollment/retention.ts` com `runEnrollmentRetention()` (arquivadas há mais de 12 meses e `stage <> 'concluido'`), registrando a ação "retencao" no log de edições sem dados pessoais, e chamá-la uma vez por dia a partir do cron; verificar com teste local de SQL da seleção (q90.sql) e `pnpm -r test`
-- [ ] 2.4 Acrescentar a frase do prazo de 12 meses ao `TERMO_LGPD` (PT/EN); verificar na Ficha 1 do preview
+- [x] 2.4 Acrescentar a frase do prazo de 12 meses ao `TERMO_LGPD` (PT/EN); verificar na Ficha 1 do preview
 
 ## 3. Fichas
 
-- [ ] 3.1 Ficha 1: campo `cor_raca` (radio obrigatório, nível criança, depois de sexo; Branca, Preta, Parda, Amarela, Indígena, Não declarada; PT/EN; texto de ajuda); verificar no preview que é obrigatório e aparece em "Baixar dados (JSON)"
-- [ ] 3.2 Ficha 2 conforme o parecer do advogado: ajuda sem "atenção especial", "Qual?" opcional com orientação sobre a anamnese, consentimento de dados sensíveis com link para a Política de Privacidade (campo `link` novo no schema); verificar no preview que o consentimento é obrigatório, "Qual?" não trava o envio e respostas antigas continuam aparecendo
+- [x] 3.1 Ficha 1: campo `cor_raca` (radio obrigatório, nível criança, depois de sexo; Branca, Preta, Parda, Amarela, Indígena, Não declarada; PT/EN; texto de ajuda); verificar no preview que é obrigatório e aparece em "Baixar dados (JSON)"
+- [x] 3.2 Ficha 2 conforme o parecer do advogado: ajuda sem "atenção especial", "Qual?" opcional com orientação sobre a anamnese, consentimento de dados sensíveis com link para a Política de Privacidade (campo `link` novo no schema); verificar no preview que o consentimento é obrigatório, "Qual?" não trava o envio e respostas antigas continuam aparecendo
 
 ## 4. Card
 
