@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { FORM1 } from "@/lib/enrollment/form1";
 import { FORM2 } from "@/lib/enrollment/form2";
+import { ageVsTurma } from "@/lib/enrollment/age";
 import { FORM_PATH, FORMS, formAnswers } from "@/lib/enrollment/forms";
 import { visible, type Answers, type FormDef } from "@/lib/enrollment/schema";
 import { sendEnrollmentLink } from "@/lib/meta/actions";
@@ -292,16 +293,22 @@ function Detail({ familyId, startForm, onChanged }: { familyId: string; startFor
         </p>
       )}
 
-      {d.children.map((c, i) => (
-        <ChildAnswers
-          key={`${formId}-${c.id}`}
-          title={`Filho ${i + 1}`}
-          form={form}
-          answers={formAnswers(formId, d.family, c.allData)}
-          submittedAt={c.submitted[formId]}
-          docs={d.docs}
-        />
-      ))}
+      {d.children.map((c, i) => {
+        const f1 = c.allData.cadastro_matricula ?? {};
+        const age = ageVsTurma(f1.aluno_nascimento, f1.turma, f1.ano_letivo);
+        return (
+          <div key={`${formId}-${c.id}`} className="grid gap-2">
+            {age && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">⚠ Filho {i + 1}: {age}. Só um aviso: confira se a turma foi escolhida de propósito.</p>}
+            <ChildAnswers
+              title={`Filho ${i + 1}`}
+              form={form}
+              answers={formAnswers(formId, d.family, c.allData)}
+              submittedAt={c.submitted[formId]}
+              docs={d.docs}
+            />
+          </div>
+        );
+      })}
       <History familyId={familyId} />
     </section>
   );

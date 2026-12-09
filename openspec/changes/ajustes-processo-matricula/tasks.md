@@ -21,9 +21,9 @@
 
 ## 4. Card
 
-- [ ] 4.1 Função `ageVsTurma(nascimento, turma, anoLetivo)` (idade em 31/03 ≠ N+5 para Junior N; nula para Infantil ou dados faltando); verificar com teste unitário cobrindo os exemplos do spec
-- [ ] 4.2 Selo amarelo do alerta no `ProcessPanel` e na visualização só leitura da ficha (não aparece para a família); verificar no preview com uma ficha de teste com idade fora da turma
-- [ ] 4.3 Tarefa `contrato_assinado` ("Contrato assinado pela família", nonBlocking) na etapa Contrato, mostrando quem marcou e quando; verificar no preview que marcar ou não marcar não trava o avanço
+- [x] 4.1 Função `ageVsTurma(nascimento, turma, anoLetivo)` (idade em 31/03 ≠ N+5 para Junior N; nula para Infantil ou dados faltando); verificar com teste unitário cobrindo os exemplos do spec
+- [x] 4.2 Selo amarelo do alerta no `ProcessPanel` e na visualização só leitura da ficha (não aparece para a família); verificar no preview com uma ficha de teste com idade fora da turma
+- [x] 4.3 Tarefa `contrato_assinado` ("Contrato assinado pela família", nonBlocking) na etapa Contrato, mostrando quem marcou e quando; verificar no preview que marcar ou não marcar não trava o avanço
 
 ## 5. Guia da equipe e notas
 
