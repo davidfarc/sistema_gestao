@@ -434,8 +434,8 @@ export const FORM1: FormDef = {
           type: "radio",
           label: t("Cor/raça", "Race/ethnicity"),
           help: t(
-            "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Se preferir, escolha “Não declarada”.",
-            "Self-declared by the guardian, as required by the Brazilian School Census (INEP). If you prefer, choose “Not declared”.",
+            "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Já vem marcada como “Não declarada”; troque se quiser.",
+            "Self-declared by the guardian, as required by the Brazilian School Census (INEP). It starts as “Not declared”; change it if you wish.",
           ),
           required: true,
           options: [

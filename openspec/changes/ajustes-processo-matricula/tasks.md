@@ -16,8 +16,8 @@
 
 ## 3. Fichas
 
-- [x] 3.1 Ficha 1: campo `cor_raca` (radio obrigatório, nível criança, depois de sexo; Branca, Preta, Parda, Amarela, Indígena, Não declarada; PT/EN; texto de ajuda); verificar no preview que é obrigatório e aparece em "Baixar dados (JSON)"
-- [x] 3.2 Ficha 2 conforme o parecer do advogado: ajuda sem "atenção especial", "Qual?" opcional com orientação sobre a anamnese, consentimento de dados sensíveis com link para a Política de Privacidade (campo `link` novo no schema); verificar no preview que o consentimento é obrigatório, "Qual?" não trava o envio e respostas antigas continuam aparecendo
+- [x] 3.1 Ficha 1: campo `cor_raca` (radio obrigatório, nível criança, depois de sexo; Branca, Preta, Parda, Amarela, Indígena, Não declarada; PT/EN; "Não declarada" marcada por padrão); verificar no preview que é obrigatório e aparece em "Baixar dados (JSON)"
+- [x] 3.2 Ficha 2 conforme o parecer do advogado: ajuda sem "atenção especial", "Qual?" opcional com orientação sobre a anamnese, sem consentimento separado (decisão de 09/12); verificar no preview que "Qual?" não trava o envio e respostas antigas continuam aparecendo
 
 ## 4. Card
 

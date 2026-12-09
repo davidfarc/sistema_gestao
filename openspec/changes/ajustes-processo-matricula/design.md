@@ -44,13 +44,13 @@
 
 4. **Cor/raça na seção "Dados do estudante" da Ficha 1**, nível criança, logo depois de sexo, como `radio` obrigatório.
    - Valores gravados em português: `Branca`, `Preta`, `Parda`, `Amarela`, `Indígena`, `Não declarada`.
-   - Texto de ajuda: "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Se preferir, escolha 'Não declarada'."
+   - Texto de ajuda: "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Já vem marcada como “Não declarada”."
    - A exportação JSON ("Baixar dados") inclui o campo sozinha.
 
 5. **Ficha 2, conforme o parecer do advogado (07/12/2026).** A pergunta e o id `necessidade_especial` continuam, para não perder respostas.
    - Texto de ajuda: "…ou outra condição que peça adaptações ou recursos de apoio na aprendizagem."
    - `necessidade_qual` deixa de ser obrigatório. Continua aparecendo só para "Sim" e "Em investigação", com ajuda: "Se preferir, conte pessoalmente na anamnese."
-   - Novo campo `consentimento_dados_sensiveis` (tipo `consent`, obrigatório) no início da seção, com link para `/privacidade`. Para isso, o campo ganha um `link` opcional (texto e endereço), mostrado depois da ajuda.
+   - Sem consentimento separado na Ficha 2 (decisão da escola, 09/12): o termo LGPD da Ficha 1 já cobre dados de saúde e desenvolvimento.
    - A ideia de citar o Censo Escolar na ficha foi descartada: o parecer não pede isso, e a finalidade declarada fica só o acolhimento pedagógico.
 
 6. **Alerta de idade: função pura.** `ageVsTurma(nascimento, turma, anoLetivo)` em `lib/enrollment/process.ts` (ou `form1.ts`) devolve `null` ou o texto do aviso. Fica num selo amarelo no `ProcessPanel` e na visualização só leitura da ficha. Nada é gravado: se a ficha for corrigida, o aviso some sozinho.

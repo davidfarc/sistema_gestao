@@ -419,20 +419,6 @@ export const FORM2: FormDef = {
       ),
       fields: [
         {
-          // Parecer jurídico de 07/12/2026: consentimento específico para dados sensíveis.
-          id: "consentimento_dados_sensiveis",
-          type: "consent",
-          label: t(
-            "Autorizo a escola a usar as informações de saúde e desenvolvimento desta seção somente para o acolhimento pedagógico do(a) estudante (LGPD, arts. 11 e 14).",
-            "I authorize the school to use the health and development information in this section only for the student's educational support (LGPD, arts. 11 and 14).",
-          ),
-          link: {
-            href: "/privacidade",
-            text: t("Ler a Política de Privacidade", "Read the Privacy Policy"),
-          },
-          required: true,
-        },
-        {
           // O id fica o mesmo para não perder as respostas já dadas.
           id: "necessidade_especial",
           type: "radio",

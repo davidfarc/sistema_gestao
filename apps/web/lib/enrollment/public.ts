@@ -24,7 +24,13 @@ import {
 } from "./anamnese";
 import { journeys, waitsNegotiation, type Journey } from "./journey";
 import { applyPrimeRule, FORM1 } from "./form1";
-import { fieldIds, formAnswers, FORMS, sanitize } from "./forms";
+import {
+  COR_RACA_PADRAO,
+  fieldIds,
+  formAnswers,
+  FORMS,
+  sanitize,
+} from "./forms";
 import { familyByToken } from "./family-link";
 import { advanceAfterSubmit, patchTasks } from "./process-auto";
 import { DOCS } from "./process";
@@ -208,7 +214,12 @@ export async function saveChild(
     ...current,
     // Ficha 1: Prime obrigatório pela turma já gravado (sem esperar o envio).
     [formId]:
-      formId === FORM1.id ? pickPrime(merged, applyPrimeRule(merged)) : merged,
+      formId === FORM1.id
+        ? pickPrime(
+            { aluno_cor_raca: COR_RACA_PADRAO, ...merged },
+            applyPrimeRule(merged),
+          )
+        : merged,
   };
   const { error } = await createAdminClient()
     .from("enrollment_child" as never)
