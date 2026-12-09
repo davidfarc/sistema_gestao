@@ -54,6 +54,7 @@
    - a cada passo, preenche e, se `naoPreenchidos` estiver vazio, clica em "Próximo" e espera a troca de passo;
    - nas janelas (desconto, vencimento, aglutinação), clica no "Salvar"/"Alterar" da própria janela só depois de conferir os valores;
    - a trava de botões ganha uma lista explícita do que é permitido por passo. "Confirmar" e "Gerar contrato" continuam bloqueados sempre.
+   - a situação na turma é sempre "Cursando (Ativo)" para aluno novo (confirmado pelo David em 09/12/2026).
    - *Alternativa descartada*: um botão "lançar tudo" que também confirma. O risco de uma matrícula errada com cobrança gerada é alto, e a conferência final custa um clique.
 
 ## Risks / Trade-offs
@@ -71,7 +72,3 @@
   - `prime_dias`, `aluno_especial` e `opcao_parcelas` em `enrollment_negotiation`;
   - `decisoes`, `decisoes_por` e `decisoes_em` em `enrollment_process`.
 - Rollback: as colunas ficam sem uso. A extensão sem `decisoes.ok` volta ao modo passo a passo atual.
-
-## Open Questions
-
-- A situação na turma deve ser sempre "Cursando (Ativo)" para aluno novo, ou "Pré-matrícula" até o contrato ser assinado? A suposição é "Cursando (Ativo)", como nos vídeos. Muda só um valor na extensão.
