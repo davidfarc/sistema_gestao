@@ -3,12 +3,16 @@
  * Regras:
  * - acha cada campo pelo rótulo visível, nunca pela posição;
  * - preenche e dispara os eventos da página (React);
- * - não escolhe o plano de pagamento (escolha da secretaria);
+ * - turma (com A/B) e plano de pagamento: os confirmados no card da matrícula
+ *   (OpenSpec `decisoes-no-inicio-matricula`); sem confirmação, não escolhe;
+ * - Nova matrícula em modo contínuo (decisões confirmadas e sem mudança): com
+ *   o passo todo preenchido, clica em "Próximo"; nas janelas de desconto,
+ *   vencimento e aglutinação, clica em "Salvar"/"Alterar" da própria janela
+ *   depois de conferir os valores. Qualquer pendência: para ali;
+ * - NUNCA clica em "Confirmar" (fim da matrícula), "Gerar contrato", nem em
+ *   Salvar/Gravar dos cadastros de aluno e responsável;
  * - contrato: com desconto acima de 30%, abre "Gerar contrato avulso/aditivo"
  *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
- * - NUNCA clica em Salvar, Gravar, Próximo, Confirmar, Alterar ou qualquer
- *   botão que grave ou avance: só abre janelas de formulário (Novo desconto,
- *   Alterar vencimento, Alterar aglutinação) e marca opções;
  * - campo que não achar fica como está e entra no resumo;
  * - nunca preenche o e-mail do aluno.
  *
@@ -35,6 +39,84 @@
   // "Alterar" da janela grava).
   const FORBIDDEN =
     /^(salvar|gravar|proximo|confirmar|alterar|finalizar|gerar contrato|enviar|concluir)( (keyboard_arrow|chevron|arrow)_\w+)?$/;
+
+  /** Único botão que a trava deixa passar (ver press). */
+  let allowedButton = null;
+  /** Botões que nunca, nem no modo contínuo. */
+  const NEVER = /^(confirmar|finalizar|gerar contrato|gravar|enviar|concluir)\b/;
+
+  /** Botão visível pelo texto (o ícone do Material pode vir junto). */
+  function findButton(root, name) {
+    const want = norm(name);
+    return (
+      [...root.querySelectorAll("button")].find((b) => {
+        if (!visible(b)) return false;
+        const t = norm(b.textContent);
+        return t === want || t.startsWith(want + " ") || t.endsWith(" " + want);
+      }) || null
+    );
+  }
+
+  /**
+   * Clica num botão que avança ou grava. Só "Próximo" na página e
+   * "Salvar"/"Alterar" dentro de uma janela; nunca Confirmar/Gerar contrato.
+   */
+  function press(b) {
+    const t = norm(b.textContent).replace(/ (keyboard_arrow|chevron|arrow)_\w+$/, "");
+    const inDialog = scopeRoot() !== document && scopeRoot().contains(b);
+    const ok =
+      !NEVER.test(t) &&
+      (/^proximo$/.test(t) ? !inDialog : /^(salvar|alterar)$/.test(t) && inDialog);
+    if (!ok) throw new Error(`botão "${t}" fora do permitido`);
+    allowedButton = b;
+    try {
+      b.click();
+    } finally {
+      allowedButton = null;
+    }
+  }
+
+  /** Salva a janela aberta e espera ela fechar. */
+  async function saveDialog(r, name, what) {
+    const root = scopeRoot();
+    if (root === document) return (r.no(`${what}: janela não está aberta`), false);
+    const b = findButton(root, name);
+    if (!b) return (r.no(`${what}: botão "${name}" da janela não encontrado`), false);
+    press(b);
+    for (let i = 0; i < 24; i++) {
+      await sleep(250);
+      if (!root.isConnected || !visible(root) || scopeRoot() !== root) {
+        r.ok(`${what}: salvo na janela ("${name}")`);
+        await sleep(1000);
+        return true;
+      }
+    }
+    r.no(`${what}: a janela não fechou depois de "${name}"; veja o aviso na tela`);
+    return false;
+  }
+
+  /** Interruptor ao lado de um texto (ex.: "Alterar também a data…"). */
+  function switchNear(text) {
+    const want = norm(text);
+    const lab = [...scopeRoot().querySelectorAll("label, span, p, div")].find(
+      (x) => visible(x) && x.children.length === 0 && norm(x.textContent).startsWith(want),
+    );
+    let n = lab;
+    for (let i = 0; i < 4 && n; i++) {
+      n = n.parentElement;
+      const sw =
+        n &&
+        n.querySelector('[role="switch"], input[type="checkbox"], [data-testid], [class*="witch"]');
+      if (sw && sw !== lab) return sw;
+    }
+    return null;
+  }
+  const switchOn = (sw) =>
+    sw.type === "checkbox"
+      ? sw.checked
+      : sw.hasAttribute("aria-checked")
+        ? sw.getAttribute("aria-checked") === "true"
+        : getComputedStyle(sw).backgroundColor !== "rgb(196, 196, 196)";
 
   function labelOf(el) {
     let n = el;
@@ -340,8 +422,10 @@
     await pick(r, "Sexo", pessoa.sexo);
     await pick(r, "Estado civil", pessoa.estadoCivil);
     await text(r, "RG", pessoa.rg);
-    await text(r, "RG orgão emissor", pessoa.rgOrgao, { nome: "Órgão emissor" });
-    await text(r, "RG data emissão", pessoa.rgData, { mask: true, nome: "Data de emissão do RG" });
+    // Na página "Novo responsável" os rótulos têm "RG"; na janela "Cadastro de
+    // Responsável" do Novo aluno, não.
+    await text(r, field("RG orgão emissor") ? "RG orgão emissor" : "Órgão emissor", pessoa.rgOrgao, { nome: "Órgão emissor" });
+    await text(r, field("RG data emissão") ? "RG data emissão" : "Data emissão", pessoa.rgData, { mask: true, nome: "Data de emissão do RG" });
     await text(r, "Local de trabalho", pessoa.localTrabalho);
     await text(r, "Telefone de trabalho", pessoa.telTrabalho, { mask: true });
     await text(r, "E-mail", pessoa.email);
@@ -350,12 +434,15 @@
     r.info("Login: preencha como a escola costuma (o ActiveSoft exige).");
     if (quem === "financeiro" && (!pessoa.email || !pessoa.nascimento))
       r.no("Responsável financeiro sem e-mail ou nascimento: o contrato não sai.");
+    r.info("Confira e salve você.");
     return r;
   }
 
   // ---------- Nova matrícula ----------
   function currentStep() {
     if (scopeRoot() !== document) return "janela";
+    // Passo 7: o botão "Confirmar" da matrícula (a extensão nunca clica nele).
+    if (findButton(document, "Confirmar") && !findButton(document, "Próximo")) return "confirmacao";
     if (field("Período", { select: true })) return "turma";
     if (document.querySelector('[id^="plano_pagamento"]')) return "plano";
     if ([...document.querySelectorAll("tr")].some((t) => /ficha de matr/i.test(norm(t.textContent)))) return "documentos";
@@ -371,7 +458,15 @@
     await pick(r, "Curso", m.curso);
     await pick(r, "Série", m.serie);
     const turma = field("Turma", { select: true });
-    if (turma) {
+    if (!turma) r.no("Turma: campo não encontrado");
+    else if (m.turma) {
+      // "Junior 2A / 14 vagas" casa com "Junior 2A" (espaços e caixa à parte).
+      const key = (t) => norm(String(t).split("/")[0]).replace(/\s+/g, "");
+      if (await choose(turma, m.turma, (t) => key(t) === key(m.turma))) {
+        turma.closest('[class*="control"]').style.outline = MARK;
+        r.ok(`Turma: ${selectValue(turma)}`);
+      } else r.no(`Turma ${m.turma} não encontrada no ActiveSoft`);
+    } else {
       const opts = (await openMenu(turma)).map((o) => o.textContent.trim());
       closeMenu(turma);
       r.info(
@@ -379,7 +474,13 @@
           (opts.length ? `. Vagas: ${opts.join("; ")}` : ""),
       );
     }
-    r.info("Situação do aluno na turma: escolha você.");
+    await pick(r, "Situação", m.situacao || "Cursando (Ativo)", (t) => norm(t) === norm(m.situacao || "Cursando (Ativo)"), "Situação na turma");
+  }
+
+  async function passoDiario(r, m) {
+    if (!m.primeiraPresenca)
+      return r.no("Data da primeira presença: configure o 1º dia letivo do ano no sistema (Configurações → Integrações)");
+    await text(r, "Data da primeira presença", m.primeiraPresenca, { mask: true, troca: true });
   }
 
   async function passoDocumentos(r, m) {
@@ -398,14 +499,34 @@
     r.info('"Contrato escolar" fica para depois do contrato.');
   }
 
-  // O plano de pagamento é escolha da secretaria: a extensão não marca nada,
-  // só mostra o que foi negociado.
-  function passoPlano(r, m) {
+  // Plano de pagamento: o nome exato confirmado no card. Sem confirmação, a
+  // escolha fica com a secretaria.
+  async function passoPlano(r, m) {
     const neg = m.plano.negociado;
-    r.info(`Plano de pagamento: escolha você${neg ? ` (negociado: ${neg})` : ""}.`);
+    if (!m.plano.nome) {
+      r.info(`Plano de pagamento: escolha você${neg ? ` (negociado: ${neg})` : ""}.`);
+      return;
+    }
+    const want = norm(m.plano.nome);
+    const items = [...document.querySelectorAll('[id^="plano_pagamento"]')].filter(visible);
+    const rowOf = (el) => el.closest("tr, li, label, [class*='Row'], [class*='row']") || el.parentElement;
+    const hit = items.find((el) => {
+      const t = norm(rowOf(el).textContent);
+      return t === want || t.startsWith(want + " ") || t.includes(" " + want + " ") || t.endsWith(" " + want);
+    });
+    if (!hit) return r.no(`Plano "${m.plano.nome}" não encontrado na lista do ActiveSoft`);
+    const input =
+      hit.matches("input") ? hit : hit.querySelector('input[type="radio"], input[type="checkbox"]');
+    if (!input || !input.checked) {
+      fire(input || hit);
+      await sleep(400);
+    }
+    if (input && !input.checked) return r.no(`Plano: não consegui marcar "${m.plano.nome}"; marque você`);
+    rowOf(hit).style.outline = MARK;
+    r.ok(`Plano de pagamento: ${m.plano.nome}`);
   }
 
-  async function janelaDesconto(r, m) {
+  async function janelaDesconto(r, m, continuo = false) {
     const d = m.desconto;
     await pick(r, "Nome do desconto", d.nome);
     const datas = [...scopeRoot().querySelectorAll("input")].filter(
@@ -429,10 +550,10 @@
         r.ok(`Valor: ${v.value}`);
       } else r.no(`Valor: a tela mostrou "${v.value}", esperado ${d.percentual}%`);
     } else r.no("Valor: campo não encontrado");
-    r.info('Confira e clique em "Salvar" da janela do desconto.');
+    if (!continuo) r.info('Confira e clique em "Salvar" da janela do desconto.');
   }
 
-  async function passoDescontos(r, m) {
+  async function passoDescontos(r, m, continuo = false) {
     if (!m.desconto) {
       r.info("A negociação não tem desconto na mensalidade.");
       return;
@@ -444,7 +565,12 @@
     const b = [...document.querySelectorAll("button")].find((x) => visible(x) && norm(x.textContent).endsWith("novo desconto"));
     b.click(); // só abre o formulário
     await sleep(1200);
-    await janelaDesconto(r, m);
+    const before = r.naoPreenchidos.length;
+    await janelaDesconto(r, m, continuo);
+    if (continuo && r.naoPreenchidos.length === before) {
+      if (await saveDialog(r, "Salvar", "Desconto") && !norm(document.body.innerText).includes(norm(m.desconto.nome)))
+        r.no("Desconto: salvo, mas não aparece na lista; confira");
+    }
   }
 
   async function openOperation(name) {
@@ -459,7 +585,7 @@
     return true;
   }
 
-  async function janelaVencimento(r, m) {
+  async function janelaVencimento(r, m, continuo = false) {
     const root = scopeRoot();
     // As caixas do ActiveSoft são <div>; marcada = tem o ícone (svg) dentro.
     const BOX = '[class*="Checkbox__CheckboxStyled"]';
@@ -477,10 +603,20 @@
     await pick(r, "Seleção do dia", "Dia específico");
     // O dia vem "1" por padrão: pode trocar.
     await text(r, "Dia específico", String(m.vencimentoDia), { nome: `Dia de vencimento: ${m.vencimentoDia}`, troca: true });
-    r.info('Confira e clique em "Alterar" da janela. Depois use a extensão de novo para o "Não aglutinar".');
+    // Gravação oficial (09/12): o desconto acompanha o novo vencimento.
+    const sw = switchNear("Alterar também a data de vencimento nos descontos");
+    if (!sw) r.no("“Alterar também a data de vencimento nos descontos”: interruptor não encontrado");
+    else {
+      if (!switchOn(sw)) fire(sw);
+      await sleep(200);
+      if (switchOn(sw)) r.ok("Alterar também o vencimento nos descontos: ligado");
+      else r.no("Ligue você “Alterar também a data de vencimento nos descontos”");
+    }
+    if (!continuo)
+      r.info('Confira e clique em "Alterar" da janela. Depois use a extensão de novo para o "Não aglutinar".');
   }
 
-  function janelaAglutinacao(r) {
+  function janelaAglutinacao(r, continuo = false) {
     const sw = scopeRoot().querySelector('[data-testid="permiteAglutinacao"]');
     if (!sw) return r.no("Permitir aglutinação: interruptor não encontrado");
     const on = () => getComputedStyle(sw).backgroundColor !== "rgb(196, 196, 196)";
@@ -490,36 +626,55 @@
       sw.style.outline = MARK;
       r.ok("Não aglutinar: “Permitir aglutinação” desligado");
     }
-    r.info('Confira e clique em "Alterar" da janela.');
+    if (!continuo) r.info('Confira e clique em "Alterar" da janela.');
   }
 
-  async function passoSimulacao(r, m, opts) {
-    const dias = [...document.querySelectorAll("tbody tr")]
-      .map((t) => /^(\d{2})\/\d{2}\/\d{4}/.exec(t.textContent.trim()))
-      .filter(Boolean)
-      .map((x) => Number(x[1]));
-    const vencOk = !m.vencimentoDia || (dias.length && dias.every((d) => d === m.vencimentoDia));
-    if (!vencOk && !opts.aglutinar) {
-      if (await openOperation("Alterar vencimento")) await janelaVencimento(r, m);
-      else r.no("Alterar vencimento: não encontrei em Operações");
-      return;
+  async function passoSimulacao(r, m, opts, continuo = false) {
+    const vencOk = () => {
+      const dias = [...document.querySelectorAll("tbody tr")]
+        .map((t) => /^(\d{2})\/\d{2}\/\d{4}/.exec(t.textContent.trim()))
+        .filter(Boolean)
+        .map((x) => Number(x[1]));
+      return !m.vencimentoDia || (dias.length > 0 && dias.every((d) => d === m.vencimentoDia));
+    };
+    const failed = (n) => r.naoPreenchidos.length > n;
+    if (!vencOk() && !opts.aglutinar) {
+      if (!(await openOperation("Alterar vencimento")))
+        return r.no("Alterar vencimento: não encontrei em Operações");
+      const n = r.naoPreenchidos.length;
+      await janelaVencimento(r, m, continuo);
+      if (!continuo || failed(n)) return;
+      if (!(await saveDialog(r, "Alterar", "Vencimento"))) return;
+      if (!vencOk()) return r.no(`Vencimento: depois de alterar, as parcelas não ficaram no dia ${m.vencimentoDia}`);
     }
-    if (m.vencimentoDia) r.ok(`Vencimento já no dia ${m.vencimentoDia}`);
-    if (await openOperation("Alterar aglutinação")) janelaAglutinacao(r);
-    else r.no("Alterar aglutinação: não encontrei em Operações");
+    if (m.vencimentoDia) r.ok(`Vencimento no dia ${m.vencimentoDia}`);
+    if (!(await openOperation("Alterar aglutinação")))
+      return r.no("Alterar aglutinação: não encontrei em Operações");
+    const n = r.naoPreenchidos.length;
+    janelaAglutinacao(r, continuo);
+    if (continuo && !failed(n)) await saveDialog(r, "Alterar", "Aglutinação");
     r.info("Confira as parcelas na simulação.");
   }
 
-  async function novaMatricula(p, opts) {
-    const m = p.matricula;
-    const step = currentStep();
-    const r = report(`Nova matrícula: ${{ turma: "1. Definir turma", diario: "2. Diário de classe", documentos: "3. Procedimento de matrícula", plano: "4. Plano de pagamento", descontos: "5. Descontos", simulacao: "6. Simulação da cobrança", janela: "janela aberta" }[step] || "passo não reconhecido"}`);
+  const STEP_NAMES = {
+    turma: "1. Definir turma",
+    diario: "2. Diário de classe",
+    documentos: "3. Procedimento de matrícula",
+    plano: "4. Plano de pagamento",
+    descontos: "5. Descontos",
+    simulacao: "6. Simulação da cobrança",
+    confirmacao: "7. Confirmação",
+    janela: "janela aberta",
+  };
+
+  async function fillStep(step, r, m, opts, continuo) {
     if (step === "turma") await passoTurma(r, m);
-    else if (step === "diario") r.info("Passo sem dados do sistema: confira e avance.");
+    else if (step === "diario") await passoDiario(r, m);
     else if (step === "documentos") await passoDocumentos(r, m);
-    else if (step === "plano") passoPlano(r, m);
-    else if (step === "descontos") await passoDescontos(r, m);
-    else if (step === "simulacao") await passoSimulacao(r, m, opts);
+    else if (step === "plano") await passoPlano(r, m);
+    else if (step === "descontos") await passoDescontos(r, m, continuo);
+    else if (step === "simulacao") await passoSimulacao(r, m, opts, continuo);
+    else if (step === "confirmacao") r.info('Confira tudo e clique você em "Confirmar".');
     else if (step === "janela") {
       const t = norm(scopeRoot().textContent);
       if (t.startsWith("novo desconto") && m.desconto) await janelaDesconto(r, m);
@@ -527,7 +682,53 @@
       else if (t.startsWith("alterar aglutinacao")) janelaAglutinacao(r);
       else r.no("Janela aberta sem dados do sistema.");
     } else r.no("Não reconheci o passo. Abra um dos passos da Nova matrícula.");
-    r.info("Turma A/B e plano de pagamento são escolhas suas.");
+  }
+
+  /** Espera o ActiveSoft trocar de passo depois do "Próximo". */
+  async function waitStep(from) {
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      const s = currentStep();
+      if (s && s !== from) return s;
+    }
+    return "";
+  }
+
+  async function novaMatricula(p, opts) {
+    const m = p.matricula;
+    const dec = m.decisoes || { ok: false, pendencias: [] };
+    // Modo contínuo só com as decisões confirmadas no card e sem mudança.
+    const continuo = dec.ok && opts.continuo !== false;
+    let step = currentStep();
+    const r = report(`Nova matrícula: ${STEP_NAMES[step] || "passo não reconhecido"}`);
+    if (!dec.ok) {
+      for (const x of dec.pendencias) r.info(x);
+      r.info("Sem as decisões confirmadas no card: preenchi só este passo.");
+    }
+    for (let i = 0; i < 9; i++) {
+      if (i > 0) r.ok(`→ ${STEP_NAMES[step]}`);
+      const before = r.naoPreenchidos.length;
+      await fillStep(step, r, m, opts, continuo);
+      if (!continuo || step === "confirmacao" || step === "janela" || !step) break;
+      if (r.naoPreenchidos.length > before) {
+        r.info(`Parei no passo ${STEP_NAMES[step]}: resolva o que falta e use a extensão de novo.`);
+        break;
+      }
+      const next = findButton(document, "Próximo");
+      if (!next) {
+        r.no('Botão "Próximo" não encontrado');
+        break;
+      }
+      press(next);
+      const to = await waitStep(step);
+      if (!to) {
+        r.no(`O ActiveSoft não saiu do passo ${STEP_NAMES[step]}: veja o aviso na tela.`);
+        break;
+      }
+      step = to;
+    }
+    r.tela = `Nova matrícula: ${STEP_NAMES[step] || "passo não reconhecido"}`;
+    if (!m.plano.nome) r.info("Turma A/B e plano de pagamento: confirme no card para a extensão escolher.");
     if (m.modeloContrato) r.info(`Modelo de contrato: ${m.modeloContrato}.`);
     return r;
   }
@@ -592,7 +793,7 @@
     // Trava de segurança: nenhum clique em botão que grava, mesmo por engano.
     const guard = (e) => {
       const b = e.target && e.target.closest && e.target.closest("button");
-      if (e.isTrusted || !b) return;
+      if (e.isTrusted || !b || b === allowedButton) return;
       if (FORBIDDEN.test(norm(b.textContent))) {
         e.stopImmediatePropagation();
         e.preventDefault();
@@ -601,8 +802,12 @@
     document.addEventListener("click", guard, true);
     try {
       const path = location.pathname;
+      const modal = scopeRoot();
       let r;
-      if (/^\/alunos\/(cadastrar|\d+\/editar)/.test(path)) r = await novoAluno(pacote);
+      // Janela "Cadastro de Responsável" aberta dentro do Novo aluno.
+      if (modal !== document && norm(modal.textContent).startsWith("cadastro de responsavel"))
+        r = await novoResponsavel(pacote, opts.pessoa || "pai");
+      else if (/^\/alunos\/(cadastrar|\d+\/editar)/.test(path)) r = await novoAluno(pacote);
       else if (/^\/responsaveis\/cadastrar/.test(path) || field("CPF ou CNPJ")) r = await novoResponsavel(pacote, opts.pessoa || "pai");
       else if (/^\/alunos\/\d+\/matricular/.test(path)) r = await novaMatricula(pacote, opts);
       else if (/^\/alunos\/\d+\/documentos\//.test(path)) r = await telaContratos(pacote);

@@ -149,7 +149,12 @@ test("plano: 13x com Prime 2, desconto de 40% no ano todo, vencimento e não agl
   assert.equal(m.periodo, "2027");
   assert.equal(m.curso, "Ensino Fundamental I");
   assert.equal(m.serie, "Ensino Fundamental I / 2° ano");
-  assert.deepEqual(m.plano, { parcelas: 13, prime: "Prime 2", negociado: "Prime 2, 13x" });
+  // Sem decisões confirmadas: nada de plano, e a extensão não segue sozinha.
+  assert.deepEqual(m.plano, { nome: "", negociado: "" });
+  assert.equal(m.decisoes.ok, false);
+  assert.match(m.decisoes.pendencias[0]!, /Confirme as decisões/);
+  assert.equal(m.situacao, "Cursando (Ativo)");
+  assert.equal(m.primeiraPresenca, "");
   assert.equal(m.modeloContrato, "Só o contrato de descontos especiais (desconto de 40%, acima de 30%)");
   assert.equal(m.contratoEspecial, true);
   assert.deepEqual(m.desconto, {
@@ -175,10 +180,40 @@ test("plano 12x sem Prime e sem desconto", () => {
       },
     }),
   ).matricula;
-  assert.deepEqual(m.plano, { parcelas: 12, prime: "", negociado: "12x" });
   assert.equal(m.modeloContrato, "Contrato principal (sem desconto na mensalidade)");
   assert.equal(m.contratoEspecial, false);
   assert.equal(m.desconto, null);
+});
+
+test("decisões confirmadas: turma, plano, 1ª presença e contrato", () => {
+  const conf = {
+    turma: "Junior 2A",
+    turmaSugerida: "Junior 2A",
+    plano: "Ens. Fundamental I e II - Prime 2 - 2027 c/ Rematr Antec",
+    contratoEspecial: true,
+    contrato: "Só o contrato de descontos especiais",
+    primeN: 2,
+    opcao: "13x" as const,
+    especial: false,
+    negociacaoVersao: 3,
+  };
+  const m = toActiveSoft(
+    base({
+      decisoes: { confirmadas: conf, diferencas: [], negociado: "Prime 2 (terça e quinta), 13x" },
+      primeiroDia: "2027-01-20",
+    }),
+  ).matricula;
+  assert.equal(m.turma, "Junior 2A");
+  assert.deepEqual(m.plano, { nome: conf.plano, negociado: "Prime 2 (terça e quinta), 13x" });
+  assert.deepEqual(m.decisoes, { ok: true, pendencias: [] });
+  assert.equal(m.primeiraPresenca, "20/01/2027");
+  assert.equal(m.contratoEspecial, true);
+
+  const mudou = toActiveSoft(
+    base({ decisoes: { confirmadas: conf, diferencas: ["Prime mudou de 2 para 3"], negociado: "" } }),
+  ).matricula.decisoes;
+  assert.equal(mudou.ok, false);
+  assert.match(mudou.pendencias[0]!, /Prime mudou de 2 para 3: confirme/);
 });
 
 test("documentos: entregue, dispensado e transferência pendente aguardando", () => {

@@ -13,6 +13,7 @@ import {
   savePdf,
   type NegotiationRow,
 } from "./negotiation-pdf";
+import { syncFicha1Prime } from "./prime-sync";
 import { patchTasks } from "./process-auto";
 
 /** Aceite da ficha de negociação pela família (link único, sem login). */
@@ -139,6 +140,8 @@ export async function acceptNegotiation(
     },
     { advance: true },
   );
+
+  await syncFicha1Prime(n.process_id);
 
   // PDF com o selo do aceite e cópia para a família. Falhar aqui não desfaz o aceite.
   if (driveConfigured()) {

@@ -113,7 +113,7 @@ export const STAGES: StageDef[] = [
       {
         key: "contrato",
         label: "Contrato emitido no ActiveSoft e enviado à família",
-        hint: "Conferir, preencher o ActiveSoft pela extensão, escolher o plano de pagamento e gerar o contrato indicado (acima de 30% de desconto, só o de descontos especiais). Ao marcar, o agendamento da anamnese abre no link da família.",
+        hint: "Conferir, confirmar as decisões (turma, plano e contrato), preencher o ActiveSoft pela extensão e gerar o contrato indicado (acima de 30% de desconto, só o de descontos especiais). Ao marcar, o agendamento da anamnese abre no link da família.",
       },
       {
         key: "contrato_assinado",

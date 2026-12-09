@@ -21,6 +21,7 @@
  *   nome, período, tipo Percentual, valor); 6 Simulação da cobrança
  *   (Operações → Alterar vencimento / Alterar aglutinação).
  */
+import type { Decisoes } from "./decisoes";
 import type { NegotiationData } from "./negotiation";
 import { taskState, type TaskMap } from "./process.ts";
 import type { Answers } from "./schema";
@@ -55,7 +56,7 @@ export interface AsDocumento {
 }
 
 export interface AsPacote {
-  versao: 1;
+  versao: 2;
   processo: string;
   aluno: {
     nome: string;
@@ -85,15 +86,25 @@ export interface AsPacote {
     periodo: string;
     curso: string;
     serie: string;
-    /** Turma que o sistema conhece; a escolha A/B no ActiveSoft é da secretaria. */
+    /** Turma que o sistema conhece (Ficha 1 ou negociação). */
     turmaSistema: string;
-    /** O que foi negociado, só como referência: o plano do ActiveSoft é escolha da secretaria. */
+    /** Turma confirmada pela secretaria (com A/B); vazia sem confirmação. */
+    turma: string;
+    /** Situação do aluno na turma: sempre "Cursando (Ativo)" (David, 09/12). */
+    situacao: "Cursando (Ativo)";
+    /** Passo 2: 1º dia letivo do ano ("20/01/2027"); vazio = não configurado. */
+    primeiraPresenca: string;
     plano: {
-      parcelas: 12 | 13 | null;
-      /** "Prime 2"; vazio quando a negociação não diz. */
-      prime: string;
+      /** Nome exato do plano no ActiveSoft, confirmado no card; vazio sem confirmação. */
+      nome: string;
+      /** "Prime 2 (segunda e quarta), 13x": o que foi negociado. */
       negociado: string;
     };
+    /**
+     * Decisões confirmadas e sem mudança desde então: a extensão pode seguir
+     * sozinha. Senão, preenche só o passo aberto e mostra as pendências.
+     */
+    decisoes: { ok: boolean; pendencias: string[] };
     /** Modelo de contrato pela % de desconto (regra da escola). */
     modeloContrato: string;
     /**
@@ -291,6 +302,10 @@ export interface AsEntrada {
   tasks: TaskMap;
   /** Envios das fichas e a turma (factsOf). */
   facts: Record<string, string>;
+  /** Decisões confirmadas no card e o que mudou desde então. */
+  decisoes?: { confirmadas: Decisoes | null; diferencas: string[]; negociado: string };
+  /** 1º dia letivo do ano ("2027-01-20"); vazio = não configurado. */
+  primeiroDia?: string;
 }
 
 /** O "pacote ActiveSoft" de um aluno. Nunca leva o e-mail do aluno. */
@@ -327,9 +342,13 @@ export function toActiveSoft(e: AsEntrada): AsPacote {
   const n = e.negociacao;
   const ano = s(a.ano_letivo) || s(n?.ano);
 
-  const parcelas: 12 | 13 | null =
-    n?.valor_13x && !n.valor_12x ? 13 : n?.valor_12x && !n.valor_13x ? 12 : null;
-  const prime = /^Prime\s*\d$/.test(s(n?.prime)) ? s(n?.prime) : "";
+  const conf = e.decisoes?.confirmadas ?? null;
+  const decPend: string[] = [];
+  if (!conf) decPend.push("Confirme as decisões (turma, plano e contrato) no card, na etapa Contrato.");
+  else {
+    for (const d of e.decisoes?.diferencas ?? []) decPend.push(`${d}: confirme as decisões de novo no card.`);
+    if (!conf.plano) decPend.push("Plano de pagamento não definido no card.");
+  }
   const pct = n?.desconto_mensalidade ?? null;
   const desconto =
     pct && pct > 0
@@ -361,7 +380,7 @@ export function toActiveSoft(e: AsEntrada): AsPacote {
   });
 
   return {
-    versao: 1,
+    versao: 2,
     processo: e.processo,
     aluno: {
       nome: s(a.aluno_nome),
@@ -395,13 +414,13 @@ export function toActiveSoft(e: AsEntrada): AsPacote {
       periodo: ano,
       ...cursoSerie(turma),
       turmaSistema: turma,
-      plano: {
-        parcelas,
-        prime,
-        negociado: [prime, parcelas ? `${parcelas}x` : ""].filter(Boolean).join(", "),
-      },
+      turma: conf?.turma ?? "",
+      situacao: "Cursando (Ativo)",
+      primeiraPresenca: dateBR(e.primeiroDia),
+      plano: { nome: conf?.plano ?? "", negociado: e.decisoes?.negociado ?? "" },
+      decisoes: { ok: decPend.length === 0, pendencias: decPend },
       modeloContrato: modeloContrato(desconto?.percentual),
-      contratoEspecial: (desconto?.percentual ?? 0) > 30,
+      contratoEspecial: conf ? conf.contratoEspecial : (desconto?.percentual ?? 0) > 30,
       desconto,
       vencimentoDia: dia >= 1 && dia <= 31 ? dia : null,
       naoAglutinar: true,

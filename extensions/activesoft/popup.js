@@ -14,9 +14,9 @@ let tab = null;
 let screen = "";
 
 const SCREENS = {
-  aluno: "Novo aluno: dados pessoais, filiação, endereço e dados complementares.",
+  aluno: "Novo aluno: dados pessoais, filiação, endereço e dados complementares (ou a janela Cadastro de Responsável).",
   responsavel: "Novo responsável.",
-  matricula: "Nova matrícula: o passo aberto.",
+  matricula: "Nova matrícula: com as decisões confirmadas no card, segue sozinha até a Confirmação.",
   contrato: "Contratos da turma (Ver contrato(s)).",
 };
 
@@ -82,7 +82,7 @@ async function loadStudents() {
 function refresh() {
   const ok = Boolean($("aluno").value) && SCREENS[screen];
   $("preencher").disabled = !ok;
-  $("pessoa-box").hidden = screen !== "responsavel";
+  $("pessoa-box").hidden = screen !== "responsavel" && screen !== "aluno";
 }
 
 function list(title, items, cls) {
@@ -139,7 +139,9 @@ async function fill() {
       (pacote.pendencias.length
         ? list("Falta no sistema", pacote.pendencias, "erro")
         : "") +
-      "<p class='hint'>Nada foi salvo. Confira e salve no ActiveSoft.</p>";
+      (screen === "matricula"
+        ? "<p class='hint'>A matrícula não foi confirmada: confira e clique você em \"Confirmar\".</p>"
+        : "<p class='hint'>Nada foi salvo. Confira e salve no ActiveSoft.</p>");
   } catch (e) {
     out.innerHTML = `<p class="erro">Erro: ${escapeHtml(e.message || e)}</p>`;
   } finally {

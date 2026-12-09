@@ -1,9 +1,10 @@
 # Eccoprime: preencher no ActiveSoft
 
-Extensão do Chrome (Manifest V3) da change OpenSpec `lancamento-activesoft`.
-Copia os dados da matrícula (etapa Contrato do sistema de gestão) para as telas
-do ActiveSoft. **Nunca salva**: preenche, marca os campos em amarelo e mostra um
-resumo; quem clica em Salvar, Gravar, Próximo ou Alterar é a secretaria.
+Extensão do Chrome (Manifest V3) das changes OpenSpec `lancamento-activesoft` e
+`decisoes-no-inicio-matricula`. Copia os dados da matrícula (etapa Contrato do
+sistema de gestão) para as telas do ActiveSoft, marca os campos em amarelo e
+mostra um resumo. **Nunca** salva os cadastros de aluno e responsável, nunca
+clica em "Confirmar" (fim da matrícula) e nunca em "Gerar contrato".
 
 ## Instalar (modo desenvolvedor)
 
@@ -20,8 +21,17 @@ resumo; quem clica em Salvar, Gravar, Próximo ou Alterar é a secretaria.
 - `fill.js` reconhece a tela pela URL e pelos campos: Novo aluno
   (`/alunos/cadastrar`), Novo responsável (`/responsaveis/cadastrar`) e os
   passos da Nova matrícula (`/alunos/<id>/matricular`): turma, documentos,
-  descontos e simulação (vencimento e "Permitir aglutinação"). O plano de
-  pagamento é escolha da secretaria: a extensão só mostra o negociado.
+  diário (data da primeira presença = 1º dia letivo do ano), documentos, plano,
+  descontos e simulação (vencimento e "Permitir aglutinação").
+- Nova matrícula em modo contínuo: com as decisões (turma A/B, plano exato e
+  contrato) confirmadas no card e sem mudança depois, a extensão preenche cada
+  passo e clica em "Próximo" se nada faltou; nas janelas de desconto,
+  vencimento e aglutinação, clica em "Salvar"/"Alterar" da janela depois de
+  conferir os valores. Para no passo 7, antes de "Confirmar". Qualquer
+  pendência: para naquele passo. Sem decisões confirmadas, preenche só o passo
+  aberto e não escolhe turma nem plano.
+- A janela "Cadastro de Responsável" aberta dentro do Novo aluno também é
+  preenchida (escolha na extensão quem está sendo cadastrado).
 - Contratos da turma (`/alunos/<id>/documentos/<n>/`, em Turmas → Relatórios →
   Contratos): até 30% de desconto, orienta "Gerar contrato" (modelo principal,
   sem escolha). Acima de 30%, só o de descontos especiais: abre "Gerar contrato
@@ -31,8 +41,11 @@ resumo; quem clica em Salvar, Gravar, Próximo ou Alterar é a secretaria.
 - Acha cada campo pelo rótulo, nunca pela posição. Campo não encontrado entra
   no resumo como "Não preenchido".
 - Uma trava bloqueia qualquer clique por script em botões que gravam ou
-  avançam enquanto o preenchimento roda.
+  avançam; só passam "Próximo" da Nova matrícula e "Salvar"/"Alterar" de
+  dentro de uma janela, clicados pela própria extensão no modo contínuo.
 - Permissões: só `siga03.activesoft.com.br` e `gestao.eccoprime.com.br`.
 
-Testado em 09/12/2026 no ActiveSoft real, sem salvar nada (aluno inativo de
-teste e cadastros fictícios cancelados).
+Versão 0.1 testada em 09/12/2026 no ActiveSoft real, sem salvar nada (aluno
+inativo de teste e cadastros fictícios cancelados). O modo contínuo (0.2) ainda
+não foi testado no ActiveSoft real: ele clica em "Próximo" e salva as janelas
+do assistente, então o teste precisa da autorização da escola.

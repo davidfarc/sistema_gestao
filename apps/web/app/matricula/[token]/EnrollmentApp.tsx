@@ -28,6 +28,7 @@ import {
   type Field,
   type Lang,
   type Section,
+  type Text,
 } from "@/lib/enrollment/schema";
 type Child = FamilyView["children"][number];
 
@@ -524,6 +525,7 @@ function SectionCard({
             field={f}
             value={answers[f.id]}
             fixed={f.fixed?.(answers) ?? []}
+            locked={f.locked?.(answers) ?? null}
             lang={lang}
             error={errors.has(f.id)}
             onChange={(v) => onChange(f, v)}
@@ -540,6 +542,7 @@ function FieldInput({
   field: f,
   value,
   fixed,
+  locked,
   lang,
   error,
   onChange,
@@ -551,6 +554,7 @@ function FieldInput({
   value: Answers[string];
   /** Opções obrigatórias: marcadas e travadas. */
   fixed: string[];
+  locked: Text | null;
   lang: Lang;
   error: boolean;
   onChange: (v: Answers[string]) => void;
@@ -638,9 +642,11 @@ function FieldInput({
             const on = multi ? list.includes(o.value) : str === o.value;
             // Travada: obrigatória (fica marcada) ou, num "radio" com resposta
             // obrigatória, as outras opções.
-            const stuck = multi
-              ? fixed.includes(o.value)
-              : fixed.length > 0 && !fixed.includes(o.value);
+            const stuck = locked
+              ? true
+              : multi
+                ? fixed.includes(o.value)
+                : fixed.length > 0 && !fixed.includes(o.value);
             return (
               <button
                 key={o.value}
@@ -671,6 +677,7 @@ function FieldInput({
             );
           })}
         </div>
+        {locked && <p className="text-sm text-neutral-600">{locked[lang]}</p>}
       </fieldset>
     );
   }
