@@ -27,7 +27,7 @@
 
 ## 5. Guia da equipe e notas
 
-- [ ] 5.1 Atualizar o guia (Claude Docs): papéis (comercial, secretaria confere os dados antes do contrato, financeiro confirma a 1ª mensalidade), arquivar cancela mensagens e agendamentos, retenção de 12 meses, cor/raça (Censo Escolar), Ficha 2 ajustada pelo parecer jurídico, alerta de idade e quando ignorar, contrato assinado, política de não recusa por deficiência; exportar o PDF e enviar
+- [x] 5.1 Atualizar o guia (Claude Docs): papéis (comercial, secretaria confere os dados antes do contrato, financeiro confirma a 1ª mensalidade), arquivar cancela mensagens e agendamentos, retenção de 12 meses, cor/raça (Censo Escolar), Ficha 2 ajustada pelo parecer jurídico, alerta de idade e quando ignorar, contrato assinado, política de não recusa por deficiência; exportar o PDF e enviar
 - [x] 5.2 Registrar as mudanças no `SPEC-FASE2.md` e enviar a migration 0090 para aplicar no Supabase
 
 ## 6. Verificação final
