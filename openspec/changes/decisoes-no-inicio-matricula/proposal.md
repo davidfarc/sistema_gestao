@@ -2,39 +2,51 @@
 
 ## Why
 
-Hoje três decisões só aparecem no meio do lançamento no ActiveSoft: a turma (A ou B), o plano de pagamento e o contrato. A extensão para em cada uma e a secretaria precisa olhar e escolher na hora. O objetivo é que ela tenha autonomia e velocidade. Por isso as decisões passam para a abertura do card, e a extensão preenche tudo de uma vez.
+Hoje três decisões só aparecem no meio do lançamento no ActiveSoft: a turma (A ou B), o plano de pagamento e o contrato. A extensão para em cada uma e a secretaria precisa olhar e escolher na hora. O objetivo é dar autonomia e velocidade à secretaria. Por isso as três decisões ficam pré-selecionadas no card antes de ela abrir o ActiveSoft, e a extensão preenche tudo de uma vez.
 
-O plano depende dos dias de Prime. O arquivo de planos de 2027 exportado do ActiveSoft (09/12/2026, 47 planos) mostra a regra:
+O plano depende do Prime. O arquivo de planos de 2027 exportado do ActiveSoft (09/12/2026, 47 planos) e a explicação do David (09/12) mostram a regra:
 
 - **segmento**: Infantil, Ens. Fundamental I e II ou Ens. Médio;
-- **número de tardes de Prime por semana**: Prime 0 a 5 (no Médio, só Prime 2);
-- **variante**: normal ou "c/ Rematr Antec". Na rematrícula antecipada, 2 parcelas são pagas em out–nov do ano anterior pelo plano "Rematr." e as 12 mensalidades ficam menores. "Prime 0 (Alunos Esp)" é só para alunos especiais do Fundamental.
+- **número de tardes de Prime por semana**: Prime 0 a 5. No Médio só existe Prime 2. "Prime 0 (Alunos Esp)" é só para alunos especiais do Fundamental;
+- **12x ou 13x da negociação**:
+  - **12x** é o plano normal;
+  - **13x** é o plano "c/ Rematr Antec": 12 mensalidades menores mais as parcelas do plano "Rematr." cobradas à parte.
 
-Todos os planos anuais têm 12 parcelas, com vencimento no dia 2.
+No ActiveSoft, todos os planos anuais têm 12 parcelas.
 
 ## What Changes
 
-- **Decisões na abertura do card (secretaria).** Ao abrir a matrícula, a secretaria informa:
-  - a turma exata, com A/B;
-  - os dias de Prime. Os dias obrigatórios da turma vêm marcados; ela marca os extras.
+- **Negociação (comercial) define o Prime em dias.** A ficha de negociação passa a pedir os dias de Prime:
+  - os obrigatórios da turma vêm marcados e não podem ser desmarcados;
+  - o comercial marca os extras;
+  - o Prime N é calculado pelo número de dias;
+  - no Fundamental, "Aluno especial (sem Prime)" vale como Prime 0, quando a direção autorizar.
 
-  O sistema calcula o Prime N (número de tardes) e mostra o plano do ActiveSoft que vai ser usado.
-- **Negociação (comercial).** A ficha de negociação passa a ter duas marcações, usadas só quando a direção autoriza:
-  - "Rematrícula antecipada";
-  - "Aluno especial (Prime 0)".
+  A negociação continua livre para editar como hoje: cada edição depois de enviada cria uma nova versão.
+- **Negociação define 12x ou 13x.** Quando a ficha trouxer os dois valores, o comercial marca qual foi escolhido. 13x leva ao plano "c/ Rematr Antec".
+- **Ficha 1 mostra os dias da negociação aceita.** São os dias que a família aceitou junto com o valor, por isso a família não os muda na Ficha 1. Para mudar, a escola faz uma nova versão da negociação, livre até o contrato ser emitido.
+- **Card, etapa Contrato: decisões pré-selecionadas.** Antes de abrir o ActiveSoft, a secretaria vê e confirma num só lugar:
+  - a turma com A/B, vinda da Ficha 1 ou da negociação;
+  - o plano exato do ActiveSoft, vindo do segmento, do Prime N e de 12x/13x;
+  - o contrato, vindo da % de desconto: até 30%, o principal; acima de 30%, só o de descontos especiais.
 
-  Turma e Prime vêm do card e ficam travados na negociação. O contrato continua saindo da % de desconto: até 30%, o principal; acima de 30%, só o de descontos especiais.
-- **Ficha 1.** Os dias de Prime aparecem já marcados e travados, com a orientação "para mudar, fale com a secretaria". A família não escolhe mais os dias.
-- **Catálogo de planos.** Em Configurações → Integrações, a gestão importa o arquivo `.planopagamento` do ano, exportado do ActiveSoft. O sistema guarda o nome exato de cada plano, o segmento, o Prime, a variante, as parcelas e os valores. A escolha do plano usa esse catálogo, sem nomes fixos no código.
-- **Extensão sem paradas.** Com as decisões fechadas, a extensão escolhe a turma (com A/B), a situação "Cursando (Ativo)" e o plano exato. Ela percorre os passos da Nova matrícula clicando em "Próximo" sozinha. Para só em dois pontos: antes de "Confirmar" a matrícula, e antes de "Gerar contrato", que dispara o e-mail para as assinaturas. **BREAKING** para o requisito da change `lancamento-activesoft` que proíbe clicar em "Próximo".
-- **Aviso de divergência.** Se a negociação aceita ou a Ficha 1 trouxer Prime ou turma diferente do card, o card mostra o aviso e a extensão não segue sozinha.
+  O sistema sugere tudo. Ela corrige o que precisar e clica em "Confirmar decisões". Depois de "Contrato emitido", as decisões ficam travadas.
+- **Catálogo de planos.** Em Configurações → Integrações, a gestão importa o arquivo `.planopagamento` do ano, exportado do ActiveSoft. A escolha do plano usa esse catálogo, sem nomes fixos no código.
+- **Extensão sem paradas.** Com as decisões confirmadas, a extensão:
+  - escolhe a turma, a situação "Cursando (Ativo)" e o plano exato;
+  - percorre os passos da Nova matrícula clicando em "Próximo" sozinha;
+  - salva as janelas de desconto, vencimento e aglutinação;
+  - na tela de contratos, deixa pronto o contrato certo.
+
+  Ela só deixa para a secretaria dois cliques: "Confirmar" a matrícula e "Gerar contrato", que dispara o e-mail para as assinaturas. **BREAKING** para o requisito da change `lancamento-activesoft` que proíbe clicar em "Próximo".
+- **Aviso de divergência.** Se a turma ou o Prime mudar depois de "Confirmar decisões" (nova versão da negociação, Ficha 1 com outra turma), o card pede nova confirmação e a extensão não segue sozinha.
 
 ## Capabilities
 
 ### New Capabilities
-- `matricula/decisoes-iniciais`: turma com A/B, dias de Prime, plano e contrato decididos na abertura do card e usados pela negociação, pela Ficha 1 e pelo ActiveSoft.
-- `matricula/planos-activesoft`: catálogo de planos do ActiveSoft importado por ano, e regra de escolha do plano (segmento, Prime N e variante).
-- `matricula/activesoft-preenchimento-continuo`: a extensão preenche e avança os passos da Nova matrícula sem parar, com os dois pontos de parada fixos.
+- `matricula/decisoes-activesoft`: dias de Prime e 12x/13x na negociação; turma, plano e contrato pré-selecionados e confirmados no card antes do lançamento; travamento depois do contrato emitido.
+- `matricula/planos-activesoft`: catálogo de planos do ActiveSoft importado por ano e regra de escolha do plano (segmento, Prime N, 12x/13x, aluno especial).
+- `matricula/activesoft-preenchimento-continuo`: a extensão preenche e avança os passos da Nova matrícula sem parar, deixando só "Confirmar" e "Gerar contrato" para a secretaria.
 
 ### Modified Capabilities
 - Nenhuma em `openspec/specs/`. A capability `matricula/activesoft` ainda está na change `lancamento-activesoft`, não arquivada. Esta change depende dela e altera o requisito "nunca clica em Próximo" (ver a capability `matricula/activesoft-preenchimento-continuo`).
@@ -43,14 +55,14 @@ Todos os planos anuais têm 12 parcelas, com vencimento no dia 2.
 
 - **Banco:**
   - migration aditiva com a tabela do catálogo de planos;
-  - campos de decisão no processo de matrícula: turma, dias de Prime, plano escolhido;
-  - as duas marcações na negociação.
+  - dias de Prime, opção escolhida (12x/13x) e "aluno especial" na negociação;
+  - decisões confirmadas no processo: turma, plano, contrato, quem confirmou e quando.
 - **apps/web:**
-  - abertura do card e card (Novos alunos → Matrículas, `ProcessPanel`);
-  - ficha de negociação (`negotiation.ts` e formulário);
+  - ficha de negociação (`negotiation.ts`, `NegotiationPanel`, PDF e página da família);
   - Ficha 1 (`form1.ts`, regra do Prime);
-  - `toActiveSoft` (o plano passa a ser um nome exato; sai a ideia de "13x");
+  - card na etapa Contrato (`ContractCheck`/`ProcessPanel`);
+  - `toActiveSoft` (o plano passa a ser o nome exato);
   - Configurações → Integrações (importação).
-- **Extensão** `extensions/activesoft`: passo da turma, passo do plano e avanço entre passos.
-- **Guia da equipe:** a etapa de abertura e a etapa Contrato.
+- **Extensão** `extensions/activesoft`: passo da turma, passo do plano, avanço entre passos e janelas.
+- **Guia da equipe:** as etapas Negociação e Contrato.
 - **Dependência:** a change `lancamento-activesoft` (implementação pronta, não publicada).

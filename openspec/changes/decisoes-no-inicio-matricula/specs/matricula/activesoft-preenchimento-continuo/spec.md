@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Fazer a extensão do ActiveSoft lançar a Nova matrícula de ponta a ponta quando as decisões já estão fechadas no card. A secretaria só confere no fim, sem parar a cada passo.
+Fazer a extensão do ActiveSoft lançar a Nova matrícula de ponta a ponta quando a secretaria já confirmou as decisões no card. A secretaria só confere no fim, sem parar a cada passo.
 
 ## ADDED Requirements
 
 ### Requirement: Turma, situação e plano preenchidos
-Com as decisões definidas no card, a extensão MUST:
+Com as decisões confirmadas no card, a extensão MUST:
 - escolher, no passo "Definir turma", a turma do ActiveSoft que corresponde à turma do card (por exemplo, "Junior 2A" casa com "Junior 2A / 14 vagas");
 - escolher a situação "Cursando (Ativo)";
-- marcar, no passo "Plano de pagamento", o plano com o nome exato definido no card.
+- marcar, no passo "Plano de pagamento", o plano com o nome exato confirmado no card.
 
 Turma ou plano que não aparecer na tela MUST interromper o preenchimento com o motivo.
 
@@ -36,7 +36,7 @@ Nas janelas de desconto, vencimento e aglutinação, a extensão MUST clicar em 
 A extensão MUST parar e entregar o controle à secretaria antes de "Confirmar" a matrícula (passo 7) e antes de "Gerar contrato".
 
 #### Scenario: Matrícula completa
-- **GIVEN** turma, plano, desconto, vencimento e documentos definidos e sem divergência
+- **GIVEN** decisões confirmadas no card, sem divergência, e desconto, vencimento e documentos definidos
 - **WHEN** a secretaria usa a extensão no passo 1
 - **THEN** a extensão chega ao passo 7 com tudo preenchido e mostra um resumo para a secretaria conferir e clicar em "Confirmar"
 
@@ -45,8 +45,8 @@ A extensão MUST parar e entregar o controle à secretaria antes de "Confirmar" 
 - **THEN** a extensão não clica em "Próximo", mostra o que faltou e para naquele passo
 
 #### Scenario: Divergência no card
-- **WHEN** o card indica divergência entre turma, Prime e negociação
-- **THEN** a extensão preenche o passo aberto mas não avança sozinha
+- **WHEN** as decisões não foram confirmadas ou o card pede nova confirmação
+- **THEN** a extensão preenche o passo aberto mas não avança sozinha e mostra "confirme as decisões no card"
 
 ### Requirement: Botões que a extensão nunca clica
 A extensão MUST NOT clicar em "Confirmar" (finalização da matrícula), "Gerar contrato" nem em "Salvar" ou "Gravar" dos cadastros de aluno e de responsável, mesmo no modo contínuo.
