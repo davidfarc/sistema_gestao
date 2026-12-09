@@ -1,0 +1,580 @@
+/* Preenchimento das telas do ActiveSoft (OpenSpec `lancamento-activesoft`).
+ *
+ * Regras:
+ * - acha cada campo pelo rótulo visível, nunca pela posição;
+ * - preenche e dispara os eventos da página (React);
+ * - NUNCA clica em Salvar, Gravar, Próximo, Confirmar, Alterar ou qualquer
+ *   botão que grave ou avance: só abre janelas de formulário (Novo desconto,
+ *   Alterar vencimento, Alterar aglutinação) e marca opções;
+ * - campo que não achar fica como está e entra no resumo;
+ * - nunca preenche o e-mail do aluno.
+ *
+ * Injetado pela janela da extensão; expõe window.__eccoFill(pacote, opts).
+ */
+(() => {
+  if (window.__eccoFill) return;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const norm = (t) =>
+    String(t || "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[*:]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const visible = (el) => Boolean(el && el.offsetParent !== null);
+  const digits = (t) => String(t || "").replace(/\D/g, "");
+  const MARK = "2px solid #f59e0b";
+
+  /** Botões que gravam ou avançam: a extensão nunca clica neles. */
+  // Texto inteiro do botão ("Alterar vencimento" do menu só abre a janela; o
+  // "Alterar" da janela grava).
+  const FORBIDDEN =
+    /^(salvar|gravar|proximo|confirmar|alterar|finalizar|gerar contrato|enviar|concluir)( (keyboard_arrow|chevron|arrow)_\w+)?$/;
+
+  function labelOf(el) {
+    let n = el;
+    for (let i = 0; i < 6 && n; i++) {
+      n = n.parentElement;
+      const l = n && n.querySelector("label");
+      if (l && l.textContent.trim()) return norm(l.textContent);
+    }
+    return "";
+  }
+
+  function scopeRoot() {
+    // Janela aberta (Novo desconto, Alterar vencimento…) tem prioridade.
+    // O calendário do campo de data também tem role="dialog": fica de fora.
+    const dialogs = [...document.querySelectorAll('[role="dialog"], .modal.show, .modal-dialog')]
+      .filter((d) => visible(d) && !d.closest(".react-datepicker, .react-datepicker-popper"));
+    return dialogs[dialogs.length - 1] || document;
+  }
+
+  /** Campo visível pelo rótulo: igual primeiro, depois começando com. */
+  function field(label, { root = scopeRoot(), select = false } = {}) {
+    const want = norm(label);
+    const all = [...root.querySelectorAll("input, textarea")].filter(
+      (i) =>
+        visible(i) &&
+        i.type !== "hidden" &&
+        i.id !== "input_busca_novo_menu_buscar" &&
+        i.id.startsWith("react-select") === select,
+    );
+    return (
+      all.find((i) => labelOf(i) === want) ||
+      all.find((i) => labelOf(i).startsWith(want)) ||
+      null
+    );
+  }
+
+  const setter = (el) =>
+    Object.getOwnPropertyDescriptor(
+      el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,
+      "value",
+    ).set;
+
+  const accepted = (el, value) =>
+    digits(value)
+      ? digits(el.value) === digits(value)
+      : norm(el.value) === norm(value);
+
+  /**
+   * Preenche um campo de texto. Primeiro o valor inteiro (as datas do
+   * ActiveSoft, com máscara "__/__/____", só aceitam assim); se a tela não
+   * aceitar, digita caractere a caractere (máscaras de CPF, celular e valor).
+   */
+  async function typeInto(el, value) {
+    const set = setter(el);
+    el.focus();
+    set.call(el, String(value));
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.blur();
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+    await sleep(120);
+    if (accepted(el, value) && !/_/.test(el.value)) return;
+    el.focus();
+    set.call(el, "");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const ch of String(value)) {
+      set.call(el, el.value + ch);
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: ch, inputType: "insertText" }));
+      await sleep(15);
+    }
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.blur();
+    el.dispatchEvent(new Event("blur", { bubbles: true }));
+    await sleep(80);
+  }
+
+  function fire(el) {
+    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+      el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, view: window }));
+  }
+
+  function selectValue(input) {
+    const c = input.closest('[class*="container"]');
+    const v = c && c.querySelector('[class*="singleValue"]');
+    return v ? v.textContent.trim() : "";
+  }
+
+  async function openMenu(input) {
+    const ctl = input.closest('[class*="control"]');
+    if (!ctl) return [];
+    ctl.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    for (let i = 0; i < 20; i++) {
+      await sleep(150);
+      const opts = [...document.querySelectorAll('[class*="option"]')].filter((o) => o.textContent.trim());
+      if (opts.length && !/carregando/i.test(opts[0].textContent)) return opts;
+    }
+    return [];
+  }
+
+  function closeMenu(input) {
+    input.blur();
+    input.dispatchEvent(new Event("blur", { bubbles: true }));
+  }
+
+  /** Escolhe uma opção de lista (react-select). `match`: igual, começa com, ou função. */
+  async function choose(input, want, match = "igual") {
+    const test =
+      typeof match === "function"
+        ? match
+        : (t) => (match === "comeca" ? norm(t).startsWith(norm(want)) : norm(t) === norm(want));
+    if (test(selectValue(input))) return true;
+    await openMenu(input);
+    const list = document.querySelector('[class*="menu-list"]');
+    let opt = null;
+    for (let k = 0; k < 25 && !opt; k++) {
+      opt = [...document.querySelectorAll('[class*="option"]')].find((o) => test(o.textContent.trim()));
+      if (!opt && list) {
+        list.scrollTop += 160;
+        await sleep(120);
+      }
+    }
+    if (!opt) {
+      closeMenu(input);
+      return false;
+    }
+    opt.click();
+    await sleep(500);
+    return test(selectValue(input));
+  }
+
+  // ---------- Resumo ----------
+  function report(tela) {
+    const r = { tela, preenchidos: [], naoPreenchidos: [], avisos: [] };
+    r.ok = (t) => r.preenchidos.push(t);
+    r.no = (t) => r.naoPreenchidos.push(t);
+    r.info = (t) => r.avisos.push(t);
+    return r;
+  }
+
+  async function text(r, label, value, opts = {}) {
+    if (value === undefined || value === null || value === "") return;
+    const el = field(label, opts);
+    if (!el) return r.no(`${opts.nome || label}: campo não encontrado`);
+    const cur = el.value.trim();
+    const same = opts.mask ? digits(cur) === digits(value) : norm(cur) === norm(value);
+    // `troca`: campo que o próprio ActiveSoft acabou de completar (pelo CEP).
+    if (cur && !same && !opts.troca)
+      return r.no(`${opts.nome || label}: já tinha "${cur}", não mexi`);
+    if (!same) await typeInto(el, value);
+    const okNow = opts.mask ? digits(el.value) === digits(value) : norm(el.value) === norm(value);
+    if (!okNow) return r.no(`${opts.nome || label}: a tela não aceitou "${value}"`);
+    el.style.outline = MARK;
+    r.ok(opts.nome || label.replace(/:$/, ""));
+  }
+
+  async function pick(r, label, value, match = "igual", nome) {
+    if (!value) return;
+    const el = field(label, { select: true });
+    if (!el) return r.no(`${nome || label}: campo não encontrado`);
+    if (await choose(el, value, match)) {
+      el.closest('[class*="control"]').style.outline = MARK;
+      r.ok(`${nome || label}: ${selectValue(el)}`);
+    } else r.no(`${nome || label}: opção "${value}" não encontrada`);
+  }
+
+  async function goSection(name) {
+    const want = norm(name);
+    const b = [...document.querySelectorAll("button, a, div, span")].find(
+      (x) =>
+        visible(x) &&
+        norm(x.textContent) === want &&
+        x.closest('nav, aside, ul, [class*="menu"], [class*="Menu"], [class*="tab"], [class*="Tab"], [class*="side"], [class*="Side"]'),
+    );
+    if (!b) return false;
+    b.click();
+    await sleep(700);
+    return true;
+  }
+
+  // ---------- Novo aluno ----------
+  async function filiacao(r, label, parentLabelIndex, p, nome) {
+    const inputs = [...document.querySelectorAll('input[id^="react-select"]')].filter(visible);
+    const el = inputs.find((i) => labelOf(i) === norm(label));
+    if (!el) return r.no(`${nome}: campo não encontrado`);
+    if (!p) return r.info(`${nome}: não informado na Ficha 1`);
+    const cur = selectValue(el);
+    if (cur && norm(cur).startsWith(norm(p.nome))) r.ok(`${nome}: ${cur} (já estava)`);
+    else {
+      // A busca do ActiveSoft é pelo nome e mostra o CPF mascarado: confere os
+      // 3 primeiros e os 2 últimos dígitos.
+      const set = setter(el);
+      el.focus();
+      set.call(el, p.nome);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      let opts = [];
+      for (let i = 0; i < 20; i++) {
+        await sleep(250);
+        opts = [...document.querySelectorAll('[class*="option"]')]
+          .map((o) => ({ o, t: o.textContent.trim() }))
+          .filter((x) => x.t && !/^criar\b/i.test(x.t) && !/carregando/i.test(x.t));
+        if (opts.length) break;
+      }
+      const byCpf = p.cpfInicio
+        ? opts.filter((x) => new RegExp(`\\(${p.cpfInicio}\\.X{3}\\.X{3}-${p.cpfFim}\\)`).test(x.t))
+        : [];
+      const byName = opts.filter((x) => norm(x.t.replace(/\(.*\)$/, "")) === norm(p.nome));
+      const hit = byCpf.length === 1 ? byCpf[0] : !p.cpfInicio && byName.length === 1 ? byName[0] : null;
+      if (hit) {
+        hit.o.click();
+        await sleep(500);
+        el.closest('[class*="control"]').style.outline = MARK;
+        r.ok(`${nome}: ${selectValue(el)}${byCpf.length ? " (CPF confere)" : " (sem CPF para conferir)"}`);
+      } else {
+        set.call(el, "");
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        closeMenu(el);
+        r.no(
+          `${nome}: ${p.nome} não está cadastrado no ActiveSoft` +
+            (byName.length ? " com este CPF (há alguém com o mesmo nome: confira)" : "") +
+            '. Cadastre em Responsáveis → Novo responsável e use a extensão lá.',
+        );
+        return;
+      }
+    }
+    // Parentesco ao lado (o n-ésimo "Parentesco" da seção).
+    const par = inputs.filter((i) => labelOf(i) === "parentesco")[parentLabelIndex];
+    if (par && p.parentesco) {
+      if (await choose(par, p.parentesco)) r.ok(`Parentesco (${nome}): ${p.parentesco}`);
+      else r.no(`Parentesco (${nome}): opção "${p.parentesco}" não encontrada`);
+    }
+  }
+
+  async function novoAluno(p) {
+    const r = report("Novo aluno");
+    const a = p.aluno;
+    await goSection("Dados pessoais");
+    await text(r, "Nome", a.nome);
+    await pick(r, "Sexo", a.sexo);
+    await pick(r, "Cor ou raça", a.corRaca);
+    await text(r, "Data de nascimento", a.nascimento, { mask: true });
+    if (a.cpf) await text(r, "CPF", a.cpf, { mask: true });
+    else r.info("CPF do aluno: ainda não informado (é pedido depois, para o Censo)");
+    r.info("E-mail do aluno: deixado em branco de propósito (quebra o Agenda Edu)");
+
+    await filiacao(r, "Filiação 1", 0, p.filiacao1, "Filiação 1 (pai)");
+    await filiacao(r, "Filiação 2", 1, p.filiacao2, "Filiação 2 (mãe)");
+    await filiacao(r, "Responsável financeiro", 2, p.financeiro.pessoa, "Responsável financeiro");
+    r.info("Responsável pedagógico: escolha você, se precisar");
+
+    if (await goSection("Endereço")) {
+      const e = p.endereco;
+      // O ActiveSoft completa rua, bairro, cidade e complemento pelo CEP (o
+      // complemento vem como "de 177 a 527 - lado ímpar"). O que estava vazio
+      // antes do CEP pode ser trocado pelo endereço da ficha.
+      const before = {};
+      for (const l of ["Logradouro", "Bairro", "Cidade", "Complemento"])
+        before[l] = (field(l)?.value || "").trim();
+      await text(r, "CEP", e.cep, { mask: true });
+      await sleep(1500);
+      const troca = (l) => ({ troca: !before[l] });
+      await text(r, "Logradouro", e.logradouro, troca("Logradouro"));
+      await text(r, "Bairro", e.bairro, troca("Bairro"));
+      await text(r, "Cidade", e.cidade, troca("Cidade"));
+      await pick(r, "UF", e.uf);
+      await text(r, "Telefone residencial", e.telefone, { mask: true });
+      const comp = field("Complemento");
+      if (e.complemento) await text(r, "Complemento", e.complemento, troca("Complemento"));
+      else if (comp && comp.value && !before.Complemento) {
+        await typeInto(comp, "");
+        r.ok("Complemento: limpo (o CEP tinha posto a faixa de números)");
+      }
+    } else r.no("Endereço: aba não encontrada");
+
+    if (await goSection("Dados complementares")) {
+      await text(r, "Naturalidade", a.naturalidade);
+      await pick(r, "Naturalidade de Estado", a.naturalidadeUf);
+      await text(r, "Nacionalidade", a.nacionalidade);
+      const c = p.certidao;
+      await text(r, "Número/Matrícula", c.numero, { nome: "Certidão: número/matrícula" });
+      await text(r, "Livro", c.livro, { nome: "Certidão: livro" });
+      await text(r, "Folha", c.folha, { nome: "Certidão: folha" });
+      await text(r, "Cartório", c.cartorio, { nome: "Certidão: cartório" });
+    } else r.no("Dados complementares: aba não encontrada");
+
+    await goSection("Dados pessoais");
+    r.info("Confira as três abas e salve.");
+    return r;
+  }
+
+  // ---------- Novo responsável ----------
+  async function novoResponsavel(p, quem) {
+    const pessoa =
+      quem === "pai" ? p.filiacao1 : quem === "mae" ? p.filiacao2 : p.financeiro.pessoa;
+    const nomes = { pai: "pai", mae: "mãe", financeiro: "responsável financeiro" };
+    const r = report(`Novo responsável (${nomes[quem] || quem})`);
+    if (!pessoa) {
+      r.no(`O ${nomes[quem]} não está na Ficha 1.`);
+      return r;
+    }
+    await text(r, "Nome", pessoa.nome);
+    await text(r, "CPF ou CNPJ", pessoa.cpf, { mask: true, nome: "CPF" });
+    await text(r, "Data de nascimento", pessoa.nascimento, { mask: true });
+    await pick(r, "Sexo", pessoa.sexo);
+    await pick(r, "Estado civil", pessoa.estadoCivil);
+    await text(r, "RG", pessoa.rg);
+    await text(r, "RG orgão emissor", pessoa.rgOrgao, { nome: "Órgão emissor" });
+    await text(r, "RG data emissão", pessoa.rgData, { mask: true, nome: "Data de emissão do RG" });
+    await text(r, "Local de trabalho", pessoa.localTrabalho);
+    await text(r, "Telefone de trabalho", pessoa.telTrabalho, { mask: true });
+    await text(r, "E-mail", pessoa.email);
+    await text(r, "Celular", pessoa.celular, { mask: true });
+    if (pessoa.profissao) r.info(`Profissão: escolha na lista ("${pessoa.profissao}")`);
+    r.info("Login: preencha como a escola costuma (o ActiveSoft exige).");
+    if (quem === "financeiro" && (!pessoa.email || !pessoa.nascimento))
+      r.no("Responsável financeiro sem e-mail ou nascimento: o contrato não sai.");
+    return r;
+  }
+
+  // ---------- Nova matrícula ----------
+  function currentStep() {
+    if (scopeRoot() !== document) return "janela";
+    if (field("Período", { select: true })) return "turma";
+    if (document.querySelector('[id^="plano_pagamento"]')) return "plano";
+    if ([...document.querySelectorAll("tr")].some((t) => /ficha de matr/i.test(norm(t.textContent)))) return "documentos";
+    if ([...document.querySelectorAll("button")].some((b) => visible(b) && norm(b.textContent).endsWith("novo desconto"))) return "descontos";
+    if ([...document.querySelectorAll("button")].some((b) => visible(b) && norm(b.textContent).startsWith("operacoes")) &&
+        /titulo\(s\) de cobranca/.test(norm(document.body.innerText))) return "simulacao";
+    if (/data da primeira presenca/.test(norm(document.body.innerText))) return "diario";
+    return "";
+  }
+
+  async function passoTurma(r, m) {
+    await pick(r, "Período", m.periodo);
+    await pick(r, "Curso", m.curso);
+    await pick(r, "Série", m.serie);
+    const turma = field("Turma", { select: true });
+    if (turma) {
+      const opts = (await openMenu(turma)).map((o) => o.textContent.trim());
+      closeMenu(turma);
+      r.info(
+        `Turma: escolha você${m.turmaSistema ? ` (no sistema: ${m.turmaSistema})` : ""}` +
+          (opts.length ? `. Vagas: ${opts.join("; ")}` : ""),
+      );
+    }
+    r.info("Situação do aluno na turma: escolha você.");
+  }
+
+  async function passoDocumentos(r, m) {
+    const rows = [...document.querySelectorAll("tr")].filter(visible);
+    for (const d of m.documentos) {
+      const key = norm(d.procedimento).slice(0, 14);
+      const row = rows.find((t) => norm(t.textContent).startsWith(key));
+      const input = row && row.querySelector('input[id^="react-select"]');
+      if (!input) {
+        r.no(`${d.procedimento}: linha não encontrada`);
+        continue;
+      }
+      if (await choose(input, d.situacao)) r.ok(`${d.procedimento}: ${d.situacao}`);
+      else r.no(`${d.procedimento}: opção "${d.situacao}" não encontrada`);
+    }
+    r.info('"Contrato escolar" fica para depois do contrato.');
+  }
+
+  async function passoPlano(r, m) {
+    const pl = m.plano;
+    if (!pl.prime) {
+      r.no("Plano: a negociação não diz o Prime; escolha você.");
+      return;
+    }
+    const want = norm(pl.prime);
+    const rows = [...document.querySelectorAll("tr")].filter(
+      (t) => t.querySelector('[id^="plano_pagamento"]') && visible(t),
+    );
+    let cands = rows.filter((t) => {
+      const n = norm(t.querySelector(".RadioButtonLabel, span")?.textContent || t.textContent);
+      return new RegExp(`(^|[^a-z])${want}([^0-9]|$)`).test(n) && !/rematr/.test(n);
+    });
+    if (pl.parcelas) {
+      const same = cands.filter((t) => digits(t.cells[1]?.textContent) === String(pl.parcelas));
+      if (same.length) cands = same;
+      else r.info(`Nenhum plano de ${pl.parcelas} parcelas com ${pl.prime}: confira as parcelas.`);
+    }
+    for (const t of cands) t.style.outline = MARK;
+    if (cands.length === 1) {
+      const span = cands[0].querySelector(".RadioButtonLabel") || cands[0].querySelector('[id^="plano_pagamento"]');
+      fire(span);
+      await sleep(400);
+      r.ok(`Plano sugerido: ${span.textContent.trim()} (confira)`);
+    } else if (cands.length) r.no(`Plano: ${cands.length} opções com ${pl.prime} (marcadas em amarelo); escolha você.`);
+    else r.no(`Plano: nenhum plano com ${pl.prime}; escolha você.`);
+  }
+
+  async function janelaDesconto(r, m) {
+    const d = m.desconto;
+    await pick(r, "Nome do desconto", d.nome);
+    const datas = [...scopeRoot().querySelectorAll("input")].filter(
+      (i) => visible(i) && labelOf(i).startsWith("data inicial"),
+    );
+    if (datas.length === 2) {
+      await typeInto(datas[0], d.inicio);
+      await typeInto(datas[1], d.fim);
+      if (datas[0].value === d.inicio && datas[1].value === d.fim) {
+        datas.forEach((x) => (x.style.outline = MARK));
+        r.ok(`Validade: ${d.inicio} a ${d.fim}`);
+      } else r.no(`Validade: a tela não aceitou ${d.inicio} a ${d.fim}`);
+    } else r.no("Validade: campos de data não encontrados");
+    await pick(r, "Tipo do desconto", "Percentual (%)");
+    const v = field("Valor");
+    if (v) {
+      await typeInto(v, d.digitos);
+      const got = Number(v.value.replace(/[^\d,]/g, "").replace(",", "."));
+      if (Math.abs(got - d.percentual) < 0.001) {
+        v.style.outline = MARK;
+        r.ok(`Valor: ${v.value}`);
+      } else r.no(`Valor: a tela mostrou "${v.value}", esperado ${d.percentual}%`);
+    } else r.no("Valor: campo não encontrado");
+    r.info('Confira e clique em "Salvar" da janela do desconto.');
+  }
+
+  async function passoDescontos(r, m) {
+    if (!m.desconto) {
+      r.info("A negociação não tem desconto na mensalidade.");
+      return;
+    }
+    if (norm(document.body.innerText).includes(norm(m.desconto.nome))) {
+      r.info(`Já existe um desconto "${m.desconto.nome}" na lista: confira.`);
+      return;
+    }
+    const b = [...document.querySelectorAll("button")].find((x) => visible(x) && norm(x.textContent).endsWith("novo desconto"));
+    b.click(); // só abre o formulário
+    await sleep(1200);
+    await janelaDesconto(r, m);
+  }
+
+  async function openOperation(name) {
+    const ops = [...document.querySelectorAll("button")].find((b) => visible(b) && norm(b.textContent).startsWith("operacoes"));
+    if (!ops) return false;
+    ops.click();
+    await sleep(500);
+    const item = [...document.querySelectorAll("button, a, li")].find((x) => visible(x) && norm(x.textContent) === norm(name));
+    if (!item) return false;
+    item.click(); // só abre a janela
+    await sleep(1200);
+    return true;
+  }
+
+  async function janelaVencimento(r, m) {
+    const root = scopeRoot();
+    // As caixas do ActiveSoft são <div>; marcada = tem o ícone (svg) dentro.
+    const BOX = '[class*="Checkbox__CheckboxStyled"]';
+    const rows = [...root.querySelectorAll(`tbody ${BOX}`)];
+    const marked = () => rows.filter((b) => b.querySelector("svg")).length;
+    const head = root.querySelector(`thead ${BOX}`);
+    if (rows.length && marked() < rows.length) {
+      if (head && !head.querySelector("svg")) fire(head);
+      await sleep(300);
+      if (marked() < rows.length) for (const b of rows) if (!b.querySelector("svg")) fire(b);
+      await sleep(300);
+    }
+    if (rows.length && marked() === rows.length) r.ok(`Títulos: os ${rows.length} marcados`);
+    else r.no("Títulos: marque todos você");
+    await pick(r, "Seleção do dia", "Dia específico");
+    // O dia vem "1" por padrão: pode trocar.
+    await text(r, "Dia específico", String(m.vencimentoDia), { nome: `Dia de vencimento: ${m.vencimentoDia}`, troca: true });
+    r.info('Confira e clique em "Alterar" da janela. Depois use a extensão de novo para o "Não aglutinar".');
+  }
+
+  function janelaAglutinacao(r) {
+    const sw = scopeRoot().querySelector('[data-testid="permiteAglutinacao"]');
+    if (!sw) return r.no("Permitir aglutinação: interruptor não encontrado");
+    const on = () => getComputedStyle(sw).backgroundColor !== "rgb(196, 196, 196)";
+    if (on()) fire(sw);
+    if (on()) r.no("Não aglutinar: desligue você o “Permitir aglutinação”");
+    else {
+      sw.style.outline = MARK;
+      r.ok("Não aglutinar: “Permitir aglutinação” desligado");
+    }
+    r.info('Confira e clique em "Alterar" da janela.');
+  }
+
+  async function passoSimulacao(r, m, opts) {
+    const dias = [...document.querySelectorAll("tbody tr")]
+      .map((t) => /^(\d{2})\/\d{2}\/\d{4}/.exec(t.textContent.trim()))
+      .filter(Boolean)
+      .map((x) => Number(x[1]));
+    const vencOk = !m.vencimentoDia || (dias.length && dias.every((d) => d === m.vencimentoDia));
+    if (!vencOk && !opts.aglutinar) {
+      if (await openOperation("Alterar vencimento")) await janelaVencimento(r, m);
+      else r.no("Alterar vencimento: não encontrei em Operações");
+      return;
+    }
+    if (m.vencimentoDia) r.ok(`Vencimento já no dia ${m.vencimentoDia}`);
+    if (await openOperation("Alterar aglutinação")) janelaAglutinacao(r);
+    else r.no("Alterar aglutinação: não encontrei em Operações");
+    r.info("Confira as parcelas na simulação.");
+  }
+
+  async function novaMatricula(p, opts) {
+    const m = p.matricula;
+    const step = currentStep();
+    const r = report(`Nova matrícula: ${{ turma: "1. Definir turma", diario: "2. Diário de classe", documentos: "3. Procedimento de matrícula", plano: "4. Plano de pagamento", descontos: "5. Descontos", simulacao: "6. Simulação da cobrança", janela: "janela aberta" }[step] || "passo não reconhecido"}`);
+    if (step === "turma") await passoTurma(r, m);
+    else if (step === "diario") r.info("Passo sem dados do sistema: confira e avance.");
+    else if (step === "documentos") await passoDocumentos(r, m);
+    else if (step === "plano") await passoPlano(r, m);
+    else if (step === "descontos") await passoDescontos(r, m);
+    else if (step === "simulacao") await passoSimulacao(r, m, opts);
+    else if (step === "janela") {
+      const t = norm(scopeRoot().textContent);
+      if (t.startsWith("novo desconto") && m.desconto) await janelaDesconto(r, m);
+      else if (t.startsWith("alterar vencimento") && m.vencimentoDia) await janelaVencimento(r, m);
+      else if (t.startsWith("alterar aglutinacao")) janelaAglutinacao(r);
+      else r.no("Janela aberta sem dados do sistema.");
+    } else r.no("Não reconheci o passo. Abra um dos passos da Nova matrícula.");
+    r.info("Turma A/B e modelo de contrato são escolhas suas.");
+    return r;
+  }
+
+  // ---------- Entrada ----------
+  window.__eccoFill = async (pacote, opts = {}) => {
+    // Trava de segurança: nenhum clique em botão que grava, mesmo por engano.
+    const guard = (e) => {
+      const b = e.target && e.target.closest && e.target.closest("button");
+      if (e.isTrusted || !b) return;
+      if (FORBIDDEN.test(norm(b.textContent))) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("click", guard, true);
+    try {
+      const path = location.pathname;
+      let r;
+      if (/^\/alunos\/(cadastrar|\d+\/editar)/.test(path)) r = await novoAluno(pacote);
+      else if (/^\/responsaveis\/cadastrar/.test(path) || field("CPF ou CNPJ")) r = await novoResponsavel(pacote, opts.pessoa || "pai");
+      else if (/^\/alunos\/\d+\/matricular/.test(path)) r = await novaMatricula(pacote, opts);
+      else {
+        r = report("Tela não reconhecida");
+        r.no("Abra Novo aluno, Novo responsável ou Nova matrícula.");
+      }
+      return { tela: r.tela, preenchidos: r.preenchidos, naoPreenchidos: r.naoPreenchidos, avisos: r.avisos };
+    } finally {
+      document.removeEventListener("click", guard, true);
+    }
+  };
+})();

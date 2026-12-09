@@ -2,7 +2,7 @@
 
 ## 1. Dados no formato do ActiveSoft
 
-- [ ] 1.1 Função pura `toActiveSoft(ficha1, família, negociação, documentos)` (aluno sem e-mail, datas dd/mm/aaaa, filiação pai/mãe, responsável financeiro, plano, desconto, vencimento, situação dos documentos); verificar com testes unitários cobrindo aluno sem CPF, 12x/13x, Prime e transferência pendente
+- [x] 1.1 Função pura `toActiveSoft(ficha1, família, negociação, documentos)` (aluno sem e-mail, datas dd/mm/aaaa, filiação pai/mãe, responsável financeiro, plano, desconto, vencimento, situação dos documentos); verificar com testes unitários cobrindo aluno sem CPF, 12x/13x, Prime e transferência pendente
 - [ ] 1.2 Rotas `GET /api/matricula/activesoft/alunos` e `GET /api/matricula/activesoft?aluno=` só para a equipe logada; verificar que sem login devolve 401 e com login devolve o pacote de um aluno de teste no preview
 
 ## 2. Conferência no card
@@ -19,7 +19,15 @@
 ## 4. Guia e notas
 
 - [ ] 4.1 Reescrever a etapa Contrato no guia (conferir, preencher, escolher o modelo, enviar, marcar assinado; foto 3x4 pelo link), com a instalação da extensão; exportar o PDF
-- [ ] 4.2 Registrar no `SPEC-FASE2.md`
+- [x] 4.2 Registrar no `SPEC-FASE2.md`
+
+## Andamento (09/12/2026)
+
+- 1.1 feito: 10 testes em `apps/web/lib/enrollment/activesoft.test.ts`.
+- 1.2, 2.1 e 3.1: código pronto; falta o teste no preview com login (rotas 401/pacote, caixa do card, extensão listando alunos).
+- 3.2, 3.3 e 3.4: testados no ActiveSoft real, sem salvar, com dados fictícios: Novo aluno (dados pessoais, endereço, complementares; filiação inexistente cai no resumo), Novo responsável (todos os campos, celular com máscara), Nova matrícula (Período/Curso/Série, 9 documentos, plano Prime 2 de 12x, janela do desconto com 40,00%, vencimento dia 10 com os 12 títulos marcados, "Permitir aglutinação" desligado). A filiação é buscada pelo nome com conferência do CPF mascarado (o ActiveSoft não busca por CPF). Falta: secretaria, print dos planos de 2027 e uma matrícula real.
+- 4.1: sugestões no guia (Claude Docs) aguardando aceite; PDF a exportar depois do aceite.
+- 4.2 feito.
 
 ## Workflow follow-up
 

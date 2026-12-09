@@ -67,6 +67,14 @@ export async function updateSession(request: NextRequest) {
     path === "/api/time/auto-pause" ||
     path === "/api/matricula/cron";
 
+  // Extensão do ActiveSoft: sem login, responde 401 (ela pede para entrar no
+  // sistema) em vez de redirecionar para a página de login.
+  if (!user && path.startsWith("/api/matricula/activesoft"))
+    return NextResponse.json(
+      { error: "Entre no sistema de gestão para continuar." },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+
   if (!user && !isPublic) {
     // Guarda o destino para devolver a pessoa a ele depois de entrar. Sem isso,
     // um link compartilhado (ex.: o formulário de novo card no portal de

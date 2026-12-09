@@ -10,6 +10,7 @@ import {
   Minus,
 } from "lucide-react";
 
+import { ContractCheck } from "@/components/enrollment/ContractCheck";
 import NegotiationPanel from "@/components/enrollment/NegotiationPanel";
 import { ProcessAnamnese } from "@/components/enrollment/ProcessAnamnese";
 import { STAGES, type TaskState } from "@/lib/enrollment/process";
@@ -217,6 +218,14 @@ export function ProcessPanel({
                     : ""}
                 </p>
               )}
+            {s.id === "contrato" && d.stage === "contrato" && (
+              <ContractCheck
+                processId={d.id}
+                familyId={d.familyId}
+                tasks={d.tasks}
+                transferPending={Boolean(d.transfer)}
+              />
+            )}
             {s.id === "anamnese" && (
               <ProcessAnamnese
                 processId={d.id}

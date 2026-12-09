@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Eccoprime: preencher no ActiveSoft",
+  "version": "0.1.0",
+  "description": "Preenche as telas do ActiveSoft com os dados da matrícula do sistema de gestão. Nunca salva: a secretaria confere e salva.",
+  "action": {
+    "default_title": "Preencher no ActiveSoft",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://siga03.activesoft.com.br/*",
+    "https://gestao.eccoprime.com.br/*"
+  ]
+}

@@ -933,6 +933,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
   - Card: aviso de idade × turma (Junior N pede N+5 anos em 31/03; `ageVsTurma`, com testes em apps/web) e tarefa `contrato_assinado` sem trava.
   - Lançamento no ActiveSoft (vídeo de 07/12 transcrito): change separada, a planejar.
 
+- **Lançamento no ActiveSoft (09/12, OpenSpec `lancamento-activesoft`; código pronto, não publicado)**:
+  - `toActiveSoft` (lib/enrollment/activesoft.ts, com testes): pacote do aluno no formato das telas do ActiveSoft. Aluno sem e-mail (quebra o Agenda Edu); datas dd/mm/aaaa; Filiação 1 = pai, 2 = mãe; responsável financeiro; plano (Prime + 12x/13x da negociação aceita); desconto "Migração / não condicionado" com o período da negociação (vazio = ano inteiro); vencimento; "não aglutinar"; documentos (feito → Entregue, n/a → Dispensado, pendente → Aguardando; transferência definitiva pendente = Aguardando). Pendências: falta responsável financeiro, e-mail ou nascimento dele.
+  - Rotas `GET /api/matricula/activesoft/alunos` (alunos na etapa Contrato) e `GET /api/matricula/activesoft?aluno=<id>`: só com login e acesso às matrículas; sem login, 401 em JSON (o middleware não redireciona essas rotas).
+  - Card, etapa Contrato: caixa "Conferência para o contrato" (`ContractCheck`): documentos com link, pendências com atalho para "Editar ficha", modelo de contrato (até 30% / acima de 30%) e o plano que a extensão vai sugerir.
+  - Extensão do Chrome em `extensions/activesoft/` (fora do workspace pnpm; ver README): preenche Novo aluno, Novo responsável e os passos da Nova matrícula; nunca salva. Mapeamento do ActiveSoft: a busca de filiação é pelo nome e mostra o CPF mascarado (`060.XXX.XXX-33`), então a extensão confere 3 primeiros e 2 últimos dígitos; listas são react-select; o CEP completa rua, bairro, cidade e um complemento "de X a Y" (a extensão troca pelo da ficha); "Não aglutinar" e o dia do vencimento ficam em Simulação da cobrança → Operações (Alterar vencimento, Alterar aglutinação).
+  - Testado no ActiveSoft real sem salvar (aluno inativo de teste e cadastros fictícios cancelados). Falta: instalar no Chrome da secretaria, testar as rotas e o card no preview com login, conferir com o print dos planos de 2027 e numa matrícula real.
+
 ### Banco
 
 | Migration | O que faz | Situação |
