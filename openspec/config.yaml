@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  Language: pt-BR
+  All artifacts must be written in pt-BR.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  CLI: o openspec é dependência de desenvolvimento do monorepo; rode com
+  `pnpm exec openspec ...` na raiz.
+  Projeto: Sistema de Gestão Eccoprime (escola). Monorepo pnpm: apps/web
+  (Next.js 15 no Cloudflare Workers, Supabase), apps/triagem, apps/whatsapp,
+  apps/mcp, packages/core. Migrations em infra/migrations (idempotentes e
+  aditivas, aplicadas à mão no Supabase SQL Editor). Histórico de decisões
+  anteriores ao OpenSpec: SPEC-FASE2.md.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
