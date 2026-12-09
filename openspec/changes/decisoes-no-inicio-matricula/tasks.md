@@ -6,6 +6,7 @@
 - [ ] 1.2 Migration `0091` (aditiva e idempotente): tabela `activesoft_payment_plan`, campos novos da negociação e das decisões do processo. Verificar rodando duas vezes no SQL Editor sem erro.
 - [ ] 1.3 Importação em Configurações → Integrações (só gestão): envio do arquivo, troca do catálogo do ano em transação, resumo do que foi lido e dos nomes suspeitos. Verificar no preview importando o arquivo de 2027 e conferindo o resumo.
 - [ ] 1.4 `resolverPlano` puro (exatamente um plano ativo, ou o motivo; 12x → normal, 13x → "c/ Rematr Antec"). Verificar com testes: Junior 6 com 2 dias e 12x → "Ens. Fundamental I e II - Prime 2 - 2027"; 13x; Infantil Prime 0; Médio com 3 dias → motivo; aluno especial; catálogo ausente.
+- [ ] 1.5 Primeiro dia letivo do ano em Configurações → Integrações (só gestão). Verificar no preview gravando 20/01/2027 e vendo a data no pacote do aluno.
 
 ## 2. Negociação e Ficha 1
 
@@ -23,6 +24,7 @@
 - [ ] 4.1 `toActiveSoft`: `decisoes.ok`, `plano.nome` exato e contrato confirmado; sai o `parcelas` 12/13. Verificar com os testes de `activesoft.test.ts` atualizados.
 - [ ] 4.2 Extensão, passo 1: turma pelo nome do card (casando "Junior 2A / 14 vagas") e situação "Cursando (Ativo)"; passo 4: plano pelo nome exato. Verificar no ActiveSoft real com o aluno de teste inativo, sem confirmar.
 - [ ] 4.3 Extensão em modo contínuo: avança com "Próximo" só sem pendências; salva as janelas de desconto, vencimento e aglutinação depois de conferir; para antes de "Confirmar" e de "Gerar contrato"; sem `decisoes.ok`, volta ao passo a passo. Verificar no ActiveSoft real com o aluno de teste inativo até o passo 7, sem confirmar, e cancelar o assistente no fim.
+- [ ] 4.4 Extensão, passo 2: "Data da primeira presença" com o primeiro dia letivo do ano; sem a data configurada, para e avisa. Verificar no ActiveSoft real com o aluno de teste inativo, sem confirmar.
 
 ## 5. Guia e notas
 

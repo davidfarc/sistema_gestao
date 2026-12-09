@@ -18,6 +18,13 @@ Turma ou plano que não aparecer na tela MUST interromper o preenchimento com o 
 - **WHEN** a turma do card não aparece na lista de turmas do ActiveSoft
 - **THEN** a extensão para no passo 1 e mostra "turma Junior 2A não encontrada no ActiveSoft"
 
+### Requirement: Data da primeira presença
+No passo "Diário de classe", a extensão MUST preencher "Data da primeira presença" com o primeiro dia letivo do ano da matrícula, configurado no sistema uma vez por ano. Sem a data configurada, a extensão MUST parar nesse passo e dizer que falta a configuração.
+
+#### Scenario: Ano 2027
+- **WHEN** o primeiro dia letivo de 2027 está configurado como 20/01/2027
+- **THEN** o passo 2 fica com "Data da primeira presença" 20/01/2027 e a extensão segue
+
 ### Requirement: Avanço entre passos sem parar
 Quando um passo for preenchido sem nenhum item em "Não preenchido", a extensão MUST clicar em "Próximo" e seguir para o passo seguinte, até a "Simulação da cobrança".
 

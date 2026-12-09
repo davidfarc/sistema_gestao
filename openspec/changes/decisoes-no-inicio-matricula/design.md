@@ -49,8 +49,9 @@
    - Novos campos em `enrollment_process`: `decisoes jsonb` (turma, plano, contrato, prime, opção, versão da negociação), `decisoes_por`, `decisoes_em`.
    - O card compara o que foi confirmado com o estado atual (Ficha 1, negociação aceita) e mostra as diferenças. Diferença = precisa confirmar de novo.
    - Com o card em "Contrato emitido" ou adiante, o botão some e as decisões ficam só leitura.
-6. **Pacote do ActiveSoft.** `toActiveSoft` passa a levar `decisoes.ok` (confirmadas e sem diferença), `plano.nome` e o contrato confirmado. Sai o `parcelas` 12/13.
-7. **Extensão em modo contínuo**, ligado só com `decisoes.ok = true`:
+6. **Primeiro dia letivo por ano.** Configurado em Configurações → Integrações, junto da importação dos planos (2027: 20/01/2027, como na gravação oficial de 09/12). Vai no pacote como `primeiraPresenca`.
+7. **Pacote do ActiveSoft.** `toActiveSoft` passa a levar `decisoes.ok` (confirmadas e sem diferença), `plano.nome` e o contrato confirmado. Sai o `parcelas` 12/13.
+8. **Extensão em modo contínuo**, ligado só com `decisoes.ok = true`:
    - a cada passo, preenche e, se `naoPreenchidos` estiver vazio, clica em "Próximo" e espera a troca de passo;
    - nas janelas (desconto, vencimento, aglutinação), clica no "Salvar"/"Alterar" da própria janela só depois de conferir os valores;
    - a trava de botões ganha uma lista explícita do que é permitido por passo. "Confirmar" e "Gerar contrato" continuam bloqueados sempre.

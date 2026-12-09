@@ -15,6 +15,7 @@
 - [ ] 3.2 Preencher "Novo aluno" (dados pessoais, endereço, dados complementares), sem e-mail e sem salvar, com o resumo do que não foi preenchido; verificar numa página de teste que imita a tela do vídeo e, depois, com a secretaria
 - [ ] 3.3 Filiação e responsáveis (busca pelo CPF, Filiação 1 pai e 2 mãe, novo cadastro preenchido, responsável financeiro); verificar na página de teste e com a secretaria
 - [ ] 3.4 Passos da Nova matrícula ("Não aglutinar", desconto, vencimento, documentos; plano só mostrado, sem marcar), deixando turma A/B e plano de pagamento para a secretaria e mostrando o modelo de contrato indicado; verificar com a secretaria numa matrícula real, conferindo as parcelas
+- [ ] 3.5 Responsável cadastrado pela janela "Cadastro de Responsável" do Novo aluno (botão "Novo responsável"): Nome, CPF ou CNPJ, E-mail, Estado civil, Celular e, em "Mais", RG, Órgão emissor, Data emissão e endereço; Login e Profissão continuam com a secretaria; nunca clica em "Confirmar". Verificar no ActiveSoft real abrindo a janela e cancelando no fim.
 
 ## 4. Guia e notas
 
@@ -29,6 +30,21 @@
 - Tela de contratos (09/12, pedido do David): testada numa aluna real com contrato assinado: com 40% só avisou (já há principal), com 20% orientou o principal; a janela avulsa ficou com "CONTRATO EDUCACIONAL ECCOPRIME 2027 (DESC. ESPECIAIS)" e foi cancelada. Nada gerado.
 - 4.1: sugestões no guia (Claude Docs) aguardando aceite; PDF a exportar depois do aceite.
 - 4.2 feito.
+
+## Validação com a gravação oficial (09/12/2026)
+
+Gravação sem áudio, 19 min, da secretaria matriculando dois irmãos (Junior 11, Prime 2, 60%; Junior 6, Prime 1, 20%). Confirma:
+- turma, plano e contrato como no sistema: "Ens. Médio - Prime 2 - 2027 c/ Rematr Antecipada" (13x); 60% → só "CONTRATO EDUCACIONAL ECCOPRIME 2027 (DESC. ESPECIAIS)" pelo avulso; 20% → "Gerar contrato" (principal);
+- desconto de 01/01 a 31/12, Percentual; vencimento "Dia específico" 5 com "Alterar também a data de vencimento nos descontos" ligado;
+- o Prime foi perguntado por WhatsApp no meio do lançamento: é o que a change `decisoes-no-inicio-matricula` resolve;
+- o irmão reaproveitou os responsáveis já cadastrados pela busca da Filiação.
+
+Diferenças:
+- o responsável novo foi cadastrado pela janela dentro do Novo aluno, não pela tela de responsáveis → tarefa 3.5;
+- o passo 2 teve "Data da primeira presença" = 20/01/2027 → 1º dia letivo do ano (decisão do David, 09/12), na change `decisoes-no-inicio-matricula`;
+- a secretaria usou "60%"/"20%" como nome do desconto, com Observação "Processo seletivo"; o David decidiu manter "Migração / não condicionado" (09/12).
+
+Fora do lançamento, feito à mão depois: foto do aluno recebida por WhatsApp e recortada no cadastro; planilha "Controle de cadastro de novos alunos 2027"; aviso ao financeiro e à equipe pelo WhatsApp.
 
 ## Workflow follow-up
 
