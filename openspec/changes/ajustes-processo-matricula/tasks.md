@@ -2,16 +2,16 @@
 
 ## 1. Arquivar cancela mensagens e agendamentos
 
-- [ ] 1.1 Criar `infra/migrations/0090_arquivar_cancela_mensagens.sql` com o gatilho em `enrollment_process` (archived_at de nulo para preenchido → mensagens `pendente` viram `cancelada`, nota "matrícula arquivada"), idempotente; verificar com um teste local no Postgres (run90.sh / q90.sql): arquivar pelo processo e pelo card cancela as pendentes e não toca nas enviadas
-- [ ] 1.2 Acrescentar a opção `notify: false` em `cancelAppointment` (`lib/anamnese/booking.ts`) sem mudar o comportamento padrão; verificar com `pnpm typecheck` e lendo as chamadas existentes (todas continuam notificando)
-- [ ] 1.3 Na rotina de 5 em 5 minutos (`lib/enrollment/family-messages.ts`), cancelar anamnese/devolutiva futuras confirmadas de matrículas arquivadas usando `notify: false`; verificar no preview arquivando uma matrícula de teste com agendamento: o horário volta a ficar livre e nenhum e-mail de cancelamento sai
-- [ ] 1.4 Mostrar no aviso de arquivar (tela de Matrículas e card) que as mensagens e os agendamentos futuros serão cancelados; verificar visualmente no preview
+- [x] 1.1 Criar `infra/migrations/0090_arquivar_cancela_mensagens.sql` com o gatilho em `enrollment_process` (archived_at de nulo para preenchido → mensagens `pendente` viram `cancelada`, nota "matrícula arquivada"), idempotente; verificar com um teste local no Postgres (run90.sh / q90.sql): arquivar pelo processo e pelo card cancela as pendentes e não toca nas enviadas
+- [x] 1.2 Acrescentar a opção `notify: false` em `cancelAppointment` (`lib/anamnese/booking.ts`) sem mudar o comportamento padrão; verificar com `pnpm typecheck` e lendo as chamadas existentes (todas continuam notificando)
+- [x] 1.3 Na rotina de 5 em 5 minutos (`lib/enrollment/family-messages.ts`), cancelar anamnese/devolutiva futuras confirmadas de matrículas arquivadas usando `notify: false`; verificar no preview arquivando uma matrícula de teste com agendamento: o horário volta a ficar livre e nenhum e-mail de cancelamento sai
+- [x] 1.4 Mostrar no aviso de arquivar (tela de Matrículas e card) que as mensagens e os agendamentos futuros serão cancelados; verificar visualmente no preview
 
 ## 2. Retenção de 12 meses
 
-- [ ] 2.1 Criar `trashFile(id)` em `lib/drive/google.ts` (manda para a lixeira, não apaga de vez); verificar com `pnpm typecheck`
-- [ ] 2.2 Extrair da exclusão do administrador (`lib/enrollment/staff.ts`) uma função reutilizável que também manda a pasta do Drive para a lixeira e cancela agendamentos restantes; verificar que o botão "Excluir" continua funcionando no preview
-- [ ] 2.3 Criar `lib/enrollment/retention.ts` com `runEnrollmentRetention()` (arquivadas há mais de 12 meses e `stage <> 'concluido'`), registrando a ação "retencao" no log de edições sem dados pessoais, e chamá-la uma vez por dia a partir do cron; verificar com teste local de SQL da seleção (q90.sql) e `pnpm -r test`
+- [x] 2.1 Criar `trashFile(id)` em `lib/drive/google.ts` (manda para a lixeira, não apaga de vez); verificar com `pnpm typecheck`
+- [x] 2.2 Extrair da exclusão do administrador (`lib/enrollment/staff.ts`) uma função reutilizável que também manda a pasta do Drive para a lixeira e cancela agendamentos restantes; verificar que o botão "Excluir" continua funcionando no preview
+- [x] 2.3 Criar `lib/enrollment/retention.ts` com `runEnrollmentRetention()` (arquivadas há mais de 12 meses e `stage <> 'concluido'`), registrando só a contagem no log do Worker (o log de edições é apagado junto com a família), e chamá-la uma vez por dia a partir do cron; verificar com teste local de SQL da seleção (q90.sql) e `pnpm -r test`
 - [x] 2.4 Acrescentar a frase do prazo de 12 meses ao `TERMO_LGPD` (PT/EN); verificar na Ficha 1 do preview
 
 ## 3. Fichas

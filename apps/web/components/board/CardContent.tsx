@@ -81,6 +81,7 @@ export function CardContent({
   useEffect(() => setDueDate(data.dueDate ? data.dueDate.slice(0, 10) : ""), [data.dueDate]);
   const [transferring, setTransferring] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [isEnrollment, setIsEnrollment] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const actionBtn =
@@ -205,7 +206,7 @@ export function CardContent({
             <DemandPanel cardId={data.id} />
           </div>
           <div className="mb-6 empty:hidden">
-            <EnrollmentSlot cardId={data.id} boardId={data.boardId} onChanged={onChanged} />
+            <EnrollmentSlot cardId={data.id} boardId={data.boardId} onChanged={onChanged} onDetected={setIsEnrollment} />
           </div>
 
           <Section title="Descrição">
@@ -380,7 +381,11 @@ export function CardContent({
               {onArchivedChange &&
                 (confirmArchive ? (
                   <>
-                    <span className="text-sm text-neutral-700">Tirar este card do quadro?</span>
+                    <span className="text-sm text-neutral-700">
+                      Tirar este card do quadro?
+                      {isEnrollment &&
+                        " As mensagens de WhatsApp programadas para a família e a anamnese ou devolutiva já marcadas serão canceladas (sem aviso por e-mail)."}
+                    </span>
                     <button
                       type="button"
                       onClick={() => archive(true)}

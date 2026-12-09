@@ -252,3 +252,23 @@ export async function downloadFile(id: string): Promise<Uint8Array | null> {
   );
   return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
 }
+
+/** Manda um arquivo ou pasta para a lixeira (o Drive apaga de vez em 30 dias). */
+export async function trashFile(id: string): Promise<void> {
+  const token = await accessToken();
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ trashed: true }),
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  // Já apagada ou fora do alcance: nada a fazer.
+  if (res.status === 404) return;
+  await idOf(res, "lixeira");
+}

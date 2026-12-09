@@ -38,7 +38,7 @@
    - mandar a pasta do aluno no Drive para a lixeira (chamada nova `trashFile` em `lib/drive/google.ts`);
    - cancelar agendamentos que sobraram.
 
-   O registro do que foi apagado vai para o log de edições, com a ação "retencao" e sem dados pessoais.
+   O registro fica só no log do Worker, com a contagem e sem dados pessoais: o log de edições é apagado junto com a família. Os documentos enviados no bucket `enrollment-docs` também são apagados.
    - *Por quê lixeira e não exclusão definitiva:* dá 30 dias para corrigir um engano.
    - *Como saber que "nunca chegou a concluído":* `stage <> 'concluido'` no momento da rotina. Um card concluído e depois arquivado fica de fora; um card movido à mão para trás depois de concluído é raro e é aceito como risco.
 
