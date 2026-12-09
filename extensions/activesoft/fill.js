@@ -3,6 +3,7 @@
  * Regras:
  * - acha cada campo pelo rótulo visível, nunca pela posição;
  * - preenche e dispara os eventos da página (React);
+ * - não escolhe o plano de pagamento (escolha da secretaria);
  * - NUNCA clica em Salvar, Gravar, Próximo, Confirmar, Alterar ou qualquer
  *   botão que grave ou avance: só abre janelas de formulário (Novo desconto,
  *   Alterar vencimento, Alterar aglutinação) e marca opções;
@@ -395,33 +396,11 @@
     r.info('"Contrato escolar" fica para depois do contrato.');
   }
 
-  async function passoPlano(r, m) {
-    const pl = m.plano;
-    if (!pl.prime) {
-      r.no("Plano: a negociação não diz o Prime; escolha você.");
-      return;
-    }
-    const want = norm(pl.prime);
-    const rows = [...document.querySelectorAll("tr")].filter(
-      (t) => t.querySelector('[id^="plano_pagamento"]') && visible(t),
-    );
-    let cands = rows.filter((t) => {
-      const n = norm(t.querySelector(".RadioButtonLabel, span")?.textContent || t.textContent);
-      return new RegExp(`(^|[^a-z])${want}([^0-9]|$)`).test(n) && !/rematr/.test(n);
-    });
-    if (pl.parcelas) {
-      const same = cands.filter((t) => digits(t.cells[1]?.textContent) === String(pl.parcelas));
-      if (same.length) cands = same;
-      else r.info(`Nenhum plano de ${pl.parcelas} parcelas com ${pl.prime}: confira as parcelas.`);
-    }
-    for (const t of cands) t.style.outline = MARK;
-    if (cands.length === 1) {
-      const span = cands[0].querySelector(".RadioButtonLabel") || cands[0].querySelector('[id^="plano_pagamento"]');
-      fire(span);
-      await sleep(400);
-      r.ok(`Plano sugerido: ${span.textContent.trim()} (confira)`);
-    } else if (cands.length) r.no(`Plano: ${cands.length} opções com ${pl.prime} (marcadas em amarelo); escolha você.`);
-    else r.no(`Plano: nenhum plano com ${pl.prime}; escolha você.`);
+  // O plano de pagamento é escolha da secretaria: a extensão não marca nada,
+  // só mostra o que foi negociado.
+  function passoPlano(r, m) {
+    const neg = m.plano.negociado;
+    r.info(`Plano de pagamento: escolha você${neg ? ` (negociado: ${neg})` : ""}.`);
   }
 
   async function janelaDesconto(r, m) {
@@ -536,7 +515,7 @@
     if (step === "turma") await passoTurma(r, m);
     else if (step === "diario") r.info("Passo sem dados do sistema: confira e avance.");
     else if (step === "documentos") await passoDocumentos(r, m);
-    else if (step === "plano") await passoPlano(r, m);
+    else if (step === "plano") passoPlano(r, m);
     else if (step === "descontos") await passoDescontos(r, m);
     else if (step === "simulacao") await passoSimulacao(r, m, opts);
     else if (step === "janela") {
@@ -546,7 +525,8 @@
       else if (t.startsWith("alterar aglutinacao")) janelaAglutinacao(r);
       else r.no("Janela aberta sem dados do sistema.");
     } else r.no("Não reconheci o passo. Abra um dos passos da Nova matrícula.");
-    r.info("Turma A/B e modelo de contrato são escolhas suas.");
+    r.info("Turma A/B e plano de pagamento são escolhas suas.");
+    if (m.modeloContrato) r.info(`Modelo de contrato: ${m.modeloContrato}.`);
     return r;
   }
 

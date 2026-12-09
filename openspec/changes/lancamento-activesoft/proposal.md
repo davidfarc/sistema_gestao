@@ -10,7 +10,7 @@ Hoje a secretaria copia, campo por campo, os dados da ficha para o ActiveSoft. O
 - esquecer "Não aglutinar";
 - vencimento no dia 2 em vez do dia pedido pela família.
 
-A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negociação. Na etapa Contrato, a secretaria só confere os documentos, deixa a automação preencher o ActiveSoft, escolhe o modelo de contrato, envia e depois registra que foi assinado.
+A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negociação. Na etapa Contrato, a secretaria só confere os documentos, deixa a automação preencher o ActiveSoft, escolhe o plano de pagamento, emite o contrato no modelo que o sistema indica, envia e depois registra que foi assinado.
 
 ## What Changes
 
@@ -27,22 +27,22 @@ A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negocia�
     - parentesco e responsável financeiro, com e-mail e nascimento obrigatórios.
   - **Nova matrícula**, pré-preenchida com o que a negociação já diz:
     - período (ano letivo), curso e série pela turma;
-    - plano (12 ou 13 parcelas e Prime);
+    - plano: a extensão não escolhe (os planos do ActiveSoft não se casam com a negociação de forma segura); mostra o negociado (12 ou 13 parcelas e Prime) para a secretaria escolher;
     - "Não aglutinar";
     - desconto "Migração / não condicionado" com a % e a validade até 31/12;
     - dia de vencimento pedido pela família.
 
-    A secretaria escolhe a turma A/B e confere as parcelas.
-  - **Contrato:** a extensão **não escolhe o modelo**, porque o nome do contrato muda todo ano no ActiveSoft. A secretaria escolhe. Como lembrete, o card mostra a % de desconto (até 30% ou acima de 30%).
+    A secretaria escolhe a turma A/B e o plano de pagamento e confere as parcelas.
+  - **Contrato:** o sistema indica o modelo pela % de desconto (até 30%, normal; acima de 30%, descontos especiais), no card e no resumo da extensão. (Correção do David em 09/12: a escolha que fica com a secretaria é o plano de pagamento, não o modelo de contrato.)
 - **Documentos:** todos chegam pelo link. Os que estão resolvidos no sistema aparecem como "entregue" na matrícula do ActiveSoft. A transferência definitiva pendente aparece como "aguardando". A foto 3x4 recebida por WhatsApp continua aceita (a equipe anexa no card), mas o guia orienta pedir pelo link.
-- **Card:** a tarefa "Contrato" passa a mostrar um passo a passo curto (conferir, preencher, escolher o modelo, enviar), e "Contrato assinado" continua manual.
+- **Card:** a tarefa "Contrato" passa a mostrar um passo a passo curto (conferir, preencher, escolher o plano, emitir no modelo indicado, enviar), e "Contrato assinado" continua manual.
 
 ## Out of scope
 
 - Robô no servidor ou login automático no ActiveSoft. O login tem verificação em duas etapas e não guardamos a senha.
 - Integração oficial: a ActiveSoft não tem API nem importação (confirmado em 09/12).
 - Gerar boletos, dar baixa na 1ª mensalidade ou acompanhar as assinaturas. Continua com o financeiro e a secretaria no ActiveSoft.
-- Escolha automática do modelo de contrato e da turma A/B.
+- Escolha automática do plano de pagamento e da turma A/B.
 
 ## Capabilities
 

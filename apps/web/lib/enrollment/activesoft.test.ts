@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   cursoSerie,
   dateBR,
-  descontoContrato,
+  modeloContrato,
   parentescoAS,
   periodoDesconto,
   toActiveSoft,
@@ -149,7 +149,8 @@ test("plano: 13x com Prime 2, desconto de 40% no ano todo, vencimento e não agl
   assert.equal(m.periodo, "2027");
   assert.equal(m.curso, "Ensino Fundamental I");
   assert.equal(m.serie, "Ensino Fundamental I / 2° ano");
-  assert.deepEqual(m.plano, { parcelas: 13, prime: "Prime 2", sugestao: "Prime 2, 13x" });
+  assert.deepEqual(m.plano, { parcelas: 13, prime: "Prime 2", negociado: "Prime 2, 13x" });
+  assert.equal(m.modeloContrato, "Contrato de descontos especiais (desconto de 40%, acima de 30%)");
   assert.deepEqual(m.desconto, {
     nome: "Migração / não condicionado",
     percentual: 40,
@@ -173,7 +174,8 @@ test("plano 12x sem Prime e sem desconto", () => {
       },
     }),
   ).matricula;
-  assert.deepEqual(m.plano, { parcelas: 12, prime: "", sugestao: "12x" });
+  assert.deepEqual(m.plano, { parcelas: 12, prime: "", negociado: "12x" });
+  assert.equal(m.modeloContrato, "Contrato normal (sem desconto na mensalidade)");
   assert.equal(m.desconto, null);
 });
 
@@ -214,8 +216,9 @@ test("período do desconto, datas e parentesco", () => {
   assert.equal(parentescoAS("Madrinha"), "Outros");
 });
 
-test("apoio ao modelo de contrato", () => {
-  assert.equal(descontoContrato(40), "Desconto de 40% (acima de 30%)");
-  assert.equal(descontoContrato(30), "Desconto de 30% (até 30%)");
-  assert.equal(descontoContrato(null), "Sem desconto na mensalidade");
+test("modelo de contrato pela % de desconto", () => {
+  assert.equal(modeloContrato(40), "Contrato de descontos especiais (desconto de 40%, acima de 30%)");
+  assert.equal(modeloContrato(30), "Contrato normal (desconto de 30%, até 30%)");
+  assert.equal(modeloContrato(30.5), "Contrato de descontos especiais (desconto de 30,5%, acima de 30%)");
+  assert.equal(modeloContrato(null), "Contrato normal (sem desconto na mensalidade)");
 });

@@ -87,12 +87,15 @@ export interface AsPacote {
     serie: string;
     /** Turma que o sistema conhece; a escolha A/B no ActiveSoft é da secretaria. */
     turmaSistema: string;
+    /** O que foi negociado, só como referência: o plano do ActiveSoft é escolha da secretaria. */
     plano: {
       parcelas: 12 | 13 | null;
       /** "Prime 2"; vazio quando a negociação não diz. */
       prime: string;
-      sugestao: string;
+      negociado: string;
     };
+    /** Modelo de contrato pela % de desconto (regra da escola). */
+    modeloContrato: string;
     desconto: {
       nome: string;
       percentual: number;
@@ -243,11 +246,16 @@ export function periodoDesconto(
   return { inicio: `01/${p(a + 1)}/${y}`, fim: `${p(last)}/${p(b + 1)}/${y}` };
 }
 
-/** Apoio à escolha do modelo de contrato (a secretaria escolhe). */
-export function descontoContrato(pct: number | null | undefined): string {
-  if (!pct || pct <= 0) return "Sem desconto na mensalidade";
+/**
+ * Modelo de contrato pela % de desconto na mensalidade: até 30%, o contrato
+ * normal; acima de 30%, o de descontos especiais.
+ */
+export function modeloContrato(pct: number | null | undefined): string {
+  if (!pct || pct <= 0) return "Contrato normal (sem desconto na mensalidade)";
   const v = Number.isInteger(pct) ? String(pct) : String(pct).replace(".", ",");
-  return `Desconto de ${v}% (${pct > 30 ? "acima de 30%" : "até 30%"})`;
+  return pct > 30
+    ? `Contrato de descontos especiais (desconto de ${v}%, acima de 30%)`
+    : `Contrato normal (desconto de ${v}%, até 30%)`;
 }
 
 /**
@@ -384,8 +392,9 @@ export function toActiveSoft(e: AsEntrada): AsPacote {
       plano: {
         parcelas,
         prime,
-        sugestao: [prime, parcelas ? `${parcelas}x` : ""].filter(Boolean).join(", "),
+        negociado: [prime, parcelas ? `${parcelas}x` : ""].filter(Boolean).join(", "),
       },
+      modeloContrato: modeloContrato(desconto?.percentual),
       desconto,
       vencimentoDia: dia >= 1 && dia <= 31 ? dia : null,
       naoAglutinar: true,

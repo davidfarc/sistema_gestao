@@ -65,7 +65,11 @@ export function ContractCheck({
           ActiveSoft&rdquo; em cada tela: Novo aluno, responsáveis e Nova
           matrícula. Ela preenche; você confere e salva.
         </li>
-        <li>Escolha a turma A/B e o modelo de contrato e envie à família.</li>
+        <li>
+          No passo &ldquo;Plano de pagamento&rdquo;, escolha você o plano (a
+          extensão não escolhe). Depois emita o contrato no modelo indicado
+          abaixo e envie à família.
+        </li>
         <li>Marque &ldquo;Contrato emitido&rdquo; aqui embaixo.</li>
       </ol>
 
@@ -136,11 +140,11 @@ export function ContractCheck({
             </p>
           )}
           <p>
-            <span className="font-medium">Modelo de contrato:</span> {c.desconto}.
-            A escolha do modelo é sua.
+            <span className="font-medium">Modelo de contrato:</span> {c.modelo}.
             {c.plano && (
               <span className="block text-on-surface-variant">
-                Plano que a extensão vai sugerir: {c.plano}.
+                Negociado: {c.plano}. O plano de pagamento no ActiveSoft é
+                escolha sua.
               </span>
             )}
           </p>

@@ -20,7 +20,9 @@ resumo; quem clica em Salvar, Gravar, Próximo ou Alterar é a secretaria.
 - `fill.js` reconhece a tela pela URL e pelos campos: Novo aluno
   (`/alunos/cadastrar`), Novo responsável (`/responsaveis/cadastrar`) e os
   passos da Nova matrícula (`/alunos/<id>/matricular`): turma, documentos,
-  plano, descontos e simulação (vencimento e "Permitir aglutinação").
+  descontos e simulação (vencimento e "Permitir aglutinação"). O plano de
+  pagamento é escolha da secretaria: a extensão só mostra o negociado e o
+  modelo de contrato (até 30% de desconto, normal; acima, descontos especiais).
 - Acha cada campo pelo rótulo, nunca pela posição. Campo não encontrado entra
   no resumo como "Não preenchido".
 - Uma trava bloqueia qualquer clique por script em botões que gravam ou

@@ -1,15 +1,14 @@
 "use server";
 
-import { descontoContrato } from "./activesoft";
 import { activesoftPackage } from "./activesoft-server";
 import { requireEnrollmentActor } from "./access";
 
 export interface ContractCheck {
   /** Dados que faltam para o ActiveSoft gerar o contrato. */
   pendencias: string[];
-  /** "Desconto de 40% (acima de 30%)": apoio à escolha do modelo. */
-  desconto: string;
-  /** "Prime 2, 13x": o plano que a extensão vai sugerir. */
+  /** "Contrato de descontos especiais (desconto de 40%, acima de 30%)". */
+  modelo: string;
+  /** "Prime 2, 13x": o que foi negociado; o plano no ActiveSoft é escolha da secretaria. */
   plano: string;
 }
 
@@ -22,7 +21,7 @@ export async function contractCheck(
   if (!p) return null;
   return {
     pendencias: p.pendencias,
-    desconto: descontoContrato(p.matricula.desconto?.percentual),
-    plano: p.matricula.plano.sugestao,
+    modelo: p.matricula.modeloContrato,
+    plano: p.matricula.plano.negociado,
   };
 }

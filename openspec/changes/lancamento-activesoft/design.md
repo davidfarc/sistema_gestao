@@ -27,7 +27,7 @@
 
 ## Goals / Non-Goals
 
-**Goals:** acabar com a digitação e com os cinco erros conhecidos. A secretaria fica só com a conferência e as decisões (turma A/B, modelo de contrato, conferir parcelas).
+**Goals:** acabar com a digitação e com os cinco erros conhecidos. A secretaria fica só com a conferência e as decisões (turma A/B, plano de pagamento, conferir parcelas).
 
 **Non-Goals:** salvar no ActiveSoft sem a secretaria, guardar a senha dela, automatizar o financeiro.
 
@@ -50,7 +50,8 @@
 5. **Filiação pelo CPF.** No campo de busca de cada filiação, a extensão digita o CPF. Se a lista do ActiveSoft trouxer uma pessoa, seleciona; se não, avisa e oferece preencher o "Novo responsável".
 6. **Matrícula:**
    - O plano sai da negociação: 13 parcelas quando a negociação usa `valor_13x`, 12 quando usa `valor_12x`, e Prime conforme `prime`.
-   - O nome exato do plano no ActiveSoft muda por ano. A extensão sugere ("Prime 2, 13x") e a secretaria confirma na lista.
+   - O nome exato do plano no ActiveSoft muda por ano e há variantes (rematrícula antecipada, alunos especiais). Por isso a extensão não marca o plano: mostra o negociado ("Prime 2, 13x") e a secretaria escolhe.
+   - Modelo de contrato: o sistema indica pela % de desconto (até 30%, normal; acima, descontos especiais).
    - Desconto: "Migração / não condicionado", com a %, de 01/01 a 31/12 do ano letivo (ou o `desconto_periodo`).
    - Vencimento: dia da negociação.
    - Documentos: "entregue" para os resolvidos no sistema e "aguardando" para os pendentes ou com prazo (transferência definitiva).

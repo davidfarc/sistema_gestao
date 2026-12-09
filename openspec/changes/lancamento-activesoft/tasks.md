@@ -14,7 +14,7 @@
 - [ ] 3.1 Estrutura da extensão (Manifest V3, permissões só para o ActiveSoft e o sistema) e janela para escolher o aluno da etapa Contrato; verificar instalando em modo desenvolvedor e listando os alunos do preview
 - [ ] 3.2 Preencher "Novo aluno" (dados pessoais, endereço, dados complementares), sem e-mail e sem salvar, com o resumo do que não foi preenchido; verificar numa página de teste que imita a tela do vídeo e, depois, com a secretaria
 - [ ] 3.3 Filiação e responsáveis (busca pelo CPF, Filiação 1 pai e 2 mãe, novo cadastro preenchido, responsável financeiro); verificar na página de teste e com a secretaria
-- [ ] 3.4 Passos da Nova matrícula (plano sugerido, "Não aglutinar", desconto, vencimento, documentos), deixando turma A/B e modelo de contrato para a secretaria; verificar com a secretaria numa matrícula real, conferindo as parcelas
+- [ ] 3.4 Passos da Nova matrícula ("Não aglutinar", desconto, vencimento, documentos; plano só mostrado, sem marcar), deixando turma A/B e plano de pagamento para a secretaria e mostrando o modelo de contrato indicado; verificar com a secretaria numa matrícula real, conferindo as parcelas
 
 ## 4. Guia e notas
 
@@ -25,11 +25,11 @@
 
 - 1.1 feito: 10 testes em `apps/web/lib/enrollment/activesoft.test.ts`.
 - 1.2, 2.1 e 3.1: código pronto; falta o teste no preview com login (rotas 401/pacote, caixa do card, extensão listando alunos).
-- 3.2, 3.3 e 3.4: testados no ActiveSoft real, sem salvar, com dados fictícios: Novo aluno (dados pessoais, endereço, complementares; filiação inexistente cai no resumo), Novo responsável (todos os campos, celular com máscara), Nova matrícula (Período/Curso/Série, 9 documentos, plano Prime 2 de 12x, janela do desconto com 40,00%, vencimento dia 10 com os 12 títulos marcados, "Permitir aglutinação" desligado). A filiação é buscada pelo nome com conferência do CPF mascarado (o ActiveSoft não busca por CPF). Falta: secretaria, print dos planos de 2027 e uma matrícula real.
+- 3.2, 3.3 e 3.4: testados no ActiveSoft real, sem salvar, com dados fictícios: Novo aluno (dados pessoais, endereço, complementares; filiação inexistente cai no resumo), Novo responsável (todos os campos, celular com máscara), Nova matrícula (Período/Curso/Série, 9 documentos, plano só mostrado (a extensão não marca), janela do desconto com 40,00%, vencimento dia 10 com os 12 títulos marcados, "Permitir aglutinação" desligado). A filiação é buscada pelo nome com conferência do CPF mascarado (o ActiveSoft não busca por CPF). Falta: secretaria, print dos planos de 2027 e uma matrícula real.
 - 4.1: sugestões no guia (Claude Docs) aguardando aceite; PDF a exportar depois do aceite.
 - 4.2 feito.
 
 ## Workflow follow-up
 
-- A tarefa 3.4 depende do print dos planos e descontos de 2027 no ActiveSoft.
+- Com o plano escolhido pela secretaria, o print dos planos de 2027 deixa de travar a 3.4; continua útil para conferir o nome do desconto.
 - Publicar só depois de "pode publicar"; arquivar a change depois.
