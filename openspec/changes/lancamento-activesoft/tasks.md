@@ -23,5 +23,5 @@
 
 ## Workflow follow-up
 
-- Resolver as Open Questions do design antes de começar o grupo 3 (extensão permitida? API da ActiveSoft? nomes dos planos de 2027).
+- A tarefa 3.4 depende do print dos planos e descontos de 2027 no ActiveSoft.
 - Publicar só depois de "pode publicar"; arquivar a change depois.

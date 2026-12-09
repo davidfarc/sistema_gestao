@@ -23,7 +23,7 @@
   - Negociação (`NegotiationData`): `valor_12x`/`valor_13x`, `prime`, `desconto_mensalidade`, `desconto_periodo`, `vencimento`, `forma_pagamento`.
   - Os documentos com a situação de cada um.
   - "Baixar dados (JSON)".
-- **Não existe API pública da ActiveSoft** (pesquisa de 09/12).
+- **A ActiveSoft não tem API nem importação** (confirmado pela escola em 09/12).
 
 ## Goals / Non-Goals
 
@@ -71,6 +71,6 @@
 
 ## Open Questions
 
-- A escola permite instalar extensão no Chrome dos computadores da secretaria? Se não, fica o plano B (tela de cópia).
-- Pedir ao suporte da ActiveSoft se existe API ou importação de alunos e responsáveis. Se existir, uma change futura troca a extensão pela integração.
-- Os nomes dos planos financeiros e do desconto no ActiveSoft de 2027: preciso de um print da lista para a sugestão bater.
+- Resolvido (09/12): a escola permite instalar extensão no Chrome da secretaria. O plano B (tela de cópia) fica só como reserva.
+- Resolvido (09/12): a ActiveSoft não tem API nem importação de alunos e responsáveis. A extensão é o caminho.
+- Pendente: print dos nomes dos planos financeiros e dos descontos de 2027 no ActiveSoft (a escola vai mandar). Só a tarefa 3.4 depende disso.

@@ -40,7 +40,7 @@ A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negocia�
 ## Out of scope
 
 - Robô no servidor ou login automático no ActiveSoft. O login tem verificação em duas etapas e não guardamos a senha.
-- Integração oficial (API) da ActiveSoft. Fica para uma futura change, se o suporte confirmar que existe.
+- Integração oficial: a ActiveSoft não tem API nem importação (confirmado em 09/12).
 - Gerar boletos, dar baixa na 1ª mensalidade ou acompanhar as assinaturas. Continua com o financeiro e a secretaria no ActiveSoft.
 - Escolha automática do modelo de contrato e da turma A/B.
 
@@ -58,4 +58,4 @@ A ideia da escola é que tudo chegue pelo sistema: fichas, documentos e negocia�
 - Nova rota da equipe que entrega os dados de um aluno no formato do ActiveSoft. Exige o login da equipe no sistema, e nada é público.
 - Card da matrícula, na etapa Contrato: painel de conferência.
 - Guia da equipe: a etapa Contrato é reescrita.
-- Depende de a escola permitir instalar extensões no Chrome da secretaria. Ver Open Questions no design.
+- A escola confirmou que pode instalar a extensão no Chrome da secretaria.
