@@ -17,7 +17,7 @@
 ## 3. Fichas
 
 - [ ] 3.1 Ficha 1: campo `cor_raca` (radio obrigatório, nível criança, depois de sexo; Branca, Preta, Parda, Amarela, Indígena, Não declarada; PT/EN; texto de ajuda); verificar no preview que é obrigatório e aparece em "Baixar dados (JSON)"
-- [ ] 3.2 Ficha 2: acrescentar o parágrafo do Censo Escolar à introdução da seção de necessidade específica, mantendo o id `necessidade_especial`; verificar no preview que respostas antigas continuam aparecendo
+- [ ] 3.2 Ficha 2 conforme o parecer do advogado: ajuda sem "atenção especial", "Qual?" opcional com orientação sobre a anamnese, consentimento de dados sensíveis com link para a Política de Privacidade (campo `link` novo no schema); verificar no preview que o consentimento é obrigatório, "Qual?" não trava o envio e respostas antigas continuam aparecendo
 
 ## 4. Card
 
@@ -27,7 +27,7 @@
 
 ## 5. Guia da equipe e notas
 
-- [ ] 5.1 Atualizar o guia (Claude Docs): papéis (comercial, secretaria confere os dados antes do contrato, financeiro confirma a 1ª mensalidade), arquivar cancela mensagens e agendamentos, retenção de 12 meses, cor/raça e Censo (Decreto nº 6.425/2008), alerta de idade e quando ignorar, contrato assinado, política de não recusa por deficiência; exportar o PDF e enviar
+- [ ] 5.1 Atualizar o guia (Claude Docs): papéis (comercial, secretaria confere os dados antes do contrato, financeiro confirma a 1ª mensalidade), arquivar cancela mensagens e agendamentos, retenção de 12 meses, cor/raça (Censo Escolar), Ficha 2 ajustada pelo parecer jurídico, alerta de idade e quando ignorar, contrato assinado, política de não recusa por deficiência; exportar o PDF e enviar
 - [ ] 5.2 Registrar as mudanças no `SPEC-FASE2.md` e enviar a migration 0090 para aplicar no Supabase
 
 ## 6. Verificação final

@@ -47,11 +47,11 @@
    - Texto de ajuda: "Autodeclaração do responsável, pedida pelo Censo Escolar (INEP). Se preferir, escolha 'Não declarada'."
    - A exportação JSON ("Baixar dados") inclui o campo sozinha.
 
-5. **Texto da Ficha 2.** Acrescentar à introdução existente da seção, sem trocar a pergunta (o id `necessidade_especial` continua, para não perder respostas):
-
-   > "A escola também informa ao Censo Escolar (INEP), como toda escola do país é obrigada a fazer, se o(a) estudante tem deficiência, transtorno do espectro autista ou altas habilidades. Essa resposta serve para preparar o acolhimento e não interfere na vaga."
-
-   O fundamento é o Decreto nº 6.425/2008 (Censo Escolar obrigatório para escolas públicas e privadas). O decreto fica citado no guia da equipe, não na ficha, para manter a ficha leve.
+5. **Ficha 2, conforme o parecer do advogado (07/12/2026).** A pergunta e o id `necessidade_especial` continuam, para não perder respostas.
+   - Texto de ajuda: "…ou outra condição que peça adaptações ou recursos de apoio na aprendizagem."
+   - `necessidade_qual` deixa de ser obrigatório. Continua aparecendo só para "Sim" e "Em investigação", com ajuda: "Se preferir, conte pessoalmente na anamnese."
+   - Novo campo `consentimento_dados_sensiveis` (tipo `consent`, obrigatório) no início da seção, com link para `/privacidade`. Para isso, o campo ganha um `link` opcional (texto e endereço), mostrado depois da ajuda.
+   - A ideia de citar o Censo Escolar na ficha foi descartada: o parecer não pede isso, e a finalidade declarada fica só o acolhimento pedagógico.
 
 6. **Alerta de idade: função pura.** `ageVsTurma(nascimento, turma, anoLetivo)` em `lib/enrollment/process.ts` (ou `form1.ts`) devolve `null` ou o texto do aviso. Fica num selo amarelo no `ProcessPanel` e na visualização só leitura da ficha. Nada é gravado: se a ficha for corrigida, o aviso some sozinho.
 

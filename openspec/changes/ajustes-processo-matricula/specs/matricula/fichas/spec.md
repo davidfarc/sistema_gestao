@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define o que as fichas de matrícula perguntam à família e como explicam o motivo das perguntas sensíveis, cumprindo o Censo Escolar sem tom de cobrança ou de seleção.
+Define o que as fichas de matrícula perguntam à família e como explicam o motivo das perguntas sensíveis, sem tom de cobrança ou de seleção e com o cuidado que a LGPD pede para dados sensíveis de crianças.
 
 ## ADDED Requirements
 
@@ -26,13 +26,25 @@ A Ficha 1 MUST perguntar a cor/raça do estudante, autodeclarada pelo responsáv
 - **WHEN** a equipe usa "Baixar dados" de um aluno com a Ficha 1 enviada
 - **THEN** a cor/raça aparece entre os dados exportados
 
-### Requirement: Pergunta de necessidade específica cita o Censo Escolar
-A introdução da seção "Desenvolvimento e acompanhamento" da Ficha 2 MUST explicar, em tom leve, que a escola informa ao Censo Escolar, por obrigação legal, se o estudante tem deficiência, TEA ou altas habilidades. MUST dizer também que a resposta serve para acolher o estudante e não interfere na vaga. A pergunta e as opções continuam as mesmas.
+### Requirement: Pergunta de necessidade específica segue o parecer jurídico
+A seção "Desenvolvimento e acompanhamento" da Ficha 2 MUST seguir o parecer do advogado da escola (07/12/2026):
+- o texto de ajuda MUST trocar "atenção especial na aprendizagem" por "adaptações ou recursos de apoio na aprendizagem", sem termos derivados de "especial";
+- o detalhe ("Qual?") MUST ser opcional e só aparecer para "Sim" ou "Em investigação", com a orientação de que a família pode preferir contar pessoalmente na anamnese;
+- antes das perguntas, a família MUST marcar um consentimento específico (LGPD, art. 11 e 14) autorizando o uso desses dados de saúde e desenvolvimento só para o acolhimento pedagógico, com link para a Política de Privacidade.
+A introdução atual (preparar a anamnese e a sondagem, acolher a família) continua. A pergunta e as opções continuam as mesmas.
 
-#### Scenario: Família lê a seção
-- **WHEN** a família abre a seção "Desenvolvimento e acompanhamento" da Ficha 2
-- **THEN** o texto de abertura cita o Censo Escolar como um dos motivos da pergunta
-- **AND** diz que a resposta não interfere na vaga
+#### Scenario: Família não quer detalhar
+- **WHEN** a família responde "Sim" ou "Em investigação" e deixa "Qual?" em branco
+- **THEN** a ficha é enviada sem pendência nessa pergunta
+
+#### Scenario: Família responde "Não"
+- **WHEN** a família responde "Não"
+- **THEN** a pergunta "Qual?" não aparece
+
+#### Scenario: Consentimento de dados sensíveis
+- **WHEN** a família tenta enviar a Ficha 2 sem marcar o consentimento da seção
+- **THEN** o consentimento aparece como obrigatório
+- **AND** o texto tem um link para a Política de Privacidade
 
 #### Scenario: Respostas já dadas
 - **GIVEN** uma família que já respondeu a pergunta de necessidade específica antes da mudança

@@ -19,7 +19,7 @@ São ajustes pequenos e independentes que deixam o processo mais seguro sem cria
   - os agendamentos futuros ligados ao card (anamnese e devolutiva) são cancelados, para não saírem os lembretes por e-mail e o horário voltar para a agenda.
 - **Retenção de 12 meses (LGPD)** para matrículas arquivadas sem conclusão. Passado o prazo, ficha, negociação, mensagens e card são apagados, e a pasta do aluno no Drive vai para a lixeira. O termo de consentimento da Ficha 1 passa a informar esse prazo.
 - **Ficha 1: pergunta de cor/raça** (autodeclarada pelo responsável), com as categorias do IBGE/Censo Escolar e a opção "Não declarada" sempre disponível.
-- **Ficha 2: texto da pergunta de necessidade específica reforçado** com a obrigação de informar o Censo Escolar (Decreto nº 6.425/2008). O tom continua leve e acolhedor, e o texto deixa claro que a informação não interfere na vaga.
+- **Ficha 2: pergunta de necessidade específica ajustada pelo parecer do advogado** (07/12/2026): texto de ajuda sem "atenção especial" (passa a "adaptações ou recursos de apoio"), "Qual?" opcional com a opção de contar na anamnese, e consentimento específico da LGPD para dados sensíveis com link para a Política de Privacidade.
 - **Alerta de idade × turma** no card e na visualização da ficha. Ele aparece quando a data de nascimento não bate com a turma pela data de corte de 31/03 (Resolução CNE/CEB nº 2/2018). É só um aviso para a equipe: não trava nada e a família não vê.
 - **"Contrato assinado"** como tarefa no card, na etapa Contrato. Ela não trava o card: a assinatura é acompanhada pela secretaria.
 - **Guia da equipe**:
@@ -40,7 +40,7 @@ Fora do escopo, por decisão de 09/12:
 
 ### New Capabilities
 - `matricula/encerramento`: o que acontece quando uma matrícula é arquivada (fim das mensagens e dos agendamentos) e por quanto tempo os dados de uma matrícula não concluída são guardados.
-- `matricula/fichas`: o que as fichas da família perguntam e como explicam o motivo (cor/raça, necessidade específica e o Censo Escolar).
+- `matricula/fichas`: o que as fichas da família perguntam e como explicam o motivo (cor/raça e necessidade específica).
 - `matricula/card`: avisos e tarefas que a equipe vê no card da matrícula (conferência de idade × turma, contrato assinado).
 
 ### Modified Capabilities
