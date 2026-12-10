@@ -7,6 +7,7 @@ import {
   isAdultAbsentToday,
   isAdultOnLeave,
   isAdultInRoom,
+  isActiveStudent,
   isStudentPresent,
   ratioBadge,
   roomGroup,
@@ -44,9 +45,9 @@ export default function RoomCard({
   onDelete?: (room: Room) => void;
   onViewStudents?: (room: Room) => void;
 }) {
-  const roomStudents = students.filter(
-    (s) => sameId(s.roomId, room.id) && isStudentPresent(s, day, shift)
-  );
+  // Matriculados na turma (qualquer turno) e, entre eles, os presentes no turno escolhido.
+  const enrolled = students.filter((s) => sameId(s.roomId, room.id) && isActiveStudent(s));
+  const roomStudents = enrolled.filter((s) => isStudentPresent(s, day, shift));
   const roomAdults = adults.filter((a) => isAdultInRoom(a, room.id, day, shift));
   // Quem está afastado aparece na sala, mas não conta na proporção.
   const counting = roomAdults.filter((a) => !isAdultOnLeave(a)).length;
@@ -82,7 +83,13 @@ export default function RoomCard({
             )}
           </h3>
           <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-xs text-secondary">{roomStudents.length} alunos</span>
+            <span
+              className="text-xs text-secondary"
+              title="Alunos da turma (sem contar quem saiu) e, entre eles, quantos estão no turno escolhido"
+            >
+              <strong className="text-primary">{enrolled.length}</strong> alunos
+              {roomStudents.length !== enrolled.length && <> · {roomStudents.length} no turno</>}
+            </span>
             {onViewStudents && (
               <button
                 type="button"
