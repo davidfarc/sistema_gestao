@@ -295,19 +295,6 @@ export default function SalasHeader({ stats }: { stats: Stats }) {
         </div>
       </div>
 
-      {scenarioMeta && (
-        <div className="bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 text-xs text-warning">
-          Você está no cenário <strong>{scenarioMeta.name}</strong>, de <strong>{scenarioMeta.year}</strong>. O que você mudar aqui{" "}
-          <strong>fica salvo neste cenário</strong> e aparece para toda a gestão. O <strong>Real não muda</strong>.
-        </div>
-      )}
-
-      {sim && !scenarioMeta && (
-        <div className="bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 text-xs text-warning">
-          Você está em <strong>Cenário Simulado</strong>. Todas as alterações ficam apenas na sua tela — <strong>não gravam no banco</strong>. Use "Resetar" para voltar aos dados reais atuais.
-        </div>
-      )}
-
       <Modal open={newOpen} title="Novo cenário de planejamento" onClose={() => setNewOpen(false)} onSubmit={submitNew} submitLabel="Criar cenário">
         <p className="text-sm text-secondary">
           O cenário começa como uma cópia do Real: as salas e a equipe de hoje, com os alunos do ano escolhido. Depois
