@@ -137,7 +137,12 @@ export default function AlunosPage() {
         confirm(
           `${missing} aluno(s) do cadastro não estão na lista atual do ActiveSoft ` +
             `(transferidos, cancelados ou de outro ano letivo).\n\n` +
-            `Marcar como "fora da turma"? Eles continuam na lista, riscados, e saem de todas as contagens. ` +
+            result.missing
+              .slice(0, 20)
+              .map((m) => `- ${m.name} (${roomOf(m.roomId)?.name ?? "sem sala"})`)
+              .join("\n") +
+            (missing > 20 ? `\n… e mais ${missing - 20}` : "") +
+            `\n\nMarcar como "fora da turma"? Eles continuam na lista, riscados, e saem de todas as contagens. ` +
             `Dá para desfazer editando o aluno.`
         );
       if (mark) result = applyActivesoftSync(incoming, students, rooms, true, forecast);

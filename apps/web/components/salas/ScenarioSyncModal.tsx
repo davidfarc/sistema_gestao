@@ -65,7 +65,8 @@ export default function ScenarioSyncModal({
   const semSala = (plan?.pending ?? []).filter((p) => p.kind === "sem-sala");
   const mudou = (plan?.pending ?? []).filter((p) => p.kind === "mudou");
   const groups = [...new Set(semSala.map((p) => p.roomName))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const missing = (plan?.missing ?? full?.missing ?? []).length;
+  const missingList = plan?.missing ?? full?.missing ?? [];
+  const missing = missingList.length;
 
   const choose = (ids: string[], value: string) =>
     setChoices((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, value])) }));
@@ -297,6 +298,13 @@ export default function ScenarioSyncModal({
               <span>
                 Marcar como “fora da turma” os <strong>{missing}</strong> aluno(s) do cenário que não vieram na lista do
                 ActiveSoft. Eles continuam na lista, riscados, e saem das contagens.
+                <span className="mt-1 block text-xs text-secondary">
+                  Não são novatos (novato vem na lista) nem formandos (aprovado continua vindo). São matrículas de {year}{" "}
+                  canceladas ou apagadas no ActiveSoft, ou alunos lançados à mão aqui.
+                </span>
+                <span className="mt-1 block text-xs text-primary">
+                  {missingList.map((m) => `${m.name} (${roomName(m.roomId)})`).join("; ")}
+                </span>
               </span>
             </label>
           )}
