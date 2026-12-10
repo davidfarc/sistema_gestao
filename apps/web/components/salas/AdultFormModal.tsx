@@ -127,6 +127,9 @@ function AssignmentRow({
   );
 }
 
+/** Tamanho máximo da observação: um parágrafo curto. */
+const NOTES_MAX = 500;
+
 export default function AdultFormModal({
   open,
   adult,
@@ -148,6 +151,7 @@ export default function AdultFormModal({
   const [type, setType] = useState("");
   const [segmento, setSegmento] = useState<Vila>("vila1");
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [notes, setNotes] = useState("");
 
   const sorted = sortRooms(rooms);
 
@@ -160,6 +164,7 @@ export default function AdultFormModal({
     setSegmento(seg === "vila2" || seg === "patio_vila2" ? "vila2" : "vila1");
     const list = adult?.assignments ?? [];
     setDrafts(list.length > 0 ? list.map(normalize) : [normalize(undefined)]);
+    setNotes(adult?.notes ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, adult]);
 
@@ -190,6 +195,9 @@ export default function AdultFormModal({
       segmento,
       assignments,
     };
+    const note = notes.trim().slice(0, NOTES_MAX);
+    if (note) payload.notes = note;
+    else delete payload.notes;
 
     const next = adult
       ? adults.map((a) => (sameId(a.id, adult.id) ? payload : a))
@@ -241,6 +249,24 @@ export default function AdultFormModal({
             <option value="vila2">Vila 2</option>
           </select>
         </div>
+      </div>
+
+      <div>
+        <label className={fieldLabel} htmlFor="adult-notes">
+          Observação
+        </label>
+        <textarea
+          id="adult-notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          maxLength={NOTES_MAX}
+          rows={3}
+          placeholder="Ex.: acompanha o aluno X nos intervalos; sai mais cedo às sextas…"
+          className={clsx(fieldInput, "resize-y")}
+        />
+        <p className="mt-1 text-xs text-secondary">
+          Aparece quando você clica no nome da pessoa, no card da sala. {notes.length}/{NOTES_MAX}
+        </p>
       </div>
 
       <div>

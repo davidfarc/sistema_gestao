@@ -1,7 +1,8 @@
 "use client";
 
 import clsx from "clsx";
-import { User, UserX, Pencil, Trash2, Eye } from "lucide-react";
+import { useState } from "react";
+import { User, UserX, Pencil, Trash2, Eye, StickyNote } from "lucide-react";
 import {
   absenceLabel,
   isAdultAbsentToday,
@@ -54,6 +55,15 @@ export default function RoomCard({
   const ratio = counting > 0 ? roomStudents.length / counting : roomStudents.length;
   const tone = ratioBadge(ratio);
   const group = roomGroup(room);
+  // Observações abertas (clique no nome de quem tem observação).
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
+  const toggleNote = (id: string) =>
+    setOpenNotes((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <div className="relative overflow-hidden bg-surface-lowest border border-black/5 rounded-2xl p-5 shadow-premium-soft transition duration-200 hover:shadow-premium-hover motion-safe:hover:-translate-y-px">
@@ -122,6 +132,8 @@ export default function RoomCard({
           roomAdults.map((a) => {
             const asn = (a.assignments || []).find((x) => sameId(x.roomId, room.id));
             const absent = isAdultAbsentToday(a);
+            const note = (a.notes ?? "").trim();
+            const noteOpen = openNotes.has(String(a.id));
             return (
               <div
                 key={String(a.id)}
@@ -133,10 +145,29 @@ export default function RoomCard({
                   <User className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                 )}
                 <div className="flex flex-col gap-0.5 min-w-0">
-                  <strong className="text-primary truncate">
-                    {a.name}
-                    {absent && <span className="font-normal text-danger"> ({absenceLabel(a)})</span>}
-                  </strong>
+                  {note ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleNote(String(a.id))}
+                      aria-expanded={noteOpen}
+                      title={noteOpen ? "Ocultar observação" : "Ver observação"}
+                      className="flex items-center gap-1 text-left font-bold text-primary truncate hover:text-primary-high"
+                    >
+                      <span className="truncate">
+                        {a.name}
+                        {absent && <span className="font-normal text-danger"> ({absenceLabel(a)})</span>}
+                      </span>
+                      <StickyNote
+                        className={clsx("w-3.5 h-3.5 shrink-0", noteOpen ? "text-primary" : "text-warning")}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ) : (
+                    <strong className="text-primary truncate">
+                      {a.name}
+                      {absent && <span className="font-normal text-danger"> ({absenceLabel(a)})</span>}
+                    </strong>
+                  )}
                   <div className="flex items-center gap-2">
                     <span className="bg-primary/5 text-primary px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide">
                       {translateType(staffTypes, a.type)}
@@ -145,6 +176,9 @@ export default function RoomCard({
                       {asn?.start ?? "00:00"} - {asn?.end ?? "00:00"}
                     </span>
                   </div>
+                  {note && noteOpen && (
+                    <p className="mt-1 whitespace-pre-line rounded-md bg-warning/10 px-2 py-1.5 text-xs text-primary">{note}</p>
+                  )}
                 </div>
               </div>
             );

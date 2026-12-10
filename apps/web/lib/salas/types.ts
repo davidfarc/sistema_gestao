@@ -39,6 +39,8 @@ export interface Adult {
   leave?: Leave | null;
   /** Afastamentos já encerrados, para o relatório. */
   leaveHistory?: Leave[];
+  /** Observação da gestão sobre a pessoa (aparece ao clicar no nome, no card da sala). */
+  notes?: string;
 }
 
 export interface StudentSchedule {
