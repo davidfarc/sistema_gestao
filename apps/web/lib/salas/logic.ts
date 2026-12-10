@@ -1,7 +1,20 @@
 // Lógica pura portada do app v2.7 (classe EscolaSim). Sem efeitos colaterais —
 // só cálculo de presença, vila e ratios, para reuso em componentes e testes.
 
-import type { Adult, Assignment, DailyRoutine, Day, Leave, Room, Shift, StaffType, Student, Vila } from "./types";
+import type {
+  Adult,
+  Assignment,
+  BuscaAtivaLog,
+  DailyRoutine,
+  Day,
+  EscolaSimState,
+  Leave,
+  Room,
+  Shift,
+  StaffType,
+  Student,
+  Vila,
+} from "./types.ts";
 
 export const DAYS: Day[] = ["segunda", "terca", "quarta", "quinta", "sexta"];
 
@@ -240,4 +253,21 @@ export function routineEntries(daily: Record<string, DailyRoutine> | undefined, 
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Normaliza o documento salvo para o shape usado pelos componentes. */
+export function normalizeState(raw: Record<string, unknown> | null): EscolaSimState {
+  const src = raw ?? {};
+  return {
+    rooms: toArray<Room>(src.rooms),
+    students: toArray<Student>(src.students),
+    adults: toArray<Adult>(src.adults),
+    staffTypes: toArray<StaffType>(src.staffTypes),
+    dailyRoutine: (src.dailyRoutine as Record<string, DailyRoutine>) ?? {},
+    buscaAtivaLogs: (src.buscaAtivaLogs as Record<string, BuscaAtivaLog>) ?? {},
+    activeYear: typeof src.activeYear === "string" ? src.activeYear : undefined,
+    yearStudents: Object.fromEntries(
+      Object.entries((src.yearStudents as Record<string, unknown>) ?? {}).map(([y, list]) => [y, toArray<Student>(list)]),
+    ),
+  };
 }

@@ -7,6 +7,7 @@ import { sameId } from "@/lib/salas/logic";
 import { useSalasWrite } from "@/lib/salas/SalasContext";
 import StudentFormModal from "@/components/salas/StudentFormModal";
 import { ImportStudentsModal } from "@/components/salas/ImportModal";
+import ScenarioSyncModal from "@/components/salas/ScenarioSyncModal";
 import { applyActivesoftSync, type ActivesoftStudent } from "@/lib/salas/activesoft";
 import type { Room, Student, Vila } from "@/lib/salas/types";
 
@@ -21,8 +22,10 @@ function periodo(s: Student): string {
 }
 
 export default function AlunosPage() {
-  const { data, loading, error } = useSalasData();
+  const { data, loading, error, scenarioMeta } = useSalasData();
   const { year, currentYear, years, setYear } = useSalasControls();
+  const [scenarioSync, setScenarioSync] = useState(false);
+  const [noRoomOnly, setNoRoomOnly] = useState(false);
   const write = useSalasWrite();
   const [name, setName] = useState("");
   const [vila, setVila] = useState<"" | Vila>("");
@@ -50,9 +53,10 @@ export default function AlunosPage() {
         String(s.id).includes(name);
       const matchTurma = !turma || (!!room && (room.name || "").toLowerCase().includes(turma.toLowerCase()));
       const matchVila = !vila || studentVila(room) === vila;
-      return matchName && matchTurma && matchVila;
+      const matchNoRoom = !noRoomOnly || (!room && !s.left);
+      return matchName && matchTurma && matchVila && matchNoRoom;
     });
-  }, [data?.students, name, turma, vila, roomOf]);
+  }, [data?.students, name, turma, vila, roomOf, noRoomOnly]);
 
   if (loading) {
     return (
@@ -74,6 +78,8 @@ export default function AlunosPage() {
   }
 
   const students = data.students;
+  // Sem sala: alunos ativos que não estão em nenhuma sala existente (pendência do planejamento).
+  const noRoom = students.filter((s) => !s.left && !roomOf(s.roomId)).length;
   const openNew = () => {
     setEditing(null);
     setModalOpen(true);
@@ -91,6 +97,12 @@ export default function AlunosPage() {
   };
 
   const syncActivesoft = async () => {
+    // Num cenário de planejamento a atualização pergunta o que atualizar e não
+    // desfaz os remanejamentos.
+    if (scenarioMeta) {
+      setScenarioSync(true);
+      return;
+    }
     if (!confirm(`Buscar no ActiveSoft os alunos de ${year} e atualizar o cadastro?`)) return;
     setSyncing(true);
     try {
@@ -193,19 +205,40 @@ export default function AlunosPage() {
         <div className="bg-surface-medium text-secondary px-4 py-2 rounded-lg text-sm font-bold">
           Encontrados: {filtered.length} · Ativos: {filtered.filter((x) => !x.left && !x.pending).length}
         </div>
-        <select
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
-          aria-label="Ano letivo"
-          title="Ano letivo"
-          className="bg-surface-lowest border border-surface-medium text-primary rounded-lg px-3 py-2 text-sm font-semibold cursor-pointer"
-        >
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y === currentYear ? y : `${y} (previsão)`}
-            </option>
-          ))}
-        </select>
+        {((scenarioMeta && noRoom > 0) || noRoomOnly) && (
+          <button
+            type="button"
+            onClick={() => setNoRoomOnly((v) => !v)}
+            aria-pressed={noRoomOnly}
+            title="Mostrar só os alunos que ainda não estão em nenhuma sala"
+            className={
+              noRoomOnly
+                ? "bg-danger text-white px-3.5 py-2 rounded-lg text-sm font-bold"
+                : "bg-danger/10 text-danger border border-danger/30 px-3.5 py-2 rounded-lg text-sm font-bold"
+            }
+          >
+            Sem sala: {noRoom}
+          </button>
+        )}
+        {scenarioMeta ? (
+          <span className="bg-warning/15 text-warning px-3 py-2 rounded-lg text-sm font-bold">
+            Cenário {scenarioMeta.year}: {scenarioMeta.name}
+          </span>
+        ) : (
+          <select
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+            aria-label="Ano letivo"
+            title="Ano letivo"
+            className="bg-surface-lowest border border-surface-medium text-primary rounded-lg px-3 py-2 text-sm font-semibold cursor-pointer"
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y === currentYear ? y : `${y} (previsão)`}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           onClick={syncActivesoft}
@@ -249,7 +282,7 @@ export default function AlunosPage() {
             <tbody>
               {filtered.map((s) => {
                 const room = roomOf(s.roomId);
-                const sala = sameId(s.roomId, 0) ? "Pátio" : room ? room.name : "N/A";
+                const sala = sameId(s.roomId, 0) ? "Pátio" : room ? room.name : s.left ? "N/A" : "Sem sala";
                 return (
                   <tr key={String(s.id)} className="border-t border-surface-medium hover:bg-surface-low/60">
                     <td className="px-4 py-3">
@@ -313,6 +346,14 @@ export default function AlunosPage() {
         students={students}
         rooms={rooms}
         onClose={() => setModalOpen(false)}
+      />
+
+      <ScenarioSyncModal
+        open={scenarioSync}
+        year={scenarioMeta?.year ?? year}
+        students={students}
+        rooms={rooms}
+        onClose={() => setScenarioSync(false)}
       />
 
       <ImportStudentsModal

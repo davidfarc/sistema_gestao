@@ -11,28 +11,27 @@ import {
 } from "react";
 
 import { loadSalasState, salasWrite } from "@/lib/salas/actions";
-import { schoolHour, toArray, todayISO, weekdayFromISO } from "@/lib/salas/logic";
-import type {
-  Adult,
-  BuscaAtivaLog,
-  DailyRoutine,
-  Day,
-  EscolaSimState,
-  Room,
-  Scenario,
-  Shift,
-  StaffType,
-  Student,
-  Vila,
-} from "@/lib/salas/types";
+import { normalizeState as normalize, schoolHour, todayISO, weekdayFromISO } from "@/lib/salas/logic";
+import type { ScenarioMeta } from "@/lib/salas/scenario";
+import {
+  createScenario as createScenarioAction,
+  deleteScenario as deleteScenarioAction,
+  listScenarios,
+  loadScenario,
+  resetScenario as resetScenarioAction,
+  scenarioWrite,
+} from "@/lib/salas/scenarioActions";
+import type { Day, EscolaSimState, Scenario, Shift, Vila } from "@/lib/salas/types";
 
 // Contexto central do módulo Vila.
 //
 //  - Real     → estado vem do Supabase; escritas gravam no banco E no estado
 //               local (otimista), para a tela reagir na hora.
-//  - Simulado → snapshot LOCAL clonado do Real na primeira troca. Escritas só
-//               aplicam no snapshot; nada vai para o banco. Serve para testar
-//               remanejamentos ("e se…") sem afetar o real.
+//  - Simulado → para a gestão (canPlan), é um CENÁRIO SALVO (migration 0092):
+//               cópia da Vila para um ano letivo, gravada no banco e igual
+//               para todos os gestores. O Real nunca é tocado.
+//               Para os demais, segue sendo um rascunho LOCAL clonado do Real
+//               na primeira troca: nada vai para o banco.
 
 interface SalasCtx {
   vila: Vila;
@@ -47,8 +46,19 @@ interface SalasCtx {
   setVila: (v: Vila) => void;
   setDay: (d: Day) => void;
   setShift: (s: Shift) => void;
-  setScenario: (s: Scenario) => void;
-  resetSim: () => void;
+  /** Entrar no Simulado devolve "empty" quando a gestão ainda não tem cenário salvo. */
+  setScenario: (s: Scenario) => Promise<"ok" | "empty">;
+  resetSim: () => Promise<void>;
+
+  /** Cenários salvos (só gestão). */
+  canPlan: boolean;
+  scenarios: ScenarioMeta[];
+  scenarioMeta: ScenarioMeta | null;
+  openScenario: (id: string) => Promise<void>;
+  createScenario: (name: string, year: string) => Promise<string | null>;
+  removeScenario: (id: string) => Promise<string | null>;
+  /** O Real (ano corrente), para comparar com o cenário. */
+  realData: EscolaSimState | null;
 
   data: EscolaSimState | null;
   loading: boolean;
@@ -60,6 +70,9 @@ interface SalasCtx {
 }
 
 const SalasContext = createContext<SalasCtx | null>(null);
+
+/** Último cenário aberto neste navegador (só o id). */
+const LAST_SCENARIO = "salas:ultimo-cenario";
 
 /**
  * Aplica um patch imutável seguindo o caminho "a/b/c".
@@ -91,29 +104,15 @@ function setByPath<T>(obj: T, path: string, value: unknown): T {
   return source as T;
 }
 
-/** Normaliza o documento salvo para o shape usado pelos componentes. */
-function normalize(raw: Record<string, unknown> | null): EscolaSimState {
-  const src = raw ?? {};
-  return {
-    rooms: toArray<Room>(src.rooms),
-    students: toArray<Student>(src.students),
-    adults: toArray<Adult>(src.adults),
-    staffTypes: toArray<StaffType>(src.staffTypes),
-    dailyRoutine: (src.dailyRoutine as Record<string, DailyRoutine>) ?? {},
-    buscaAtivaLogs: (src.buscaAtivaLogs as Record<string, BuscaAtivaLog>) ?? {},
-    activeYear: typeof src.activeYear === "string" ? src.activeYear : undefined,
-    yearStudents: Object.fromEntries(
-      Object.entries((src.yearStudents as Record<string, unknown>) ?? {}).map(([y, list]) => [y, toArray<Student>(list)]),
-    ),
-  };
-}
-
 export function SalasProvider({
   children,
   canEdit = false,
+  canPlan = false,
 }: {
   children: ReactNode;
   canEdit?: boolean;
+  /** Gestão: o Simulado é um cenário salvo, não um rascunho local. */
+  canPlan?: boolean;
 }) {
   const [vila, setVila] = useState<Vila>("vila1");
   // Abre no dia e no turno de agora, no horário da escola (fim de semana: segunda).
@@ -127,6 +126,8 @@ export function SalasProvider({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<EscolaSimState | null>(null);
+  const [scenarios, setScenarios] = useState<ScenarioMeta[]>([]);
+  const [scenarioId, setScenarioId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -146,25 +147,96 @@ export function SalasProvider({
     };
   }, []);
 
+  const openScenario = useCallback(async (id: string) => {
+    const raw = await loadScenario(id);
+    if (!raw) {
+      setError("Não foi possível abrir o cenário (ele pode ter sido excluído).");
+      return;
+    }
+    setSnapshot(normalize(raw));
+    setScenarioId(id);
+    setScenarioState("simulated");
+    try {
+      localStorage.setItem(LAST_SCENARIO, id);
+    } catch {
+      // sem armazenamento local: só não lembra o último cenário
+    }
+  }, []);
+
   const setScenario = useCallback(
-    (s: Scenario) => {
-      setScenarioState(s);
-      // Entrar em Simulado clona do Real na primeira vez; reentradas preservam
-      // o snapshot (o "e se…" que a pessoa montou).
-      if (s === "simulated" && !snapshot && real) {
-        setSnapshot(structuredClone(real));
+    async (s: Scenario): Promise<"ok" | "empty"> => {
+      if (s === "real") {
+        setScenarioState("real");
+        return "ok";
       }
+      if (!canPlan) {
+        // Rascunho local: clona do Real na primeira vez; reentradas preservam
+        // o "e se…" que a pessoa montou.
+        setScenarioState("simulated");
+        if (!snapshot && real) setSnapshot(structuredClone(real));
+        return "ok";
+      }
+      const list = await listScenarios();
+      setScenarios(list);
+      if (list.length === 0) return "empty";
+      let last: string | null = null;
+      try {
+        last = localStorage.getItem(LAST_SCENARIO);
+      } catch {
+        last = null;
+      }
+      const pick = list.find((x) => x.id === scenarioId) ?? list.find((x) => x.id === last) ?? list[0]!;
+      await openScenario(pick.id);
+      return "ok";
     },
-    [snapshot, real],
+    [canPlan, snapshot, real, scenarioId, openScenario],
   );
 
-  const resetSim = useCallback(() => {
-    if (real) setSnapshot(structuredClone(real));
-  }, [real]);
+  const createScenario = useCallback(
+    async (name: string, year: string): Promise<string | null> => {
+      const res = await createScenarioAction(name, year);
+      if (!res.ok) return res.error;
+      setScenarios(await listScenarios());
+      await openScenario(res.scenario.id);
+      return null;
+    },
+    [openScenario],
+  );
 
+  const removeScenario = useCallback(
+    async (id: string): Promise<string | null> => {
+      const res = await deleteScenarioAction(id);
+      if (!res.ok) return res.error;
+      const list = await listScenarios();
+      setScenarios(list);
+      if (id === scenarioId) {
+        setScenarioId(null);
+        setSnapshot(null);
+        setScenarioState("real");
+      }
+      return null;
+    },
+    [scenarioId],
+  );
+
+  const resetSim = useCallback(async () => {
+    if (canPlan && scenarioId) {
+      const res = await resetScenarioAction(scenarioId);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      await openScenario(scenarioId);
+      return;
+    }
+    if (real) setSnapshot(structuredClone(real));
+  }, [canPlan, scenarioId, real, openScenario]);
+
+  const saved = scenario === "simulated" && canPlan && scenarioId !== null;
   const base = scenario === "simulated" ? (snapshot ?? real) : real;
   const currentYear = base?.activeYear ?? String(new Date().getFullYear());
-  const year = pickedYear ?? currentYear;
+  // Num cenário salvo o ano é o do cenário: os alunos dele já são os daquele ano.
+  const year = saved ? currentYear : (pickedYear ?? currentYear);
   const otherYear = year !== currentYear;
 
   const write = useCallback(
@@ -180,6 +252,10 @@ export function SalasProvider({
           const base = prev ?? (real ? structuredClone(real) : normalize(null));
           return setByPath(base, path, value);
         });
+        if (saved && scenarioId) {
+          const res = await scenarioWrite(scenarioId, path, value);
+          if (!res.ok) setError(res.error);
+        }
         return;
       }
       // Sem permissão de edição, não aplica nem local: aplicar e depois reverter
@@ -193,7 +269,7 @@ export function SalasProvider({
       const res = await salasWrite(path, value);
       if (!res.ok) setError(res.error);
     },
-    [scenario, real, canEdit, otherYear, year],
+    [scenario, real, canEdit, otherYear, year, saved, scenarioId],
   );
 
   const data = useMemo(
@@ -204,6 +280,11 @@ export function SalasProvider({
     const set = new Set<string>([currentYear, String(Number(currentYear) + 1), ...Object.keys(base?.yearStudents ?? {})]);
     return [...set].filter((y) => /^\d{4}$/.test(y)).sort();
   }, [currentYear, base?.yearStudents]);
+
+  const scenarioMeta = useMemo(
+    () => (saved ? (scenarios.find((x) => x.id === scenarioId) ?? null) : null),
+    [saved, scenarios, scenarioId],
+  );
 
   const value: SalasCtx = useMemo(
     () => ({
@@ -220,13 +301,20 @@ export function SalasProvider({
       setShift,
       setScenario,
       resetSim,
+      canPlan,
+      scenarios,
+      scenarioMeta,
+      openScenario,
+      createScenario,
+      removeScenario,
+      realData: real,
       data,
       loading,
       error,
       canEdit,
       write,
     }),
-    [vila, day, shift, scenario, year, currentYear, years, data, loading, error, canEdit, setScenario, resetSim, write],
+    [vila, day, shift, scenario, year, currentYear, years, data, loading, error, canEdit, setScenario, resetSim, write, canPlan, scenarios, scenarioMeta, openScenario, createScenario, removeScenario, real],
   );
 
   return <SalasContext.Provider value={value}>{children}</SalasContext.Provider>;
@@ -236,7 +324,28 @@ export function useSalasControls() {
   const ctx = useContext(SalasContext);
   if (!ctx) throw new Error("useSalasControls deve ser usado dentro de <SalasProvider>");
   const { vila, day, shift, scenario, year, currentYear, years, setYear, setVila, setDay, setShift, setScenario, resetSim } = ctx;
-  return { vila, day, shift, scenario, year, currentYear, years, setYear, setVila, setDay, setShift, setScenario, resetSim };
+  const { canPlan, scenarios, scenarioMeta, openScenario, createScenario, removeScenario } = ctx;
+  return {
+    vila,
+    day,
+    shift,
+    scenario,
+    year,
+    currentYear,
+    years,
+    setYear,
+    setVila,
+    setDay,
+    setShift,
+    setScenario,
+    resetSim,
+    canPlan,
+    scenarios,
+    scenarioMeta,
+    openScenario,
+    createScenario,
+    removeScenario,
+  };
 }
 
 export function useSalasScope() {
@@ -248,6 +357,8 @@ export function useSalasScope() {
     error: ctx.error,
     scenario: ctx.scenario,
     canEdit: ctx.canEdit,
+    scenarioMeta: ctx.scenarioMeta,
+    realData: ctx.realData,
   };
 }
 

@@ -950,6 +950,15 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
   - Nomes suspeitos nos planos de 2027 (avisar a gestão): "Prime 3 - 207" (ano errado no nome) e parcelas de 2026 nos planos "Prime 0 (Alunos Esp)".
   - Falta: aplicar a migration 0091, verificar no preview (importação, negociação, Ficha 1, card) e testar o modo contínuo no ActiveSoft real (ele clica em "Próximo" e salva janelas do assistente; precisa de autorização).
 
+#### Cenários de planejamento da Gestão de Vila (10/12)
+
+- O "Simulado" da gestão (Gestor, Gestor de área, Gestor Master) passa a ser um **cenário salvo** (`sala_scenario`, migration 0092): cópia das salas e da equipe de hoje com os alunos de um ano letivo. Fica gravado e é o mesmo para toda a gestão. O Real nunca é tocado. Quem não é da gestão continua com o rascunho local de antes.
+- Pode haver mais de um cenário por ano (ex.: otimista e pessimista), até 8 no total. "Resetar" recopia do Real.
+- Dentro do cenário, o botão ActiveSoft pergunta o que atualizar: **só os alunos** (ninguém muda de sala, nenhuma sala é criada) ou **alunos e salas** (volta a ser igual ao ActiveSoft).
+- No modo só alunos, aluno de turma que não existe no cenário vira pendência: a pessoa escolhe a sala aluno por aluno, deixa sem sala para depois ou **traz a sala** (ela vem só com esses alunos; quem já foi remanejado fica onde está). Troca de turma feita no ActiveSoft também vira pendência, com padrão "manter".
+- O painel de Salas mostra o **Resumo do planejamento**: turmas e equipe por função contra o Real, quem ficou sem sala e quem sai do quadro.
+- Ainda não existe "transformar o cenário no Real" na virada do ano: fica para quando o planejamento for fechado.
+
 ### Banco
 
 | Migration | O que faz | Situação |
