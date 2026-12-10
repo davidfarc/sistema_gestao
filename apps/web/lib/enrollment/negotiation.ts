@@ -2,6 +2,7 @@
  * Ficha de negociação (migration 0079): campos, termos e o HTML timbrado (o
  * mesmo para a página do aceite e para o PDF). Sem dependências de servidor.
  */
+import { allowsSpecial, primeDays } from "./prime.ts";
 
 export interface NegotiationData {
   ano: string;
@@ -13,10 +14,19 @@ export interface NegotiationData {
   aluno: string;
   turma: string;
   filhos: string; // "1" … "5 ou +"
-  prime: string; // "" | "Prime" | "Prime 1" … "Prime 5"
+  prime: string; // "" | "Prime" | "Prime 1" … "Prime 5" (com prime_dias, calculado: "Prime N")
+  /**
+   * Dias de Prime combinados (09/12): os obrigatórios da turma + os extras.
+   * null = negociação antiga, sem os dias (vale só o texto de `prime`).
+   */
+  prime_dias?: string[] | null;
+  /** Fundamental: aluno especial, sem Prime (plano "Prime 0 (Alunos Esp)"). */
+  aluno_especial?: boolean;
   prime_valor: number | null;
   valor_12x: number | null;
   valor_13x: number | null;
+  /** Qual a família escolheu: 12x = plano normal; 13x = plano "c/ Rematr Antec". */
+  opcao_parcelas?: "12x" | "13x" | "";
   valor_outro: string; // ex.: "4x de R$ 2.639,00"
   primeira_parcela: string; // "Isenta" ou o % de desconto
   desconto_mensalidade: number | null; // %
@@ -39,9 +49,12 @@ export const EMPTY_NEGOTIATION: NegotiationData = {
   turma: "",
   filhos: "1",
   prime: "",
+  prime_dias: null,
+  aluno_especial: false,
   prime_valor: null,
   valor_12x: null,
   valor_13x: null,
+  opcao_parcelas: "",
   valor_outro: "",
   primeira_parcela: "",
   desconto_mensalidade: null,
@@ -70,6 +83,44 @@ export const PAGAMENTOS = [
   "Boleto",
 ];
 export const FILHOS = ["1", "2", "3", "4", "5 ou +"];
+
+/**
+ * Normaliza Prime e 12x/13x (servidor e tela): dias obrigatórios da turma
+ * sempre marcados, "Prime N" pelo número de dias, aluno especial só no
+ * Fundamental (sem dias) e a escolha 12x/13x quando só há um dos valores.
+ */
+export function normalizePrime(d: NegotiationData): NegotiationData {
+  const especial = Boolean(d.aluno_especial) && allowsSpecial(d.turma);
+  const temDias = Array.isArray(d.prime_dias);
+  const dias = temDias || especial ? primeDays(d.turma, d.prime_dias ?? [], especial) : null;
+  const opcao =
+    d.valor_12x != null && d.valor_13x == null
+      ? "12x"
+      : d.valor_13x != null && d.valor_12x == null
+        ? "13x"
+        : d.valor_12x != null && d.valor_13x != null &&
+            (d.opcao_parcelas === "12x" || d.opcao_parcelas === "13x")
+          ? d.opcao_parcelas
+          : "";
+  return {
+    ...d,
+    aluno_especial: especial,
+    prime_dias: dias,
+    prime: dias ? (dias.length ? `Prime ${dias.length}` : "") : d.prime,
+    opcao_parcelas: opcao,
+  };
+}
+
+/** "Prime 2 (segunda e quinta)", "Sem Prime (aluno especial)"; vazio sem dias. */
+export function primeText(d: NegotiationData): string {
+  if (d.aluno_especial) return "Sem Prime (aluno especial)";
+  const dias = d.prime_dias;
+  if (!Array.isArray(dias)) return d.prime;
+  if (!dias.length) return "Sem Prime";
+  const low = dias.map((x) => x.toLowerCase());
+  const lista = low.length > 1 ? `${low.slice(0, -1).join(", ")} e ${low.at(-1)}` : low[0];
+  return `Prime ${dias.length} (${lista})`;
+}
 
 /** Ano letivo: o corrente (matrícula no meio do ano) ou o seguinte. Padrão: o seguinte a partir de agosto. */
 export function schoolYears(now = new Date()): {
@@ -149,6 +200,8 @@ export function negotiationSummary(d: NegotiationData): string[] {
     d.valor_outro.trim(),
   ].filter(Boolean);
   if (planos.length) lines.push(`Plano: ${planos.join(" · ")}`);
+  if (d.valor_12x != null && d.valor_13x != null && d.opcao_parcelas)
+    lines.push(`Escolhido: ${d.opcao_parcelas}`);
   if (d.primeira_parcela.trim())
     lines.push(
       `1ª parcela: ${/^\d+([.,]\d+)?$/.test(d.primeira_parcela.trim()) ? `${d.primeira_parcela.trim()}% de desconto` : d.primeira_parcela.trim()}`,
@@ -162,10 +215,9 @@ export function negotiationSummary(d: NegotiationData): string[] {
       `Pagamento: ${d.forma_pagamento}${d.valor_pagamento != null ? `, ${brl(d.valor_pagamento)}` : ""}`,
     );
   if (d.vencimento.trim()) lines.push(`Vencimento: dia ${d.vencimento.trim()}`);
-  if (d.prime)
-    lines.push(
-      `${d.prime}${d.prime_valor != null ? `: ${brl(d.prime_valor)}` : ""}`,
-    );
+  const pt = primeText(d);
+  if (pt)
+    lines.push(`${pt}${d.prime_valor != null ? `: ${brl(d.prime_valor)}` : ""}`);
   const of = d.oficinas.map((o) => o.trim()).filter(Boolean);
   if (of.length) lines.push(`Oficinas: ${of.join(", ")}`);
   return lines;
@@ -216,11 +268,11 @@ ${row("Responsável financeiro", d.resp_nome)}${row("CPF", maskCpf(d.resp_cpf))}
 </table>
 <h2 style="color:#0d6b3f;font-size:13pt;margin:12px 0 4px">Negociação</h2>
 <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
-${row("12x", brl(d.valor_12x))}${row("13x", brl(d.valor_13x))}${row("Outro plano", d.valor_outro.trim())}
+${row("12x", brl(d.valor_12x))}${row("13x", brl(d.valor_13x))}${row("Escolhido", d.valor_12x != null && d.valor_13x != null ? d.opcao_parcelas ?? "" : "")}${row("Outro plano", d.valor_outro.trim())}
 ${row("1ª parcela", d.primeira_parcela.trim() ? (/^\d/.test(d.primeira_parcela.trim()) ? `${pct(d.primeira_parcela)} de desconto` : d.primeira_parcela.trim()) : "")}
 ${row("Desconto na mensalidade", d.desconto_mensalidade != null ? `${d.desconto_mensalidade}%${d.desconto_periodo.trim() ? ` (${d.desconto_periodo.trim()})` : ""}` : "")}
 ${row("Forma de pagamento", d.forma_pagamento)}${row("Valor", brl(d.valor_pagamento))}${row("Vencimento", d.vencimento.trim() ? `dia ${d.vencimento.trim()}` : "")}
-${row(d.prime || "Prime", d.prime ? brl(d.prime_valor) || "sim" : "")}${row("Oficinas", of.join(", "))}
+${row("Prime", [primeText(d), brl(d.prime_valor)].filter(Boolean).join(": "))}${row("Oficinas", of.join(", "))}
 ${row("Autorizado por", d.autorizado_por)}${row("Observações", d.observacoes.trim())}
 </table>
 <h2 style="color:#0d6b3f;font-size:13pt;margin:12px 0 4px">Termo de ciência</h2>

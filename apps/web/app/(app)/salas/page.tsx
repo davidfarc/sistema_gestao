@@ -23,11 +23,12 @@ import RoomCard from "@/components/salas/RoomCard";
 import RoomFormModal from "@/components/salas/RoomFormModal";
 import RoutineSummary from "@/components/salas/RoutineSummary";
 import RoomStudentsModal from "@/components/salas/RoomStudentsModal";
+import PlanSummary from "@/components/salas/PlanSummary";
 import type { Room } from "@/lib/salas/types";
 
 export default function SalasPage() {
   const { vila, day, shift } = useSalasControls();
-  const { data, loading, error } = useSalasData();
+  const { data, loading, error, scenarioMeta, realData } = useSalasData();
   const write = useSalasWrite();
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
@@ -99,6 +100,8 @@ export default function SalasPage() {
       <SalasHeader
         stats={{ students: activeStudents, totalAdults: vilaAdults.length, onShift, ratio }}
       />
+
+      {scenarioMeta && realData && <PlanSummary plan={data} real={realData} year={scenarioMeta.year} />}
 
       <RoutineSummary
         vila={vila}

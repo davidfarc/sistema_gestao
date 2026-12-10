@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Preencher no ActiveSoft</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Preencher no ActiveSoft</h1>
+    <p class="hint">
+      Preenche a tela aberta do ActiveSoft. Nunca salva cadastros, nunca
+      confirma a matrícula e nunca gera contrato: isso é com você.
+    </p>
+
+    <div id="login" hidden>
+      <p>Entre no sistema de gestão neste Chrome e abra esta janela de novo.</p>
+      <a id="login-link" target="_blank" rel="noreferrer">Abrir o sistema de gestão</a>
+    </div>
+
+    <label for="aluno">Aluno (etapa Contrato)</label>
+    <select id="aluno"><option value="">Carregando…</option></select>
+
+    <div id="pessoa-box" hidden>
+      <label for="pessoa">Quem você está cadastrando? (Novo responsável ou a janela Cadastro de Responsável)</label>
+      <select id="pessoa">
+        <option value="pai">Pai (Filiação 1)</option>
+        <option value="mae">Mãe (Filiação 2)</option>
+        <option value="financeiro">Responsável financeiro</option>
+      </select>
+    </div>
+
+    <p id="tela" class="hint"></p>
+    <button id="preencher" type="button" disabled>Preencher esta tela</button>
+    <div id="resultado" aria-live="polite"></div>
+
+    <script src="config.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

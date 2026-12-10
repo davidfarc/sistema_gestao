@@ -15,6 +15,7 @@ import {
   type TaskMap,
   type TaskState,
 } from "./process";
+import { syncFicha1Prime } from "./prime-sync";
 import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
 
@@ -206,6 +207,7 @@ export async function setTask(
       )
       .eq("process_id", id)
       .in("status", ["rascunho", "enviada"]);
+    await syncFicha1Prime(id);
   }
   return r;
 }

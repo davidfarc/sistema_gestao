@@ -933,6 +933,32 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
   - Card: aviso de idade × turma (Junior N pede N+5 anos em 31/03; `ageVsTurma`, com testes em apps/web) e tarefa `contrato_assinado` sem trava.
   - Lançamento no ActiveSoft (vídeo de 07/12 transcrito): change separada, a planejar.
 
+- **Lançamento no ActiveSoft (09/12, OpenSpec `lancamento-activesoft`; código pronto, não publicado)**:
+  - `toActiveSoft` (lib/enrollment/activesoft.ts, com testes): pacote do aluno no formato das telas do ActiveSoft. Aluno sem e-mail (quebra o Agenda Edu); datas dd/mm/aaaa; Filiação 1 = pai, 2 = mãe; responsável financeiro; plano negociado (Prime + 12x/13x) só como referência; modelo de contrato pela % (até 30%, o principal; acima de 30%, só o de descontos especiais, decisão do David em 09/12); desconto "Migração / não condicionado" com o período da negociação (vazio = ano inteiro); vencimento; "não aglutinar"; documentos (feito → Entregue, n/a → Dispensado, pendente → Aguardando; transferência definitiva pendente = Aguardando). Pendências: falta responsável financeiro, e-mail ou nascimento dele.
+  - Rotas `GET /api/matricula/activesoft/alunos` (alunos na etapa Contrato) e `GET /api/matricula/activesoft?aluno=<id>`: só com login e acesso às matrículas; sem login, 401 em JSON (o middleware não redireciona essas rotas).
+  - Card, etapa Contrato: caixa "Conferência para o contrato" (`ContractCheck`): documentos com link, pendências com atalho para "Editar ficha", modelo de contrato indicado pelo sistema e o plano negociado (a escolha do plano no ActiveSoft é da secretaria; correção do David em 09/12).
+  - Extensão do Chrome em `extensions/activesoft/` (fora do workspace pnpm; ver README): preenche Novo aluno, Novo responsável e os passos da Nova matrícula; nunca salva. Mapeamento do ActiveSoft: a busca de filiação é pelo nome e mostra o CPF mascarado (`060.XXX.XXX-33`), então a extensão confere 3 primeiros e 2 últimos dígitos; listas são react-select; o CEP completa rua, bairro, cidade e um complemento "de X a Y" (a extensão troca pelo da ficha); "Não aglutinar" e o dia do vencimento ficam em Simulação da cobrança → Operações (Alterar vencimento, Alterar aglutinação).
+  - Contrato no ActiveSoft: Turmas → Relatórios → Contratos ("Ver contrato(s)"). "Gerar contrato" usa o modelo principal da turma, sem escolha. O de descontos especiais é o modelo "CONTRATO EDUCACIONAL ECCOPRIME 2027 (DESC. ESPECIAIS)" em "Gerar contrato avulso/aditivo"; a extensão abre essa janela e escolhe o modelo, sem gerar (gerar manda o PDF por e-mail para as assinaturas).
+  - Testado no ActiveSoft real sem salvar (aluno inativo de teste e cadastros fictícios cancelados). Falta: instalar no Chrome da secretaria, testar as rotas e o card no preview com login, conferir numa matrícula real.
+- **Decisões no início da matrícula (09/12, OpenSpec `decisoes-no-inicio-matricula`; código pronto, não publicado)**:
+  - Validado pela gravação oficial de 09/12 (sem áudio): a secretaria perguntou o Prime no WhatsApp no meio do lançamento. Agora tudo vem decidido do sistema.
+  - Negociação: dias de Prime (os da turma travados, extras marcáveis; Prime N = nº de dias), "Aluno especial (sem Prime)" só no Fundamental, e "Plano escolhido pela família" 12x (plano normal) ou 13x ("c/ Rematr Antec") quando houver os dois valores. Regra dos dias em `lib/enrollment/prime.ts`.
+  - Ficha 1: com negociação aceita, o sistema grava `prime_negociado` nas respostas (`prime-sync.ts`, chamado nos três aceites e quando uma versão nova cancela a aceita) e os dias ficam travados com "para mudar os dias, fale com a escola" (`Field.locked`).
+  - Catálogo dos planos: importação anual do `.planopagamento` do ActiveSoft em Configurações → Integrações (só `novos:manage`), com o 1º dia letivo do ano (data da primeira presença no passo 2). Parser e `resolverPlano` puros em `planos.ts`, com o arquivo de 2027 como fixture. Migration `0091` (tabelas `activesoft_payment_plan` e `activesoft_year`, colunas `decisoes*` no processo, RPC `activesoft_plans_replace`).
+  - Card, etapa Contrato: caixa "Decisões para o ActiveSoft" sugere turma, plano exato e contrato; a secretaria corrige e clica em "Confirmar decisões" (grava quem e quando). Mudança depois (Prime, 12x/13x, desconto, turma, nova versão) pede nova confirmação; só leitura depois de "Contrato emitido".
+  - Pacote v2: `turma`, `situacao` ("Cursando (Ativo)"), `primeiraPresenca`, `plano.nome` e `decisoes.ok`. Extensão 0.2: com `decisoes.ok`, segue sozinha clicando em "Próximo" e salvando as janelas de desconto, vencimento e aglutinação depois de conferir; para antes de "Confirmar" e de "Gerar contrato". Também preenche a janela "Cadastro de Responsável" do Novo aluno.
+  - Nomes suspeitos nos planos de 2027 (avisar a gestão): "Prime 3 - 207" (ano errado no nome) e parcelas de 2026 nos planos "Prime 0 (Alunos Esp)".
+  - Falta: aplicar a migration 0091, verificar no preview (importação, negociação, Ficha 1, card) e testar o modo contínuo no ActiveSoft real (ele clica em "Próximo" e salva janelas do assistente; precisa de autorização).
+
+#### Cenários de planejamento da Gestão de Vila (10/12)
+
+- O "Simulado" da gestão (Gestor, Gestor de área, Gestor Master) passa a ser um **cenário salvo** (`sala_scenario`, migration 0092): cópia das salas e da equipe de hoje com os alunos de um ano letivo. Fica gravado e é o mesmo para toda a gestão. O Real nunca é tocado. Quem não é da gestão continua com o rascunho local de antes.
+- Pode haver mais de um cenário por ano (ex.: otimista e pessimista), até 8 no total. "Resetar" recopia do Real.
+- Dentro do cenário, o botão ActiveSoft pergunta o que atualizar: **só os alunos** (ninguém muda de sala, nenhuma sala é criada) ou **alunos e salas** (volta a ser igual ao ActiveSoft).
+- No modo só alunos, aluno de turma que não existe no cenário vira pendência: a pessoa escolhe a sala aluno por aluno, deixa sem sala para depois ou **traz a sala** (ela vem só com esses alunos; quem já foi remanejado fica onde está). Troca de turma feita no ActiveSoft também vira pendência, com padrão "manter".
+- O painel de Salas mostra o **Resumo do planejamento**: turmas e equipe por função contra o Real, quem ficou sem sala e quem sai do quadro.
+- Ainda não existe "transformar o cenário no Real" na virada do ano: fica para quando o planejamento for fechado.
+
 ### Banco
 
 | Migration | O que faz | Situação |

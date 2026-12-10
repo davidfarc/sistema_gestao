@@ -6,6 +6,12 @@ import { Copy, FileText, Send } from "lucide-react";
 import GuardianPicker from "@/components/guardians/GuardianPicker";
 import { TURMAS } from "@/lib/enrollment/form1";
 import {
+  allowsSpecial,
+  PRIME_DAYS,
+  primeDays,
+  primeFixedDays,
+} from "@/lib/enrollment/prime";
+import {
   FILHOS,
   PAGAMENTOS,
   PRIMES,
@@ -275,6 +281,9 @@ function NegotiationForm({
       />
     </label>
   );
+  const fixedDays = primeFixedDays(d.turma);
+  const shownDays = primeDays(d.turma, d.prime_dias ?? [], Boolean(d.aluno_especial) && allowsSpecial(d.turma));
+  const primeCount = Array.isArray(d.prime_dias) || d.aluno_especial ? shownDays.length : 0;
   const moneyField = (k: Money, label: string) => (
     <label className="text-sm">
       <span className="mb-1 block font-medium">{label}</span>
@@ -452,20 +461,105 @@ function NegotiationForm({
               ))}
             </select>
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Prime</span>
-            <select
-              value={d.prime}
-              onChange={(e) => set("prime", e.target.value)}
-              className={input}
-            >
-              <option value="">Não</option>
-              {PRIMES.map((p) => (
-                <option key={p}>{p}</option>
+          {!Array.isArray(d.prime_dias) && !d.aluno_especial && (
+            <label className="text-sm">
+              <span className="mb-1 block font-medium">Prime</span>
+              <select
+                value={d.prime}
+                onChange={(e) => set("prime", e.target.value)}
+                className={input}
+              >
+                <option value="">Não</option>
+                {PRIMES.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(primeCount > 0 || (!Array.isArray(d.prime_dias) && d.prime)) &&
+            moneyField("prime_valor", `Valor do ${primeCount ? `Prime ${primeCount}` : d.prime} (R$)`)}
+        </div>
+        {money.valor_12x.trim() && money.valor_13x.trim() && (
+          <div className="text-sm" role="radiogroup" aria-label="Plano escolhido pela família">
+            <span className="mb-1 block font-medium">
+              Plano escolhido pela família
+            </span>
+            <div className="flex flex-wrap gap-3">
+              {(["12x", "13x"] as const).map((o) => (
+                <label key={o} className="inline-flex items-center gap-1.5">
+                  <input
+                    type="radio"
+                    name="opcao_parcelas"
+                    checked={d.opcao_parcelas === o}
+                    onChange={() => set("opcao_parcelas", o)}
+                  />
+                  {o === "12x" ? "12x (plano normal)" : "13x (com rematrícula antecipada)"}
+                </label>
               ))}
-            </select>
-          </label>
-          {d.prime && moneyField("prime_valor", `Valor do ${d.prime} (R$)`)}
+            </div>
+          </div>
+        )}
+        <div className="space-y-1.5 text-sm">
+          <span className="block font-medium">
+            Dias de Prime{" "}
+            <span className="font-normal text-secondary">
+              (os da turma já vêm marcados; marque os extras)
+            </span>
+          </span>
+          {Array.isArray(d.prime_dias) || d.aluno_especial ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {PRIME_DAYS.map((day) => {
+                const on = shownDays.includes(day);
+                const stuck = d.aluno_especial || fixedDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={stuck}
+                    onClick={() =>
+                      set(
+                        "prime_dias",
+                        on
+                          ? shownDays.filter((x) => x !== day)
+                          : [...shownDays, day],
+                      )
+                    }
+                    className={
+                      "min-h-9 rounded-lg border px-3 text-sm disabled:cursor-not-allowed " +
+                      (on
+                        ? "border-primary bg-primary text-white"
+                        : "border-neutral-300 bg-white") +
+                      (stuck && !on ? " opacity-40" : "")
+                    }
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+              <span className="font-medium">
+                {d.aluno_especial ? "Sem Prime" : `Prime ${primeCount}`}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => set("prime_dias", primeFixedDays(d.turma))}
+              className="min-h-9 rounded-lg border border-neutral-300 px-3 text-sm"
+            >
+              Marcar os dias de Prime (negociação antiga)
+            </button>
+          )}
+          {allowsSpecial(d.turma) && (
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={Boolean(d.aluno_especial)}
+                onChange={(e) => set("aluno_especial", e.target.checked)}
+              />
+              Aluno especial (sem Prime), com autorização da direção
+            </label>
+          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (

@@ -1,4 +1,5 @@
 import { schoolYears } from "./negotiation";
+import { primeFixedDays } from "./prime.ts";
 import {
   opt,
   t,
@@ -49,23 +50,27 @@ export function segmentOf(turma: string): string {
   return n <= 5 ? "Fundamental I" : n <= 9 ? "Fundamental II" : "Ensino Médio";
 }
 
+// Regra dos dias obrigatórios: lib/enrollment/prime.ts (comum à negociação).
+export { primeFixedDays };
+
 /**
- * Prime (turno da tarde) obrigatório no Fundamental e no Médio (regra da
- * escola, 07/12): Junior 1 a 4, terça; Junior 5 a 8, quinta (Prime 1);
- * Junior 9 a 12, segunda e quarta (Prime 2). A família pode marcar mais dias.
- * Educação Infantil: sem dia obrigatório.
+ * Dias de Prime da negociação aceita (gravados pelo sistema em
+ * `prime_negociado`): a família não muda; para mudar, a escola faz uma nova
+ * versão da negociação. null = sem negociação aceita com os dias.
  */
-export function primeFixedDays(turma: unknown): string[] {
-  const m = /^Junior\s*(\d+)/i.exec(
-    typeof turma === "string" ? turma.trim() : "",
-  );
-  if (!m) return [];
-  const n = Number(m[1]);
-  return n <= 4 ? ["Terça"] : n <= 8 ? ["Quinta"] : ["Segunda", "Quarta"];
+export function negotiatedPrime(a: Answers): string[] | null {
+  const v = a.prime_negociado;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
 }
 
-/** Aplica a regra do Prime nas respostas: "Sim" e os dias obrigatórios marcados. */
+/**
+ * Aplica a regra do Prime nas respostas. Com negociação aceita: exatamente os
+ * dias negociados. Sem: "Sim" e os dias obrigatórios da turma marcados.
+ */
 export function applyPrimeRule(a: Answers): Answers {
+  const neg = negotiatedPrime(a);
+  if (neg)
+    return { ...a, prime: neg.length ? "Sim" : "Não", prime_dias: neg };
   const fixed = primeFixedDays(a.turma);
   if (!fixed.length) return a;
   const dias = Array.isArray(a.prime_dias) ? a.prime_dias : [];
@@ -396,7 +401,11 @@ export const FORM1: FormDef = {
             opt("Não", "No"),
             opt("Ainda não sei", "Not sure yet"),
           ],
-          fixed: (a) => (primeFixedDays(a.turma).length ? ["Sim"] : []),
+          fixed: (a) => {
+            const neg = negotiatedPrime(a);
+            if (neg) return [neg.length ? "Sim" : "Não"];
+            return primeFixedDays(a.turma).length ? ["Sim"] : [];
+          },
         },
         {
           id: "prime_dias",
@@ -408,7 +417,14 @@ export const FORM1: FormDef = {
           ),
           options: DAYS,
           showIf: { field: "prime", in: ["Sim"] },
-          fixed: (a) => primeFixedDays(a.turma),
+          fixed: (a) => negotiatedPrime(a) ?? primeFixedDays(a.turma),
+          locked: (a) =>
+            negotiatedPrime(a)
+              ? t(
+                  "Dias combinados na negociação. Para mudar os dias, fale com a escola.",
+                  "Days agreed in the negotiation. To change them, talk to the school.",
+                )
+              : null,
         },
         {
           id: "aluno_nome",

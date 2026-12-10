@@ -51,6 +51,11 @@ export interface Field {
    * `derive` das fichas; aqui é só a tela.
    */
   fixed?: (answers: Answers) => string[];
+  /**
+   * Todas as opções travadas (ex.: dias de Prime da negociação aceita), com o
+   * aviso devolvido. null = segue o `fixed`.
+   */
+  locked?: (answers: Answers) => Text | null;
 }
 
 /** Valor gravado quando a família marca "Não se aplica" num campo com allowNA. */

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { driveName, ensureStudentFolder } from "./drive-folder";
 import { ALL_TASKS } from "./process";
+import { syncFicha1Prime } from "./prime-sync";
 import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
 
@@ -139,6 +140,7 @@ export async function storeEnrollmentDoc(input: {
         } as never)
         .eq("process_id", p.id)
         .in("status", ["rascunho", "enviada"]);
+      await syncFicha1Prime(p.id);
     }
     return { ok: true, stage, folder };
   } catch (e) {

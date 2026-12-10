@@ -1,5 +1,5 @@
-import { DAYS, isBasicEducationRoom, sameId, todayISO } from "./logic";
-import type { Room, Student, Vila } from "./types";
+import { DAYS, isBasicEducationRoom, sameId, todayISO } from "./logic.ts";
+import type { Room, Student, Vila } from "./types.ts";
 
 export interface ActivesoftStudent {
   id: string;
@@ -27,10 +27,10 @@ export interface SyncResult {
 // Situações do ActiveSoft que significam "não está mais na turma". "Aprovado"
 // e "Concluído" não entram: o aluno cumpriu o ano (igual a activesoftApi.ts).
 const LEFT = new Set(["transferido", "cancelado", "desistente", "evadido", "inativo", "não efetivado", "nao efetivado"]);
-const isLeft = (src: ActivesoftStudent) => LEFT.has((src.status ?? "").trim().toLowerCase());
+export const isLeft = (src: ActivesoftStudent) => LEFT.has((src.status ?? "").trim().toLowerCase());
 
 // Deduz Vila 1/2 pelo nome da turma — regra portada do v2.7.
-function guessVila(roomName: string): Vila {
+export function guessVila(roomName: string): Vila {
   const n = roomName.toLowerCase();
   if (/(vila\s*2|v2)/.test(n)) return "vila2";
   return "vila1";
@@ -41,6 +41,43 @@ function ageFrom(birthDate: string | null): number {
   const d = new Date(birthDate);
   if (Number.isNaN(d.getTime())) return 0;
   return new Date().getFullYear() - d.getFullYear();
+}
+
+/** O aluno como veio do ActiveSoft, já na sala indicada. */
+export function studentFromSource(src: ActivesoftStudent, roomId: string | undefined, countPreEnrolled: boolean): Student {
+  return {
+    id: src.id,
+    name: src.name,
+    age: ageFrom(src.birthDate),
+    ...(roomId ? { roomId } : {}),
+    schedule: { morning: [...DAYS], afternoon: [] },
+    lunchDays: [],
+    ...(src.period ? { period: src.period } : {}),
+    ...(src.status ? { status: src.status } : {}),
+    // Turma do aluno no ActiveSoft: é por ela que um cenário de planejamento
+    // percebe que a secretaria trocou o aluno de turma depois do remanejamento.
+    srcRoom: src.roomName,
+    // A situação vem do ActiveSoft: saiu (transferido, cancelado…), ainda
+    // não entrou (pré-matrícula, lista de espera) ou é aluno da turma.
+    left: isLeft(src),
+    pending: (src.statusType === "P" && !countPreEnrolled) || src.statusType === "S",
+  };
+}
+
+/** Atualiza um aluno já cadastrado com o que veio do ActiveSoft, sem perder horário e almoço. */
+export function mergeStudent(current: Student, base: Student): Student {
+  const next = { ...base };
+  if (next.left && !current.left) next.leftAt = todayISO();
+  else if (next.left && current.leftAt) next.leftAt = current.leftAt;
+  const hasSchedule =
+    (current.schedule?.morning ?? []).length > 0 || (current.schedule?.afternoon ?? []).length > 0;
+  const hasLunch = (current.lunchDays ?? []).length > 0;
+  return {
+    ...current,
+    ...next,
+    schedule: hasSchedule ? current.schedule : next.schedule,
+    lunchDays: hasLunch ? current.lunchDays : next.lunchDays,
+  };
 }
 
 // Aplica o resultado do ActiveSoft em cima do estado atual (rooms/students),
@@ -81,37 +118,13 @@ export function applyActivesoftSync(
       newRoomsCount++;
     }
 
-    const base: Student = {
-      id: src.id,
-      name: src.name,
-      age: ageFrom(src.birthDate),
-      roomId: String(room.id),
-      schedule: { morning: [...DAYS], afternoon: [] },
-      lunchDays: [],
-      ...(src.period ? { period: src.period } : {}),
-      ...(src.status ? { status: src.status } : {}),
-      // A situação vem do ActiveSoft: saiu (transferido, cancelado…), ainda
-      // não entrou (pré-matrícula, lista de espera) ou é aluno da turma.
-      left: isLeft(src),
-      pending: (src.statusType === "P" && !countPreEnrolled) || src.statusType === "S",
-    };
+    const base = studentFromSource(src, String(room.id), countPreEnrolled);
 
     const idx = students.findIndex((s) => sameId(s.id, src.id));
     if (idx >= 0) {
       const current = students[idx]!; // findIndex >= 0 garante o item
       if (current.left && !base.left) countBack++;
-      if (base.left && !current.left) base.leftAt = todayISO();
-      else if (base.left && current.leftAt) base.leftAt = current.leftAt;
-      const hasSchedule =
-        (current.schedule?.morning ?? []).length > 0 ||
-        (current.schedule?.afternoon ?? []).length > 0;
-      const hasLunch = (current.lunchDays ?? []).length > 0;
-      students[idx] = {
-        ...current,
-        ...base,
-        schedule: hasSchedule ? current.schedule : base.schedule,
-        lunchDays: hasLunch ? current.lunchDays : base.lunchDays,
-      };
+      students[idx] = mergeStudent(current, base);
       countUpdated++;
     } else {
       students.push(base);

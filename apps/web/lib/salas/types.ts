@@ -71,6 +71,8 @@ export interface Student {
    * lista com a etiqueta, mas não entra nas contagens.
    */
   pending?: boolean;
+  /** Nome da turma do aluno no ActiveSoft, na última sincronização. */
+  srcRoom?: string;
 }
 
 export interface Room {

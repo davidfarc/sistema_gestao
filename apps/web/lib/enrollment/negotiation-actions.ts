@@ -12,10 +12,13 @@ import {
   EMPTY_NEGOTIATION,
   negotiationSummary,
   negotiationTerms,
+  normalizePrime,
   schoolYears,
   type NegotiationData,
 } from "./negotiation";
 import { appUrl, savePdf, stamp, type NegotiationRow } from "./negotiation-pdf";
+import { primeFixedDays } from "./prime";
+import { syncFicha1Prime } from "./prime-sync";
 import { patchTasks, SYSTEM_NA } from "./process-auto";
 import type { Answers } from "./schema";
 
@@ -133,6 +136,7 @@ export async function getNegotiation(processId: string): Promise<
         ano: str(f1.ano_letivo) || schoolYears().preferred,
         aluno: str(f1.aluno_nome),
         turma: str(f1.turma) || p.turma,
+        prime_dias: primeFixedDays(str(f1.turma) || p.turma),
         resp_nome:
           (finPrefix && str(fam[`${finPrefix}_nome`])) || str(fam.contato_nome),
         resp_cpf: finPrefix ? str(fam[`${finPrefix}_cpf`]) : "",
@@ -156,7 +160,7 @@ function cleanData(d: NegotiationData): NegotiationData {
     typeof v === "number" && Number.isFinite(v) && v >= 0
       ? Math.round(v * 100) / 100
       : null;
-  return {
+  return normalizePrime({
     ...EMPTY_NEGOTIATION,
     ano: str(d.ano).slice(0, 4),
     guardian_id: str(d.guardian_id) || undefined,
@@ -170,9 +174,14 @@ function cleanData(d: NegotiationData): NegotiationData {
     turma: str(d.turma).slice(0, 60),
     filhos: str(d.filhos).slice(0, 10),
     prime: str(d.prime).slice(0, 20),
+    prime_dias: Array.isArray(d.prime_dias)
+      ? d.prime_dias.filter((x): x is string => typeof x === "string").slice(0, 5)
+      : null,
+    aluno_especial: d.aluno_especial === true,
     prime_valor: num(d.prime_valor),
     valor_12x: num(d.valor_12x),
     valor_13x: num(d.valor_13x),
+    opcao_parcelas: d.opcao_parcelas === "12x" || d.opcao_parcelas === "13x" ? d.opcao_parcelas : "",
     valor_outro: str(d.valor_outro).slice(0, 120),
     primeira_parcela: str(d.primeira_parcela).slice(0, 40),
     desconto_mensalidade: num(d.desconto_mensalidade),
@@ -185,7 +194,7 @@ function cleanData(d: NegotiationData): NegotiationData {
       .map((o) => str(o).slice(0, 80)),
     autorizado_por: str(d.autorizado_por).slice(0, 120),
     observacoes: str(d.observacoes).slice(0, 1500),
-  };
+  });
 }
 
 /** Mesmo conteúdo (o banco pode devolver as chaves em outra ordem). */
@@ -286,6 +295,7 @@ export async function saveNegotiation(
       .from("enrollment_negotiation" as never)
       .update({ status: "cancelada", updated_at: now } as never)
       .eq("id", live.id);
+    if (live.status === "aceita") await syncFicha1Prime(processId);
     // Card volta a esperar o aceite da versão nova (os arquivos ficam).
     await patchTasks(processId, (tasks) => {
       const files = tasks.negociacao?.files;
