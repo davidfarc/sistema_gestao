@@ -9,6 +9,7 @@ import {
   inWindow,
   planAppointment,
   planSteps,
+  stepAllowed,
   stillRelevant,
   type PlanInput,
   type PlannedMessage,
@@ -109,7 +110,8 @@ export async function runFamilyMessages(
     const planned: (PlannedMessage & { processId: string })[] = [];
     for (const r of rows)
       for (const m of planSteps(toInput(r), startedAt, now))
-        planned.push({ ...m, processId: r.id });
+        if (stepAllowed(m.purpose, r.enrollment_family?.data))
+          planned.push({ ...m, processId: r.id });
 
     // Agendamentos ligados: anamnese (na escola) e devolutiva (online, Meet).
     const procOf = new Map<string, Row>();

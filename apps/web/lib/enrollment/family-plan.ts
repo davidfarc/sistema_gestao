@@ -85,6 +85,21 @@ const recifeAt = (y: number, m: number, day: number, h: number) =>
 const max = (...xs: (string | undefined | null)[]) =>
   xs.reduce<string>((a, b) => (b && b > a ? b : a), "");
 
+/**
+ * Matrículas que chegaram já em andamento (importadas do CRM) recebem só as
+ * mensagens da anamnese: o link para agendar e, pelo agendamento, a
+ * confirmação e os lembretes. Links de etapa e lembretes de parada não saem.
+ * Marca: data.mensagens = "so_anamnese" na família.
+ */
+export const ONLY_ANAMNESE = "so_anamnese";
+export function stepAllowed(
+  purpose: Purpose,
+  familyData: Record<string, unknown> | null | undefined,
+): boolean {
+  if (familyData?.mensagens !== ONLY_ANAMNESE) return true;
+  return purpose === "anamnese_liberada";
+}
+
 /** Etapa em que a família está agora (para o link e o lembrete). */
 export function familyStep(p: PlanInput): Purpose | null {
   if (p.negotiationPending) return null;
