@@ -237,7 +237,12 @@ export async function runFamilyMessages(
         });
         continue;
       }
-      if (!stillRelevant(m.purpose, toInput(r))) {
+      if (
+        !stillRelevant(m.purpose, toInput(r)) ||
+        // Planejada antes de a família ser marcada "só anamnese".
+        (!m.key.includes(":ag:") &&
+          !stepAllowed(m.purpose, r.enrollment_family?.data))
+      ) {
         await set({
           status: "ignorada",
           note: "a família já seguiu para a próxima etapa",

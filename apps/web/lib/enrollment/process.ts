@@ -272,6 +272,19 @@ export function autoAdvance(
 }
 
 /**
+ * Agendamento da anamnese aberto: contrato enviado (ou 1ª mensalidade paga, ou
+ * liberado à mão). A partir daqui a família só tem a anamnese pela frente: as
+ * etapas anteriores contam como resolvidas, mesmo que tenham sido feitas fora
+ * do link (matrículas que chegaram em andamento, fichas em papel).
+ */
+export const anamneseOpen = (tasks: TaskMap): boolean =>
+  Boolean(
+    tasks.contrato?.s === "feito" ||
+    tasks.pagamento?.s === "feito" ||
+    tasks.anamnese_liberada,
+  );
+
+/**
  * Fichas liberadas para a família: todos os documentos resolvidos (enviados
  * ou "não se aplica"), ou a equipe liberou sem esperar (para não travar).
  */

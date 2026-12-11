@@ -3,7 +3,15 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { listMetaTemplates, metaConfigured, sendMetaTemplate } from "./graph";
-import { countVars, SOURCES, type Purpose, type Source } from "./purposes";
+import { countVars, type Purpose, type Source } from "./purposes";
+
+/** Texto neutro quando falta o dado de uma variável. */
+const FALLBACK: Partial<Record<Source, string>> = {
+  responsavel: "família",
+  aluno: "seu filho(a)",
+  quem_atendeu: "nossa equipe",
+  psicologa: "nossa psicóloga",
+};
 
 /**
  * Envio de um template da Meta para um uso do sistema. Confere se há template
@@ -53,7 +61,11 @@ export async function sendPurpose(input: {
   const to = phone.length === 10 || phone.length === 11 ? `55${phone}` : phone;
   if (to.length < 12) return { ok: false, error: "Telefone inválido para o WhatsApp." };
 
-  const bodyParams = (tpl.variables ?? []).map((s) => (input.values[s] || (s === "escola" ? "Eccoprime" : "")).trim() || SOURCES[s]?.label || "-");
+  // Nunca manda o rótulo da variável ("Nome do aluno") para a família: sem o
+  // dado, usa um texto neutro que cabe na frase.
+  const bodyParams = (tpl.variables ?? []).map(
+    (s) => (input.values[s] || (s === "escola" ? "Eccoprime" : "")).trim() || FALLBACK[s] || "-",
+  );
   const r = await sendMetaTemplate({ to, name: tpl.name, language: tpl.language, bodyParams, buttonSuffix: input.buttonSuffix });
   await db.from("wa_send_log" as never).insert({
     organization_id: input.organizationId,

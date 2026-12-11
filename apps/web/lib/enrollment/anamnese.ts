@@ -9,7 +9,7 @@ import { processNotifications } from "@/lib/anamnese/notifications";
 import { normPhone, similarName } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { type TaskMap } from "./process";
+import { anamneseOpen, type TaskMap } from "./process";
 import { patchTasks } from "./process-auto";
 
 /**
@@ -371,12 +371,7 @@ export async function autoLinkBooking(appointmentId: string): Promise<void> {
 }
 
 /** A família pode agendar pelo link: com o contrato enviado (ou pago), ou antes se a equipe liberou. */
-export const familyMayBook = (tasks: TaskMap) =>
-  Boolean(
-    tasks.contrato?.s === "feito" ||
-    tasks.pagamento?.s === "feito" ||
-    tasks.anamnese_liberada,
-  );
+export const familyMayBook = (tasks: TaskMap) => anamneseOpen(tasks);
 
 /** Matrículas abertas sem anamnese (para o "Novo agendamento pela equipe"). */
 export async function openProcessesForBooking(

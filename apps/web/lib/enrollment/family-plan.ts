@@ -7,7 +7,9 @@
  * Regras (pedido do David, dez/2026):
  *  - Etapa concluída e a família não seguiu em 30 min → manda o link da
  *    próxima etapa (Ficha 1 depois dos documentos, Ficha 2 depois da Ficha 1).
- *  - "Contrato" marcado → "anamnese liberada", na hora.
+ *  - "Contrato" marcado → "anamnese liberada", na hora. Daí em diante só saem
+ *    mensagens da anamnese (e da devolutiva): nada de link de documentos ou de
+ *    fichas, mesmo que elas não tenham sido enviadas pelo link.
  *  - Parada 2 dias úteis numa etapa → um lembrete por etapa, em horário comercial.
  *  - Agendamento: confirmação; lembrete na véspera às 18h, no dia às 7h e
  *    1 hora antes. Remarcar ou cancelar desfaz os lembretes pendentes.
@@ -18,13 +20,14 @@ import { businessDaysBetween } from "@ecco/core";
 import type { Purpose } from "@/lib/meta/purposes";
 
 import {
+  anamneseOpen,
   docResolved,
   fichasReleased,
   DOCS,
   transferDeadline,
   transferReminders,
   type TaskMap,
-} from "./process";
+} from "./process.ts";
 
 export interface PlanInput {
   id: string;
@@ -102,6 +105,12 @@ export function stepAllowed(
 
 /** Etapa em que a família está agora (para o link e o lembrete). */
 export function familyStep(p: PlanInput): Purpose | null {
+  if (anamneseOpen(p.tasks)) {
+    if (!p.appointmentId) return "anamnese_liberada";
+    if (p.devolutivaOpen && !p.devolutivaAppointmentId)
+      return "devolutiva_liberada";
+    return null;
+  }
   if (p.negotiationPending) return null;
   if (!fichasReleased(p.tasks, factsOfPlan(p))) return "matricula_inicio";
   if (!p.submitted.cadastro_matricula) return "ficha_cadastro";
@@ -115,6 +124,14 @@ export function familyStep(p: PlanInput): Purpose | null {
 
 /** A mensagem ainda faz sentido agora? (a família pode ter seguido sozinha) */
 export function stillRelevant(purpose: Purpose, p: PlanInput): boolean {
+  // Com a anamnese aberta, documentos e fichas não são mais pedidos.
+  if (
+    anamneseOpen(p.tasks) &&
+    (purpose === "matricula_inicio" ||
+      purpose === "ficha_cadastro" ||
+      purpose === "ficha_estudante")
+  )
+    return false;
   switch (purpose) {
     case "matricula_inicio":
       return !p.negotiationPending && !fichasReleased(p.tasks, factsOfPlan(p));
@@ -142,8 +159,10 @@ export function planSteps(
   const out: PlannedMessage[] = [];
   const t = p.tasks;
   const after = (at: string | undefined) => Boolean(at && at >= startedAt);
+  const open = anamneseOpen(t);
 
   if (
+    !open &&
     !p.negotiationPending &&
     fichasReleased(t, factsOfPlan(p)) &&
     !p.submitted.cadastro_matricula
@@ -159,7 +178,13 @@ export function planSteps(
       });
   }
   const f1 = p.submitted.cadastro_matricula;
-  if (!p.negotiationPending && f1 && !p.submitted.ficha_estudante && after(f1))
+  if (
+    !open &&
+    !p.negotiationPending &&
+    f1 &&
+    !p.submitted.ficha_estudante &&
+    after(f1)
+  )
     out.push({
       purpose: "ficha_estudante",
       key: `${p.id}:prox:ficha_estudante`,

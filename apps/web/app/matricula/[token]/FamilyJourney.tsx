@@ -192,6 +192,10 @@ export function FamilyJourney({
   const f2 = Boolean(submitted.ficha_estudante);
   const an = journey.anamnese;
   const dev = journey.devolutiva;
+  // Anamnese aberta (contrato enviado ou liberada pela equipe): só ela importa
+  // agora. As etapas anteriores contam como resolvidas, mesmo feitas fora do
+  // link (matrículas que chegaram em andamento, fichas em papel).
+  const ahead = an.state !== "locked";
   const loadDates = useCallback(
     (m: string) => familyAnamneseDates(token, childId, m),
     [token, childId],
@@ -272,18 +276,22 @@ export function FamilyJourney({
     {
       key: "docs",
       label: t.sDocs,
-      state: negPending ? "todo" : released ? "ok" : "now",
+      state: ahead || released ? "ok" : negPending ? "todo" : "now",
     },
-    { key: "f1", label: t.sF1, state: f1 ? "ok" : released ? "now" : "todo" },
+    {
+      key: "f1",
+      label: t.sF1,
+      state: ahead || f1 ? "ok" : released ? "now" : "todo",
+    },
     {
       key: "f2",
       label: t.sF2,
-      state: f2 ? "ok" : released && f1 ? "now" : "todo",
+      state: ahead || f2 ? "ok" : released && f1 ? "now" : "todo",
     },
     {
       key: "contrato",
       label: t.sContrato,
-      state: journey.contrato ? "ok" : f1 && f2 ? "now" : "todo",
+      state: ahead || journey.contrato ? "ok" : f1 && f2 ? "now" : "todo",
     },
     {
       key: "an",
@@ -530,7 +538,8 @@ export function FamilyJourney({
 
   // O que vale agora (uma coisa só).
   let now: React.ReactNode;
-  if (negPending)
+  // Com a anamnese aberta, pula direto para ela (último bloco).
+  if (!ahead && negPending)
     now = (
       <p className="text-sm text-neutral-700">
         {neg?.token ? (
@@ -545,7 +554,7 @@ export function FamilyJourney({
         )}
       </p>
     );
-  else if (!released)
+  else if (!ahead && !released)
     now = (
       <>
         <p className="text-sm font-medium text-neutral-800">
@@ -554,15 +563,15 @@ export function FamilyJourney({
         {docList}
       </>
     );
-  else if (!f1)
+  else if (!ahead && !f1)
     now = doneBanner(
       t.docsDone,
       t.goF1,
       formButton("cadastro_matricula", t.btnF1),
     );
-  else if (!f2)
+  else if (!ahead && !f2)
     now = doneBanner(t.f1Done, t.goF2, formButton("ficha_estudante", t.btnF2));
-  else if (!journey.contrato) now = doneBanner(t.f2Done, t.waitContract);
+  else if (!ahead) now = doneBanner(t.f2Done, t.waitContract);
   else
     now = (
       <div className="text-sm text-neutral-700">
