@@ -10,6 +10,7 @@ import {
   isAdultAbsentToday,
   isAdultInRoom,
   isAdultPresent,
+  isActiveStudent,
   isStudentPresent,
   panelRooms,
   roomInVila,
@@ -98,7 +99,7 @@ export default function SalasPage() {
   return (
     <div className="space-y-6">
       <SalasHeader
-        stats={{ students: activeStudents, totalAdults: vilaAdults.length, onShift, ratio }}
+        stats={{ students: activeStudents, enrolled: vilaStudents.filter(isActiveStudent).length, totalAdults: vilaAdults.length, onShift, ratio }}
       />
 
       {scenarioMeta && realData && <PlanSummary plan={data} real={realData} year={scenarioMeta.year} />}

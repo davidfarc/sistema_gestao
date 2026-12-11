@@ -10,6 +10,8 @@ import type { Day, Vila } from "@/lib/salas/types";
 
 interface Stats {
   students: number;
+  /** Alunos da vila (ativos), estejam ou não no turno. */
+  enrolled: number;
   totalAdults: number;
   onShift: number;
   ratio: string;
@@ -24,11 +26,13 @@ function StatCard({
   Icon,
   label,
   value,
+  hint,
   primary = false,
 }: {
   Icon: typeof Users;
   label: string;
   value: string | number;
+  hint?: string;
   primary?: boolean;
 }) {
   return (
@@ -54,6 +58,7 @@ function StatCard({
       <span className={clsx("text-2xl font-headline font-bold", primary ? "text-white" : "text-primary")}>
         {value}
       </span>
+      {hint && <span className={clsx("text-xs", primary ? "text-white/70" : "text-secondary")}>{hint}</span>}
     </div>
   );
 }
@@ -347,7 +352,7 @@ export default function SalasHeader({ stats }: { stats: Stats }) {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard Icon={Users} label="Alunos" value={stats.students} />
+        <StatCard Icon={Users} label="Alunos" value={stats.enrolled} hint={`${stats.students} no turno`} />
         <StatCard Icon={UserCheck} label="Equipe Total" value={stats.totalAdults} />
         <StatCard Icon={Clock} label="Disponíveis" value={stats.onShift} />
         <StatCard Icon={Gauge} label="Média Alunos/Adulto" value={stats.ratio} primary />
