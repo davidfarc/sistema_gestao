@@ -32,7 +32,12 @@ import {
   moveShortcut,
   updateShortcut,
 } from "@/lib/shortcuts/actions";
-import { isExternal, SHORTCUT_ICONS, type ShortcutView } from "@/lib/shortcuts/types";
+import {
+  isExternal,
+  SHORTCUT_ICONS,
+  SHORTCUT_PDF_MAX,
+  type ShortcutView,
+} from "@/lib/shortcuts/types";
 
 /**
  * Mapa EXPLÍCITO dos ícones oferecidos. Nada de `import * as Icons`: aquilo
@@ -112,7 +117,8 @@ export function Shortcuts({
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shortcuts.map((s, i) => {
-            const external = isExternal(s.href);
+            // PDF também abre em nova aba (o navegador mostra o arquivo).
+            const external = isExternal(s.href) || s.isFile;
             return (
               <div
                 key={s.id}
@@ -120,6 +126,8 @@ export function Shortcuts({
               >
                 <NextLink
                   href={s.href}
+                  // O PDF é servido por uma rota: sem pré-carregar (baixaria o arquivo à toa).
+                  prefetch={s.isFile ? false : undefined}
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
                   className="flex items-start gap-3 p-4"
@@ -210,10 +218,11 @@ function IconBtn({
 }
 
 /** Destinos possíveis de um atalho. Os dois internos usam o mesmo seletor. */
-type Mode = "externo" | "pipeline" | "novo";
+type Mode = "externo" | "pdf" | "pipeline" | "novo";
 
 const MODES: { key: Mode; label: string }[] = [
   { key: "externo", label: "Link externo" },
+  { key: "pdf", label: "PDF" },
   { key: "pipeline", label: "Pipeline" },
   { key: "novo", label: "Novo card" },
 ];
@@ -238,12 +247,15 @@ function ShortcutForm({
       ? (initial.href.split("board=")[1] ?? "")
       : "";
   const [mode, setMode] = useState<Mode>(
-    novoBoard ? "novo" : initialBoard ? "pipeline" : "externo",
+    initial?.isFile ? "pdf" : novoBoard ? "novo" : initialBoard ? "pipeline" : "externo",
   );
+  const [pdf, setPdf] = useState<File | null>(null);
   const [boardId, setBoardId] = useState(novoBoard ?? initialBoard);
   const [label, setLabel] = useState(initial?.label ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [href, setHref] = useState(novoBoard || initialBoard ? "" : (initial?.href ?? ""));
+  const [href, setHref] = useState(
+    novoBoard || initialBoard || initial?.isFile ? "" : (initial?.href ?? ""),
+  );
   const [icon, setIcon] = useState(initial?.icon ?? "Link");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,10 +272,33 @@ function ShortcutForm({
           : mode === "novo"
             ? newCardHref(boardId)
             : `/board?board=${boardId}`;
-    const payload = { label, description, href: destino, icon };
+    let files: FormData | undefined;
+    if (mode === "pdf") {
+      if (!pdf && !initial?.isFile) {
+        setBusy(false);
+        setError("Escolha o arquivo PDF.");
+        return;
+      }
+      if (pdf && pdf.size > SHORTCUT_PDF_MAX) {
+        setBusy(false);
+        setError("O PDF passa de 10 MB.");
+        return;
+      }
+      if (pdf) {
+        files = new FormData();
+        files.append("pdf", pdf);
+      }
+    }
+    const payload = {
+      label,
+      description,
+      href: mode === "pdf" ? "" : destino,
+      icon,
+      keepPdf: mode === "pdf" && !pdf,
+    };
     const res = initial
-      ? await updateShortcut(initial.id, payload)
-      : await createShortcut(payload);
+      ? await updateShortcut(initial.id, payload, files)
+      : await createShortcut(payload, files);
     setBusy(false);
     if (res.ok) onSaved();
     else setError(res.error);
@@ -320,7 +355,25 @@ function ShortcutForm({
             />
           </label>
 
-          {mode !== "externo" ? (
+          {mode === "pdf" ? (
+            <label className="grid gap-1">
+              <span className="text-xs font-medium text-neutral-600">Arquivo PDF (até 10 MB)</span>
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(e) => {
+                  setPdf(e.target.files?.[0] ?? null);
+                  if (icon === "Link") setIcon("FileText");
+                }}
+                className="text-sm text-neutral-700 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:text-neutral-700 hover:file:bg-neutral-200"
+              />
+              <span className="text-xs text-neutral-600">
+                {initial?.isFile && !pdf
+                  ? "O PDF atual continua. Escolha outro arquivo só se quiser trocar."
+                  : "Fica guardado no sistema e abre em nova aba, só para quem está logado."}
+              </span>
+            </label>
+          ) : mode !== "externo" ? (
             <label className="grid gap-1">
               <span className="text-xs font-medium text-neutral-600">Pipeline</span>
               <select value={boardId} onChange={(e) => setBoardId(e.target.value)} className={input}>

@@ -6,7 +6,12 @@ export interface ShortcutView {
   href: string;
   icon: string | null;
   position: number;
+  /** Atalho que abre um PDF guardado no sistema (rota /atalhos/<id>). */
+  isFile: boolean;
 }
+
+/** PDF dos atalhos: só PDF, até 10 MB (limite do bucket shortcut-files). */
+export const SHORTCUT_PDF_MAX = 10 * 1024 * 1024;
 
 /** Ícones oferecidos no cadastro (lista curada, para não virar campo livre). */
 export const SHORTCUT_ICONS = [
