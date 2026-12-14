@@ -949,6 +949,7 @@ export async function loadUsers(): Promise<UserRow[]> {
         [
           ...(perms.includes("salas:manage") ? ["salas"] : []),
           ...(perms.includes("novos:access") || perms.includes("novos:manage") ? ["novos"] : []),
+          ...(perms.includes("psicologia:access") ? ["psicologia"] : []),
         ],
       ] as const;
     }),
@@ -1120,11 +1121,12 @@ export async function createUser(input: {
  */
 export async function setUserGrant(
   userId: string,
-  key: "salas" | "novos",
+  key: "salas" | "novos" | "psicologia",
   on: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requireActor("user:manage");
-  if (key !== "salas" && key !== "novos") return { ok: false, error: "Acesso desconhecido." };
+  if (key !== "salas" && key !== "novos" && key !== "psicologia")
+    return { ok: false, error: "Acesso desconhecido." };
   const db = createAdminClient();
   const org = actor.organizationId as string;
   const { data: user } = await db.from("app_user").select("organization_id, is_internal").eq("id", userId).maybeSingle();
@@ -1137,7 +1139,9 @@ export async function setUserGrant(
     return {
       ok: false,
       error: error.message.includes("user_grant")
-        ? "Falta aplicar a atualização do banco (migration 0046)."
+        ? key === "psicologia"
+          ? "Falta aplicar a atualização do banco (migration 0094)."
+          : "Falta aplicar a atualização do banco (migration 0046)."
         : "Não foi possível salvar. Tente de novo.",
     };
   }

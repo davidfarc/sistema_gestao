@@ -67,6 +67,7 @@ export const ACTIONS = [
   "salas:manage", // editar a Gestão de Vila (sem ela, o módulo é só leitura)
   "novos:access", // Novos alunos: agenda, agendamentos e relatórios (atendimento/coordenação)
   "novos:manage", // Novos alunos: também psicólogas, segmentos, configurações e auditoria
+  "psicologia:access", // Busca ativa da psicologia (dados sensíveis: psicólogas e coordenação)
   "report:read", // relatórios para assistentes de IA (tokens pessoais do MCP)
   "time:read", // ver o tempo por tarefa da equipe e exportar a planilha
   "user:manage", // convidar usuários / trocar papéis comuns

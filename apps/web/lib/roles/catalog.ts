@@ -99,6 +99,11 @@ export const ACTION_GROUPS: ActionGroup[] = [
         hint: "Ver e editar a Gestão de Vila. Também pode ser liberado pessoa a pessoa, em Usuários → Acessos.",
       },
       {
+        action: "psicologia:access",
+        label: "Busca ativa da psicologia",
+        hint: "Abrir e registrar a busca ativa da psicologia (dados sensíveis: psicólogas e coordenação). Também pode ser liberado pessoa a pessoa, em Usuários → Acessos.",
+      },
+      {
         action: "time:read",
         label: "Ver o tempo da equipe",
         hint: "Ver em que cada pessoa está trabalhando, os relatórios de horas por tarefa e baixar a planilha. Sem esta permissão, cada um vê só o próprio tempo.",
@@ -127,6 +132,8 @@ export const ACOES_DE_GESTAO: Action[] = [
   // Dados pessoais de famílias (LGPD): nunca para usuário externo.
   "novos:access",
   "novos:manage",
+  // Registros da psicologia (dados sensíveis): só equipe interna.
+  "psicologia:access",
 ];
 
 /**
