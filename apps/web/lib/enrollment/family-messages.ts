@@ -58,6 +58,15 @@ interface Msg {
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const first = (s: string) => s.split(/\s+/)[0] ?? "";
 const SEND_LIMIT = 25;
+/** Mensagens de etapa (as que o planSteps cria); as demais são de agendamento. */
+const STEP_PURPOSES = new Set<string>([
+  "matricula_inicio",
+  "ficha_cadastro",
+  "ficha_estudante",
+  "anamnese_liberada",
+  "devolutiva_liberada",
+  "transferencia_pendente",
+]);
 
 const toInput = (r: Row): PlanInput => ({
   id: r.id,
@@ -234,6 +243,18 @@ export async function runFamilyMessages(
         await set({
           status: "cancelada",
           note: "matrícula arquivada ou concluída",
+        });
+        continue;
+      }
+      // Mensagem de etapa que entrou na fila antes de a família ganhar o fluxo
+      // reduzido (importadas): não sai.
+      if (
+        STEP_PURPOSES.has(m.purpose) &&
+        !stepAllowed(m.purpose, r.enrollment_family?.data)
+      ) {
+        await set({
+          status: "cancelada",
+          note: "família só com mensagens do agendamento",
         });
         continue;
       }

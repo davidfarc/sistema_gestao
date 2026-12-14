@@ -959,6 +959,11 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 - O painel de Salas mostra o **Resumo do planejamento**: turmas e equipe por função contra o Real, quem ficou sem sala e quem sai do quadro.
 - Ainda não existe "transformar o cenário no Real" na virada do ano: fica para quando o planejamento for fechado.
 
+#### Matrículas importadas: fluxo manual (14/12)
+
+- Família com `data.mensagens = "so_lembretes"` (as 10 das fichas antigas e as do DataCrazy): o sistema não manda link de etapa, link da anamnese nem lembrete de parada. A equipe agenda à mão; saem só a confirmação e os lembretes do agendamento. `"so_anamnese"` (anterior) ainda vale: libera também o link da anamnese.
+- Pendente (etapa 2): editar os dados básicos e não sensíveis da matrícula (telefone e e-mail da família, nome do aluno, nomes dos pais, talvez outros) direto no card, sem abrir a ficha na visão da equipe — hoje ela para no aceite dos termos.
+
 ### Banco
 
 | Migration | O que faz | Situação |

@@ -86,18 +86,24 @@ const max = (...xs: (string | undefined | null)[]) =>
   xs.reduce<string>((a, b) => (b && b > a ? b : a), "");
 
 /**
- * Matrículas que chegaram já em andamento (importadas do CRM) recebem só as
- * mensagens da anamnese: o link para agendar e, pelo agendamento, a
- * confirmação e os lembretes. Links de etapa e lembretes de parada não saem.
- * Marca: data.mensagens = "so_anamnese" na família.
+ * Matrículas que chegaram já em andamento (importadas) têm fluxo reduzido,
+ * marcado em data.mensagens da família:
+ *  - "so_anamnese": só o link para agendar a anamnese e, pelo agendamento, a
+ *    confirmação e os lembretes;
+ *  - "so_lembretes": nada de etapa; a equipe agenda e envia à mão, e saem só
+ *    a confirmação e os lembretes do agendamento.
+ * Links de etapa e lembretes de parada não saem em nenhum dos dois.
  */
 export const ONLY_ANAMNESE = "so_anamnese";
+export const ONLY_REMINDERS = "so_lembretes";
 export function stepAllowed(
   purpose: Purpose,
   familyData: Record<string, unknown> | null | undefined,
 ): boolean {
-  if (familyData?.mensagens !== ONLY_ANAMNESE) return true;
-  return purpose === "anamnese_liberada";
+  const mode = familyData?.mensagens;
+  if (mode === ONLY_REMINDERS) return false;
+  if (mode === ONLY_ANAMNESE) return purpose === "anamnese_liberada";
+  return true;
 }
 
 /** Etapa em que a família está agora (para o link e o lembrete). */
