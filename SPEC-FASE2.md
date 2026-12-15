@@ -973,6 +973,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 - Tabelas `psy_busca` e `psy_busca_contato` sem leitura pela sessão (só pelo servidor, que confere o acesso).
 - Pendente: alerta de faltas pela catraca (depende de saber a marca/sistema da catraca e se ela alimenta o ActiveSoft).
 
+
+### Busca Ativa por faltas pela catraca (15/12)
+
+- O ActiveSoft expõe as marcações da catraca em `GET /listar_frequencia_aluno/?aluno_id=` (campos `data_marcacao`, `hora_marcacao` em minutos, `tipo_marcacao` E/S, `comentario` "registro pela catraca"). Mesma permissão do `acesso/alunos`.
+- O cron do Worker (a cada 5 min) chama `/api/salas/presenca/cron`, que consulta 25 alunos ativos por vez (cada aluno revisto a cada ~3 h) e guarda em `presenca_aluno` (migration 0095) só os dias com marcação, últimos 60 dias.
+- Dia letivo da turma = dia útil, antes de hoje, em que ≥30% da turma (mín. 2) passou na catraca. Falta = dia letivo sem marcação do aluno. Níveis: 3 atenção, 5 alerta, 7 crítico. Tela: Gestão de Vila → Busca Ativa.
+
 ### Banco
 
 | Migration | O que faz | Situação |
