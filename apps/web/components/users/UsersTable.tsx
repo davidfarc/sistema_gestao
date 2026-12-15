@@ -22,6 +22,7 @@ import { CARGOS } from "@/lib/demandas/cargos";
 const ACCESS = [
   { key: "salas", label: "Gestão de Vila" },
   { key: "novos", label: "Novos alunos" },
+  { key: "psicologia", label: "Psicologia" },
 ] as const;
 
 export function UsersTable({

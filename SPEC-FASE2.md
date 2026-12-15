@@ -964,6 +964,15 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 - Família com `data.mensagens = "so_lembretes"` (as 10 das fichas antigas e as do DataCrazy): o sistema não manda link de etapa, link da anamnese nem lembrete de parada. A equipe agenda à mão; saem só a confirmação e os lembretes do agendamento. `"so_anamnese"` (anterior) ainda vale: libera também o link da anamnese.
 - Pendente (etapa 2): editar os dados básicos e não sensíveis da matrícula (telefone e e-mail da família, nome do aluno, nomes dos pais, talvez outros) direto no card, sem abrir a ficha na visão da equipe — hoje ela para no aceite dos termos.
 
+
+### Busca ativa da psicologia (14/12)
+
+- Menu **Psicologia** (`/psicologia`), visível só com o acesso pontual "Psicologia" (Usuários → Acessos) ou a permissão `psicologia:access` no papel. A migration 0094 já dá o acesso às psicólogas ativas da Central de Agendamentos.
+- A psicóloga ou a coordenação escolhe o aluno (alunos ativos da Gestão de Vila) e inicia a busca. Meta: 5 contatos em que conseguiu falar, idealmente em 5 dias úteis seguidos. Tentativa sem sucesso fica registrada, mas não conta. Fecha sozinha no 5º contato, ou antes com motivo.
+- Aviso "N dias úteis sem contato" no card. Sem aviso por WhatsApp por enquanto.
+- Tabelas `psy_busca` e `psy_busca_contato` sem leitura pela sessão (só pelo servidor, que confere o acesso).
+- Pendente: alerta de faltas pela catraca (depende de saber a marca/sistema da catraca e se ela alimenta o ActiveSoft).
+
 ### Banco
 
 | Migration | O que faz | Situação |

@@ -22,6 +22,7 @@ type Db = ReturnType<typeof createAdminClient>;
 const GRANT_ACTION: Record<string, Action> = {
   salas: "salas:manage",
   novos: "novos:access",
+  psicologia: "psicologia:access",
 };
 
 async function resolvePermissions(db: Db, userId: string): Promise<Set<Action>> {

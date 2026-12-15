@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import {
   BarChart3,
+  HeartHandshake,
   ChevronLeft,
   ChevronRight,
   KanbanSquare,
@@ -38,6 +39,7 @@ export interface MenuAccess {
   painel: boolean;
   salas: boolean;
   novos: boolean;
+  psicologia: boolean;
 }
 
 const MENU: MenuItem[] = [
@@ -48,13 +50,15 @@ const MENU: MenuItem[] = [
   { Icon: School, label: "Gestão de Vila", href: "/salas", needs: "salas" },
   // Central de agendamento de anamneses (famílias de novos alunos).
   { Icon: UserPlus, label: "Novos alunos", href: "/novos-alunos", needs: "novos" },
+  // Busca ativa da psicologia (dados sensíveis).
+  { Icon: HeartHandshake, label: "Psicologia", href: "/psicologia", needs: "psicologia" },
   { Icon: MessagesSquare, label: "Conversas", href: "/canais" },
   { Icon: Settings, label: "Configurações", href: "/configuracoes" },
 ];
 
 export function Sidebar({
   user,
-  access = { painel: true, salas: true, novos: true },
+  access = { painel: true, salas: true, novos: true, psicologia: false },
 }: {
   user: { email: string; name?: string | null; internal: boolean } | null;
   access?: MenuAccess;
