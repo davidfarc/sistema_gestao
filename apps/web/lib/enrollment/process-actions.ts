@@ -15,6 +15,7 @@ import {
   type TaskMap,
   type TaskState,
 } from "./process";
+import { familyPhone } from "./contact";
 import { syncFicha1Prime } from "./prime-sync";
 import { patchTasks } from "./process-auto";
 import type { Answers } from "./schema";
@@ -125,7 +126,7 @@ export async function processDetail(id: string): Promise<ProcessDetail | null> {
       "(aluno ainda sem nome)",
     turma: str(f1.turma) || r.turma || "",
     contact: str(fam.contato_nome) || str(fam.mae_nome) || str(fam.pai_nome),
-    phone: str(fam.fam_celular),
+    phone: familyPhone(fam),
     stage: STAGE_IDS.includes(r.stage) ? r.stage : STAGE_IDS[0]!,
     tasks,
     folderUrl: r.drive_folder_id
