@@ -23,11 +23,13 @@ export default async function PsicologiaPage() {
   }
   const [students, res] = await Promise.all([psiStudents(), psiBuscas()]);
   return (
-    <BuscaAtivaPsi
-      students={students}
-      buscas={res.ok ? res.buscas : []}
-      error={res.ok ? null : res.error}
-      today={todayISO()}
-    />
+    <main className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-10">
+      <BuscaAtivaPsi
+        students={students}
+        buscas={res.ok ? res.buscas : []}
+        error={res.ok ? null : res.error}
+        today={todayISO()}
+      />
+    </main>
   );
 }
