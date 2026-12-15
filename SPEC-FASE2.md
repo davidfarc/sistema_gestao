@@ -980,6 +980,12 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 - O cron do Worker (a cada 5 min) chama `/api/salas/presenca/cron`, que consulta 25 alunos ativos por vez (cada aluno revisto a cada ~3 h) e guarda em `presenca_aluno` (migration 0095) só os dias com marcação, últimos 60 dias.
 - Dia letivo da turma = dia útil, antes de hoje, em que ≥30% da turma (mín. 2) passou na catraca. Falta = dia letivo sem marcação do aluno. Níveis: 3 atenção, 5 alerta, 7 crítico. Tela: Gestão de Vila → Busca Ativa.
 
+
+### MCP: alocação da equipe nas vilas (15/12)
+
+- Nova ferramenta `alocacao_vilas` (migration 0097, função `report_vila_allocation`): por turma, as pessoas alocadas (função, horário, dias, horas semanais) e as horas por função; por pessoa, as turmas e a `parcela` (fração das horas semanais da pessoa em cada turma), para o rateio da DRE gerencial; e quem está sem alocação. Sem salário e sem dado de aluno. Exige `salas:manage` ou `user:manage`.
+- O Worker `ecco-mcp` precisa ser republicado (`npx wrangler deploy` em `apps/mcp`) para a ferramenta aparecer.
+
 ### Banco
 
 | Migration | O que faz | Situação |

@@ -1,5 +1,5 @@
 /**
- * As 8 ferramentas do MCP (SPEC-FASE2 §D.2). Aqui fica só a "vitrine": nome,
+ * As ferramentas do MCP (SPEC-FASE2 §D.2). Aqui fica só a "vitrine": nome,
  * descrição e formato dos argumentos, que é o que o assistente lê para decidir
  * qual usar. As contas ficam no banco (funções `report_*`, migrations 0039 e 0048).
  */
@@ -124,6 +124,14 @@ export const TOOLS: ToolDef[] = [
     },
     ["card"],
   ),
+  tool(
+    "alocacao_vilas",
+    "Alocação de equipe nas turmas (vilas)",
+    "Quem trabalha em cada turma da Gestão de Vila (professores, assistentes e demais funcionários), com horário, dias e horas semanais, para o rateio de custos por turma na DRE gerencial. Traz a visão por turma (horas por função e pessoas), a visão por pessoa (em quais turmas e a 'parcela' de cada uma) e quem está sem alocação. 'parcela' é a fração das horas semanais da pessoa naquela turma: multiplique pelo custo da pessoa para ratear. Não traz salário nem dado de aluno. Exige permissão de gestão da Vila ou de usuários.",
+    {
+      vila: { type: "string", enum: ["vila1", "vila2"], description: "Filtrar por vila. Em branco: as duas." },
+    },
+  ),
 ];
 
 export const TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
@@ -137,4 +145,4 @@ export const INSTRUCTIONS =
   "Horas trabalhadas vêm de tempo_por_tarefa (cronômetro dos cards), não da contagem de eventos. " +
   "Cards de teste podem existir misturados aos reais: na dúvida, pergunte. " +
   "Tempos por etapa de movimentações antigas são reconstruídos pelo histórico e podem ser aproximados. " +
-  "Dados de alunos e famílias (Gestão de Vila, Novos alunos) não estão disponíveis aqui.";
+  "Dados de alunos e famílias (Gestão de Vila, Novos alunos) não estão disponíveis aqui. Da Gestão de Vila, só a alocação da equipe nas turmas (alocacao_vilas), para rateio.";
