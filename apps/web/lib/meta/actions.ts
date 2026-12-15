@@ -1,6 +1,7 @@
 "use server";
 
 import { requireActor } from "@/lib/actor";
+import { familyPhone } from "@/lib/enrollment/contact";
 import { requireEnrollmentActor } from "@/lib/enrollment/access";
 import { linkValid } from "@/lib/enrollment/family-link";
 import { FORM_PATH } from "@/lib/enrollment/forms";
@@ -375,7 +376,7 @@ export async function sendEnrollmentLink(
       ok: false,
       error: "O link venceu. Renove o prazo antes de enviar.",
     };
-  const phone = String(fam.data?.fam_celular ?? "");
+  const phone = familyPhone(fam.data);
   if (!phone)
     return {
       ok: false,

@@ -9,6 +9,12 @@ import { processNotifications } from "@/lib/anamnese/notifications";
 import { normPhone, similarName } from "@/lib/guardians/bank";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import {
+  familyEmail,
+  familyEmails,
+  familyPhone,
+  familyPhones,
+} from "./contact";
 import { type TaskMap } from "./process";
 import { patchTasks } from "./process-auto";
 
@@ -262,8 +268,8 @@ export function bookingContact(p: ProcRow): {
     studentName:
       str(kid.cadastro_matricula?.aluno_nome) ||
       str(kid.ficha_estudante?.aluno_nome),
-    phone: normPhone(fam.fam_celular) || normPhone(fam.fin_celular),
-    email: str(fam.fam_email) || str(fam.fin_email),
+    phone: normPhone(familyPhone(fam)),
+    email: familyEmail(fam),
   };
 }
 
@@ -349,14 +355,9 @@ export async function autoLinkBooking(appointmentId: string): Promise<void> {
     const match = ((data ?? []) as unknown as ProcRow[]).filter((p) => {
       const fam = p.enrollment_family?.data ?? {};
       const sameContact =
-        (phone &&
-          [fam.fam_celular, fam.fin_celular].some(
-            (x) => normPhone(x) === phone,
-          )) ||
+        (phone && familyPhones(fam).some((x) => normPhone(x) === phone)) ||
         (email &&
-          [fam.fam_email, fam.fin_email].some(
-            (x) => str(x).toLowerCase() === email,
-          ));
+          familyEmails(fam).some((x) => str(x).toLowerCase() === email));
       const kid = str(p.enrollment_child?.data?.cadastro_matricula?.aluno_nome);
       return sameContact && kid && similarName(kid, a.studentName);
     });

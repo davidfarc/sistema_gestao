@@ -14,6 +14,7 @@ import {
   type PlanInput,
   type PlannedMessage,
 } from "./family-plan";
+import { familyPhone } from "./contact";
 import { FORM_PATH } from "./forms";
 import type { TaskMap } from "./process";
 
@@ -268,7 +269,7 @@ export async function runFamilyMessages(
       if (!inWindow(m.purpose, m.key, now)) continue; // espera o horário
       const fam = r.enrollment_family;
       const kid = r.enrollment_child?.data ?? {};
-      const phone = str(fam?.data?.fam_celular) || str(fam?.data?.fin_celular);
+      const phone = familyPhone(fam?.data);
       if (!fam?.token || !phone) {
         await set({
           status: "erro",
