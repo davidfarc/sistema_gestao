@@ -35,6 +35,13 @@ export default {
         if (!res.ok) console.error("Fila de WhatsApp da família falhou:", res.status);
       }),
     );
+    // Presença pela catraca (ActiveSoft → Busca Ativa, migration 0095).
+    const presence = new Request(`${base}/api/salas/presenca/cron`, { method: "POST", headers: auth });
+    ctx.waitUntil(
+      app.fetch(presence, env, ctx).then(async (res: Response) => {
+        if (!res.ok) console.error("Presença pela catraca falhou:", res.status);
+      }),
+    );
     // Cronômetros esquecidos ligados: pausa no fim do expediente (migration 0070).
     const pause = new Request(`${base}/api/time/auto-pause`, { method: "POST", headers: auth });
     ctx.waitUntil(

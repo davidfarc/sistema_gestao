@@ -61,7 +61,7 @@ function StepCheck({
 export default function BuscaAtivaPage() {
   const { data } = useSalasData();
   const write = useSalasWrite();
-  const { alerts, loading } = useBuscaAtivaAlerts();
+  const { alerts, loading, missing } = useBuscaAtivaAlerts();
   const logs = data?.buscaAtivaLogs ?? {};
 
   return (
@@ -69,8 +69,14 @@ export default function BuscaAtivaPage() {
       <div className="bg-surface-lowest border border-black/5 rounded-2xl p-6 shadow-premium-soft">
         <h3 className="font-headline font-bold text-primary text-lg">Monitoramento de Evasão Escolar</h3>
         <p className="text-secondary text-sm mt-1 leading-relaxed">
-          Painel que identifica alunos com faltas sequenciais injustificadas, cruzando dados do ActiveSoft.
+          Alunos com faltas seguidas, contadas pelas marcações da catraca no ActiveSoft (até ontem). Só contam os
+          dias em que a turma teve aula: feriado, recesso e turma que não usa catraca não viram falta.
         </p>
+        {missing && (
+          <p className="mt-3 rounded-lg bg-warning/10 p-3 text-sm text-warning">
+            Falta aplicar a migration 0095 (presença pela catraca) no banco.
+          </p>
+        )}
         <div className="grid sm:grid-cols-3 gap-4 mt-5">
           {protocol.map((p) => (
             <div key={p.tier} className={clsx("rounded-xl border-l-4 p-4", p.cls)}>
