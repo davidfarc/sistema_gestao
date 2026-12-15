@@ -11,7 +11,7 @@
 
 import { INSTRUCTIONS, TOOL_NAMES, TOOLS } from "./tools.ts";
 
-export const SERVER_INFO = { name: "ecco-mcp", title: "Ecco Prime — Gestão", version: "0.1.0" };
+export const SERVER_INFO = { name: "ecco-mcp", title: "Ecco Prime — Gestão", version: "0.2.0" };
 
 /** Versões do protocolo que este servidor fala (a mais nova primeiro). */
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -128,7 +128,8 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
   const url = new URL(request.url);
 
   if (url.pathname === "/" || url.pathname === "/health") {
-    return json({ ok: true, server: SERVER_INFO.name, version: SERVER_INFO.version });
+    // Nomes das ferramentas (públicos): conferir no navegador o que está publicado.
+    return json({ ok: true, server: SERVER_INFO.name, version: SERVER_INFO.version, tools: TOOLS.map((t) => t.name) });
   }
   if (url.pathname !== "/mcp" && !url.pathname.startsWith("/mcp/")) {
     return json({ error: "not_found" }, 404);
