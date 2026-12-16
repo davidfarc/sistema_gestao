@@ -50,7 +50,7 @@
   // Segredos da central (AUTH_SECRET, ENCRYPTION_KEY, CRON_SECRET,
   // GOOGLE_CLIENT_SECRET) ficam só no Cloudflare.
   "vars": {
-    "INTERNAL_EMAIL_DOMAIN": "editoraeccoprime.com.br,eccoprime.com.br,adm.eccoprime.com.br",
+    "INTERNAL_EMAIL_DOMAIN": "editoraeccoprime.com.br,eccoprime.com.br,adm.eccoprime.com.br,prof.eccoprime.com.br",
     // Endereço oficial (domínio próprio ligado ao Worker no painel do Cloudflare).
     "APP_URL": "https://gestao.eccoprime.com.br",
     // Remetente dos e-mails da central (subdomínio habilitado em Email Sending).
