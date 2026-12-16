@@ -113,7 +113,7 @@ export function planScenarioSync(
 
     const current = students[idx]!;
     const base = studentFromSource(src, undefined, countPreEnrolled);
-    if (current.left && !base.left) countBack++;
+    if (current.left && !base.left && !current.leftManual) countBack++;
     // A sala é a do cenário: o remanejamento manda.
     const merged: Student = { ...mergeStudent(current, base), roomId: current.roomId };
     if (current.roomId === undefined) delete merged.roomId;

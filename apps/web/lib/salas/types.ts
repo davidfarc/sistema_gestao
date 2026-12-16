@@ -69,6 +69,11 @@ export interface Student {
   /** Dia em que foi marcado como fora (ISO "YYYY-MM-DD"). */
   leftAt?: string;
   /**
+   * Marcado como fora À MÃO (evasão avisada à escola, ainda ativo no
+   * ActiveSoft). A importação do ActiveSoft não desfaz: só desmarcando na tela.
+   */
+  leftManual?: boolean;
+  /**
    * Ainda não é aluno da turma: pré-matrícula ou lista de espera. Aparece na
    * lista com a etiqueta, mas não entra nas contagens.
    */
