@@ -556,8 +556,9 @@
   }
 
   /**
-   * A opção do ActiveSoft que corresponde à profissão da ficha: igual, depois
-   * uma contendo a outra (a de tamanho mais parecido). Sem nenhuma: "Outros".
+   * A opção do ActiveSoft que corresponde à profissão da ficha: igual (também
+   * feminino/masculino), depois uma que começa com a outra (palavra inteira).
+   * Sem nenhuma: "Outros".
    */
   function melhorProfissao(opcoes, valor) {
     const validas = opcoes.filter((o) => !/^(nenhum|selecione)/.test(norm(o)));
@@ -576,10 +577,12 @@
           .join(" ");
       const mesmo = validas.find((o) => raiz(o) === raiz(valor));
       if (mesmo) return { texto: mesmo, outros: false };
+      // Começo igual, palavra inteira ("professor" ~ "professor universitário").
+      // Não vale só conter: "diretor" não é "acessor diretoria".
       const perto = validas
         .filter((o) => {
           const n = norm(o);
-          return n.length >= 4 && v.length >= 4 && (n.includes(v) || v.includes(n));
+          return n.length >= 4 && v.length >= 4 && (n.startsWith(v + " ") || v.startsWith(n + " "));
         })
         .sort((a, b) => Math.abs(norm(a).length - v.length) - Math.abs(norm(b).length - v.length));
       if (perto.length) return { texto: perto[0], outros: false };
