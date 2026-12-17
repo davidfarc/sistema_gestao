@@ -44,7 +44,13 @@ clica em "Confirmar" (fim da matrícula) e nunca em "Gerar contrato".
 - Profissão (0.3.2): escolhe na lista do ActiveSoft a opção igual (ou a que
   começa com) à profissão da ficha; sem nenhuma, cadastra a profissão nova pela
   opção "Cadastrar: …" da lista (texto da ficha, em maiúsculas); se a lista não
-  oferecer, "Outros". A lista lida
+  oferecer, "Outros".
+- Responsável financeiro (0.3.6): se na ficha ele é o pai ou a mãe, a tela
+  "Novo responsável" com "Responsável financeiro" escolhido só avisa e não
+  preenche, para não duplicar o cadastro.
+- Ordem recomendada: cadastrar os responsáveis em Responsáveis → Novo
+  responsável (lá a profissão que falta é criada), depois o Novo aluno (a
+  extensão acha cada um pelo CPF e liga), depois a Nova matrícula. A lista lida
   fica guardada e a janela da extensão mostra "Copiar a lista de profissões",
   para levar as mesmas opções à Ficha 1.
 - Contratos da turma (`/alunos/<id>/documentos/<n>/`, em Turmas → Relatórios →

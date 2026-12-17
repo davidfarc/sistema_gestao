@@ -717,6 +717,15 @@
       r.no(`O ${nomes[quem]} não está na Ficha 1.`);
       return r;
     }
+    // Financeiro que é o pai ou a mãe já é cadastrado como filiação.
+    const fq = p.financeiro && p.financeiro.quem;
+    if (quem === "financeiro" && (fq === "pai" || fq === "mae")) {
+      r.no(
+        `O responsável financeiro é ${fq === "pai" ? "o pai" : "a mãe"} (${pessoa.nome}): ` +
+          `cadastre só como ${fq === "pai" ? "Pai" : "Mãe"}. Não cadastre de novo, para não duplicar.`,
+      );
+      return r;
+    }
     await preencherResponsavel(r, pessoa, quem);
     r.info("Confira e salve você.");
     return r;
