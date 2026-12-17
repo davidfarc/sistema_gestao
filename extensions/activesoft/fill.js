@@ -14,7 +14,8 @@
  * - contrato: com desconto acima de 30%, abre "Gerar contrato avulso/aditivo"
  *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
  * - Novo aluno: pai, mãe ou responsável financeiro que não existe no
- *   ActiveSoft é cadastrado pela janela "Cadastro de Responsável" (Login = CPF);
+ *   ActiveSoft é cadastrado pela opção "Criar <nome>" da lista, que abre a
+ *   janela "Cadastro de Responsável" (Login = CPF);
  *   a secretaria escolhe a profissão e clica em Confirmar, e a extensão liga a
  *   pessoa ao aluno;
  * - campo que não achar fica como está e entra no resumo;
@@ -361,26 +362,51 @@
     return { ok: false, sameName: byName.length > 0 };
   }
 
+  /** Fecha a lista aberta e limpa o que foi digitado na busca. */
+  function limparBusca(el) {
+    const set = setter(el);
+    set.call(el, "");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    closeMenu(el);
+  }
+
   /**
-   * Abre a janela "Cadastro de Responsável" (botão "Novo responsável"),
-   * preenche com a ficha (Login = CPF) e espera a secretaria escolher a
+   * Cadastra a pessoa pela opção "Criar <nome>" da própria lista de filiação
+   * (o botão "NOVO RESPONSÁVEL" do fim da página é outra coisa: acrescenta uma
+   * linha em "Outros responsáveis"). Preenche a janela "Cadastro de
+   * Responsável" com a ficha (Login = CPF) e espera a secretaria escolher a
    * profissão e confirmar. Nunca clica em "Confirmar".
    */
-  async function criarResponsavel(r, pessoa, quem, nome) {
-    const b = findButton(document, "Novo responsável");
-    if (!b) {
-      r.no(`${nome}: botão "Novo responsável" não encontrado. Cadastre em Responsáveis → Novo responsável e use a extensão lá.`);
+  async function criarResponsavel(r, el, pessoa, quem, nome) {
+    const set = setter(el);
+    el.focus();
+    set.call(el, pessoa.nome);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    let criar = null;
+    for (let i = 0; i < 20 && !criar; i++) {
+      await sleep(250);
+      criar = [...document.querySelectorAll('[class*="option"]')].find((o) =>
+        /^criar\b/i.test(o.textContent.trim()),
+      );
+    }
+    if (!criar) {
+      limparBusca(el);
+      r.no(`${nome}: a lista não ofereceu "Criar ${pessoa.nome}". Cadastre em Responsáveis → Novo responsável e use a extensão lá.`);
       return false;
     }
-    b.click(); // só abre a janela
+    criar.click(); // só abre a janela de cadastro
     let dlg = null;
     for (let i = 0; i < 24 && !dlg; i++) {
       await sleep(250);
       const d = scopeRoot();
-      if (d !== document && norm(d.textContent).startsWith("cadastro de responsavel")) dlg = d;
+      if (d !== document) dlg = d;
     }
     if (!dlg) {
-      r.no(`${nome}: a janela "Cadastro de Responsável" não abriu.`);
+      r.no(`${nome}: a janela de cadastro não abriu.`);
+      return false;
+    }
+    if (!norm(dlg.textContent).startsWith("cadastro de responsavel")) {
+      r.no(`${nome}: abriu uma janela diferente da esperada ("${dlg.textContent.trim().slice(0, 40)}…"). Feche a janela e me avise.`);
       return false;
     }
     const sub = report("");
@@ -390,7 +416,7 @@
     banner(
       `Novo cadastro de ${pessoa.nome} (${nome}) preenchido.\n` +
         "Escolha a Profissão, confira e clique em Confirmar na janela. " +
-        "A extensão espera e depois liga a pessoa ao aluno.",
+        "A extensão espera e depois continua.",
     );
     // Até 10 minutos para a secretaria confirmar (ou cancelar).
     for (let i = 0; i < 1200; i++) {
@@ -421,7 +447,7 @@
       }
       if (!found.ok) {
         // Não existe: cadastra pela janela e procura de novo.
-        if (!(await criarResponsavel(r, p, quem, nome))) return;
+        if (!(await criarResponsavel(r, el, p, quem, nome))) return;
         const again = inputs().find((i) => labelOf(i) === norm(label)) || el;
         const now = selectValue(again);
         found =
@@ -454,9 +480,17 @@
     else r.info("CPF do aluno: ainda não informado (é pedido depois, para o Censo)");
     r.info("E-mail do aluno: deixado em branco de propósito (quebra o Agenda Edu)");
 
+    const aberta = () => {
+      if (scopeRoot() === document) return false;
+      r.no("Uma janela do ActiveSoft ficou aberta: feche-a e rode a extensão de novo para terminar.");
+      return true;
+    };
     await filiacao(r, "Filiação 1", 0, p.filiacao1, "Filiação 1 (pai)", "pai");
+    if (aberta()) return r;
     await filiacao(r, "Filiação 2", 1, p.filiacao2, "Filiação 2 (mãe)", "mae");
+    if (aberta()) return r;
     await filiacao(r, "Responsável financeiro", 2, p.financeiro.pessoa, "Responsável financeiro", "financeiro");
+    if (aberta()) return r;
     r.info("Responsável pedagógico: escolha você, se precisar");
 
     if (await goSection("Endereço")) {
