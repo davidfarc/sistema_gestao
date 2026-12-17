@@ -612,14 +612,35 @@
   }
 
   // ---------- Novo responsável ----------
+  /** Abre a parte "Mais:" da janela de cadastro de responsável, se fechada. */
+  async function abrirMais(r) {
+    const root = scopeRoot();
+    if (root === document) return;
+    if (field("Profissão", { select: true }) || field("Órgão emissor")) return; // já aberta
+    const lab = [...root.querySelectorAll("label, span, p, div")].find(
+      (x) => visible(x) && x.children.length === 0 && norm(x.textContent) === "mais",
+    );
+    let n = lab;
+    for (let i = 0; i < 4 && n; i++) {
+      n = n.parentElement;
+      const b = n && [...n.querySelectorAll("button")].find(visible);
+      if (b) {
+        b.click(); // só mostra os campos
+        for (let k = 0; k < 12; k++) {
+          await sleep(250);
+          if (field("Profissão", { select: true }) || field("Órgão emissor")) return;
+        }
+        break;
+      }
+    }
+    r.no('Parte "Mais" da janela: não consegui abrir; abra e rode a extensão de novo (RG, órgão emissor e Profissão)');
+  }
+
   /** Preenche a tela ou a janela de cadastro de responsável. Nunca salva. */
   async function preencherResponsavel(r, pessoa, quem) {
-    // Na janela, RG e afins ficam em "Mais".
-    const mais = scopeRoot() !== document && findButton(scopeRoot(), "Mais");
-    if (mais) {
-      mais.click();
-      await sleep(500);
-    }
+    // Na janela, RG, órgão emissor e Profissão ficam em "Mais:" (um rótulo
+    // com o botão de seta ao lado, sem texto).
+    await abrirMais(r);
     await text(r, "Nome", pessoa.nome);
     await text(r, "CPF ou CNPJ", pessoa.cpf, { mask: true, nome: "CPF" });
     await text(r, "Data de nascimento", pessoa.nascimento, { mask: true });
@@ -635,7 +656,8 @@
     await text(r, "E-mail", pessoa.email);
     await text(r, "Celular", pessoa.celular, { mask: true });
     // Login: o CPF (só os números), como a secretaria faz.
-    if (digits(pessoa.cpf)) await text(r, "Login", digits(pessoa.cpf), { nome: "Login (CPF)" });
+    // O ActiveSoft sugere um login (ex.: "Nome_1234"); a escola usa o CPF.
+    if (digits(pessoa.cpf)) await text(r, "Login", digits(pessoa.cpf), { nome: "Login (CPF)", troca: true });
     else r.no("Login: a ficha não tem o CPF; preencha à mão");
     await escolherProfissao(r, pessoa.profissao);
     if (quem === "financeiro" && (!pessoa.email || !pessoa.nascimento))
