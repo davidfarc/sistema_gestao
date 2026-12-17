@@ -63,3 +63,11 @@ button:disabled {
 .erro {
   color: #b91c1c;
 }
+button.secundario {
+  margin-top: 10px;
+  background: #fff;
+  color: #1e3a5f;
+  border-color: #1e3a5f;
+  font-weight: 600;
+  cursor: pointer;
+}

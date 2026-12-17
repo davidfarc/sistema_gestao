@@ -149,6 +149,19 @@ async function fill() {
   }
 }
 
+/** Lista de profissões lida no ActiveSoft (para a Ficha 1): copiar e mandar. */
+async function showProfessions() {
+  const { profissoes } = await chrome.storage.local.get("profissoes");
+  const b = $("copiar-profissoes");
+  if (!Array.isArray(profissoes) || profissoes.length < 2) return;
+  b.hidden = false;
+  b.textContent = `Copiar a lista de profissões do ActiveSoft (${profissoes.length})`;
+  b.onclick = async () => {
+    await navigator.clipboard.writeText(profissoes.join("\n"));
+    b.textContent = "Lista copiada: cole na conversa com o Claude";
+  };
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   screen = detectScreen(tab?.url || "");
@@ -164,4 +177,5 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("preencher").addEventListener("click", fill);
   loadStudents();
+  showProfessions();
 });
