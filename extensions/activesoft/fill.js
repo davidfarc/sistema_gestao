@@ -15,8 +15,8 @@
  *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
  * - Novo aluno: pai, mãe ou responsável financeiro que não existe no
  *   ActiveSoft é cadastrado pela opção "Criar <nome>" da lista, que abre a
- *   janela "Cadastro de Responsável" (Login = CPF; Profissão pela ficha ou
- *   "Outros"); a secretaria confere e clica em Confirmar, e a extensão liga a
+ *   janela "Cadastro de Responsável" (Login = CPF; Profissão pela ficha:
+ *   a da lista, ou cadastrada com o texto da ficha, ou "Outros"); a secretaria confere e clica em Confirmar, e a extensão liga a
  *   pessoa ao aluno;
  * - campo que não achar fica como está e entra no resumo;
  * - nunca preenche o e-mail do aluno.
@@ -590,6 +590,44 @@
     return outros ? { texto: outros, outros: true } : null;
   }
 
+  /** Cria a profissão pela opção "Cadastrar: <texto>" da própria lista. */
+  async function cadastrarProfissao(r, el, valor) {
+    const nova = String(valor).replace(/\s+/g, " ").replace(/[.;,]+$/, "").trim().toUpperCase().slice(0, 60);
+    if (nova.length < 3) return false;
+    const antes = scopeRoot();
+    const set = setter(el);
+    el.focus();
+    set.call(el, nova);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    let opt = null;
+    for (let i = 0; i < 16 && !opt; i++) {
+      await sleep(250);
+      opt = [...document.querySelectorAll('[class*="option"]')].find((o) =>
+        /^cadastrar\s*:/i.test(o.textContent.trim()),
+      );
+    }
+    if (!opt) {
+      limparBusca(el);
+      return false;
+    }
+    opt.click();
+    for (let i = 0; i < 12; i++) {
+      await sleep(250);
+      if (norm(selectValue(el)) === norm(nova)) break;
+    }
+    if (scopeRoot() !== antes) {
+      r.no(`Profissão: ao cadastrar "${nova}" abriu outra janela; conclua e confira`);
+      return true;
+    }
+    if (norm(selectValue(el)) === norm(nova)) {
+      el.closest('[class*="control"]').style.outline = MARK;
+      r.ok(`Profissão: ${selectValue(el)} (nova, criada no ActiveSoft a partir da ficha)`);
+      return true;
+    }
+    r.no(`Profissão: tentei cadastrar "${nova}", mas a tela não mostrou; confira`);
+    return true;
+  }
+
   async function escolherProfissao(r, valor) {
     const el = field("Profissão", { select: true });
     if (!el) return r.no("Profissão: campo não encontrado");
@@ -603,6 +641,9 @@
         /* sem acesso ao armazenamento: segue sem guardar */
       }
     const alvo = melhorProfissao(opcoes, valor);
+    // Não existe na lista: cria com o texto da ficha ("Cadastrar: …"), em
+    // maiúsculas como as outras. Se a lista não oferecer, fica "Outros".
+    if ((!alvo || alvo.outros) && valor && (await cadastrarProfissao(r, el, valor))) return;
     if (!alvo)
       return r.no(`Profissão: nada parecido com "${valor || "(vazio)"}" e a lista não tem "Outros"; escolha à mão`);
     if (await choose(el, alvo.texto)) {
