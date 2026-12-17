@@ -36,7 +36,7 @@ const T = {
     received: "Recebido",
     progress: (a: number, b: number) => `${a} de ${b} documentos resolvidos`,
     anLocked:
-      "O agendamento da anamnese abre quando a escola enviar o contrato para o seu e-mail.",
+      "O agendamento da anamnese abre depois que o contrato estiver assinado e a 1ª mensalidade, paga.",
     anOpen:
       "Escolha o dia e o horário da anamnese (conversa com a psicóloga da escola). Os dados do aluno já vão preenchidos.",
     anBooked: (w: string, p: string) =>
@@ -58,7 +58,7 @@ const T = {
     btnF2: "Preencher a Ficha de Saúde e Rotina",
     f2Done: "Fichas concluídas: seus dados foram enviados.",
     waitContract:
-      "Agora o seu contrato será elaborado. Aguarde o envio do contrato no seu e-mail: com ele, o agendamento da anamnese abre aqui.",
+      "Agora o seu contrato será elaborado e enviado para o seu e-mail. Depois de assinar o contrato e pagar a 1ª mensalidade, o agendamento da anamnese abre aqui.",
     sDev: "Devolutiva",
     devOpen:
       "Anamnese e prova de sondagem concluídas. Agora escolha o dia e o horário da devolutiva com a psicóloga: 30 minutos, online, pelo Google Meet.",
@@ -100,7 +100,7 @@ const T = {
     received: "Received",
     progress: (a: number, b: number) => `${a} of ${b} documents done`,
     anLocked:
-      "Booking the intake interview opens once the school e-mails you the contract.",
+      "Booking the intake interview opens once the contract is signed and the first monthly fee is paid.",
     anOpen:
       "Choose the day and time of the intake interview (a talk with the school psychologist). The student's details are already filled in.",
     anBooked: (w: string, p: string) =>
@@ -122,7 +122,7 @@ const T = {
     btnF2: "Fill in the Health and Routine Form",
     f2Done: "Forms complete: your information has been sent.",
     waitContract:
-      "Your contract will now be prepared. Watch your e-mail for it: once it arrives, booking the intake interview opens here.",
+      "Your contract will now be prepared and e-mailed to you. Once you sign it and pay the first monthly fee, booking the intake interview opens here.",
     sDev: "Feedback meeting",
     devOpen:
       "Intake interview and placement test done. Now choose the day and time of the feedback meeting with the psychologist: 30 minutes, online, on Google Meet.",

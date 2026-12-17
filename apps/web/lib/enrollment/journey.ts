@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { appointmentInfo, familyMayBook } from "./anamnese";
 import {
+  contractCleared,
   DOCS,
   factsOf,
   fichasReleased,
@@ -136,7 +137,7 @@ export async function journeys(
         files: (tasks[d.key]?.files ?? []).map((f) => f.name),
       })),
       released: fichasReleased(tasks, facts),
-      contrato: tasks.contrato?.s === "feito",
+      contrato: contractCleared(tasks),
       anamnese: await anamneseOf(r.appointment_id, tasks),
       devolutiva: await devolutivaOf(r, tasks),
     });

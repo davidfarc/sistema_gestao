@@ -95,7 +95,7 @@ export const PURPOSES: Record<
     path: "matricula",
     sources: ["responsavel", "aluno", "escola"],
     suggestion: {
-      body: "Olá, {{1}}! O contrato de {{2}} foi enviado para o seu e-mail. Agora você já pode agendar a anamnese (conversa com a psicóloga da escola) pelo botão abaixo.",
+      body: "Olá, {{1}}! O contrato de {{2}} está assinado e o pagamento foi confirmado. Agora você já pode agendar a anamnese (conversa com a psicóloga da escola) pelo botão abaixo.",
       variables: ["responsavel", "aluno"],
       button: "Agendar anamnese",
     },
