@@ -33,10 +33,14 @@ clica em "Confirmar" (fim da matrícula) e nunca em "Gerar contrato".
 - A janela "Cadastro de Responsável" aberta dentro do Novo aluno também é
   preenchida (escolha na extensão quem está sendo cadastrado).
 - Novo aluno (0.3): se o pai, a mãe ou o responsável financeiro não existir no
-  ActiveSoft, a extensão abre "Novo responsável", preenche a janela (Login = CPF,
+  ActiveSoft, a extensão escolhe "Criar <nome>" na própria lista da filiação
+  (não o botão "NOVO RESPONSÁVEL" do fim da página, que só acrescenta uma linha
+  em "Outros responsáveis"), preenche a janela (Login = CPF,
   só números), mostra um aviso na página e espera até 10 minutos a secretaria
   escolher a Profissão e clicar em "Confirmar"; depois procura a pessoa e liga
   ao aluno. Mesmo nome com CPF diferente: não cadastra, avisa para conferir.
+  Se uma janela inesperada ficar aberta, a extensão para e pede para fechá-la
+  (antes procurava o resto dos campos dentro dela).
 - Contratos da turma (`/alunos/<id>/documentos/<n>/`, em Turmas → Relatórios →
   Contratos): até 30% de desconto, orienta "Gerar contrato" (modelo principal,
   sem escolha). Acima de 30%, só o de descontos especiais: abre "Gerar contrato
