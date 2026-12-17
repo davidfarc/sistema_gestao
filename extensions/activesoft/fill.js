@@ -15,8 +15,8 @@
  *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
  * - Novo aluno: pai, mãe ou responsável financeiro que não existe no
  *   ActiveSoft é cadastrado pela opção "Criar <nome>" da lista, que abre a
- *   janela "Cadastro de Responsável" (Login = CPF);
- *   a secretaria escolhe a profissão e clica em Confirmar, e a extensão liga a
+ *   janela "Cadastro de Responsável" (Login = CPF; Profissão pela ficha ou
+ *   "Outros"); a secretaria confere e clica em Confirmar, e a extensão liga a
  *   pessoa ao aluno;
  * - campo que não achar fica como está e entra no resumo;
  * - nunca preenche o e-mail do aluno.
@@ -415,7 +415,7 @@
     for (const x of sub.naoPreenchidos) r.no(`${nome} (novo cadastro): ${x}`);
     banner(
       `Novo cadastro de ${pessoa.nome} (${nome}) preenchido.\n` +
-        "Escolha a Profissão, confira e clique em Confirmar na janela. " +
+        "Confira (a Profissão também) e clique em Confirmar na janela. " +
         "A extensão espera e depois continua.",
     );
     // Até 10 minutos para a secretaria confirmar (ou cancelar).
@@ -533,6 +533,84 @@
     return r;
   }
 
+  // ---------- Profissão ----------
+  /** Todas as opções de uma lista (rola até o fim; a lista pode ser longa). */
+  async function lerOpcoes(input) {
+    await openMenu(input);
+    const seen = new Set();
+    const list = document.querySelector('[class*="menu-list"]');
+    for (let k = 0; k < 150; k++) {
+      for (const o of document.querySelectorAll('[class*="option"]')) {
+        const t = o.textContent.trim();
+        if (t && !/carregando/i.test(t)) seen.add(t);
+      }
+      if (!list) break;
+      const before = list.scrollTop;
+      list.scrollTop += 240;
+      await sleep(90);
+      if (list.scrollTop === before) break;
+    }
+    closeMenu(input);
+    await sleep(150);
+    return [...seen];
+  }
+
+  /**
+   * A opção do ActiveSoft que corresponde à profissão da ficha: igual, depois
+   * uma contendo a outra (a de tamanho mais parecido). Sem nenhuma: "Outros".
+   */
+  function melhorProfissao(opcoes, valor) {
+    const validas = opcoes.filter((o) => !/^(nenhum|selecione)/.test(norm(o)));
+    const outros = validas.find((o) => /^outr[oa]s?\b/.test(norm(o)));
+    const v = norm(valor);
+    if (v) {
+      const igual = validas.find((o) => norm(o) === v);
+      if (igual) return { texto: igual, outros: false };
+      // Feminino e masculino valem igual (médica = médico, advogada = advogado).
+      const raiz = (t) =>
+        norm(t)
+          .replace(/\((a|o|as|os)\)/g, "")
+          .trim()
+          .split(" ")
+          .map((w) => (w.length > 3 ? w.replace(/(as|os|a|o)$/, "") : w))
+          .join(" ");
+      const mesmo = validas.find((o) => raiz(o) === raiz(valor));
+      if (mesmo) return { texto: mesmo, outros: false };
+      const perto = validas
+        .filter((o) => {
+          const n = norm(o);
+          return n.length >= 4 && v.length >= 4 && (n.includes(v) || v.includes(n));
+        })
+        .sort((a, b) => Math.abs(norm(a).length - v.length) - Math.abs(norm(b).length - v.length));
+      if (perto.length) return { texto: perto[0], outros: false };
+    }
+    return outros ? { texto: outros, outros: true } : null;
+  }
+
+  async function escolherProfissao(r, valor) {
+    const el = field("Profissão", { select: true });
+    if (!el) return r.no("Profissão: campo não encontrado");
+    if (selectValue(el)) return r.ok(`Profissão: ${selectValue(el)} (já estava)`);
+    const opcoes = await lerOpcoes(el);
+    // Guarda a lista do ActiveSoft para a Ficha 1 (botão "Copiar" na extensão).
+    if (opcoes.length > 1)
+      try {
+        await chrome.storage.local.set({ profissoes: opcoes, profissoesEm: new Date().toISOString() });
+      } catch {
+        /* sem acesso ao armazenamento: segue sem guardar */
+      }
+    const alvo = melhorProfissao(opcoes, valor);
+    if (!alvo)
+      return r.no(`Profissão: nada parecido com "${valor || "(vazio)"}" e a lista não tem "Outros"; escolha à mão`);
+    if (await choose(el, alvo.texto)) {
+      el.closest('[class*="control"]').style.outline = MARK;
+      r.ok(
+        `Profissão: ${selectValue(el)}` +
+          (alvo.outros ? (valor ? ` (na ficha: "${valor}", que não está na lista)` : " (a ficha não diz)") : ""),
+      );
+    } else r.no(`Profissão: não consegui escolher "${alvo.texto}"; escolha à mão`);
+  }
+
   // ---------- Novo responsável ----------
   /** Preenche a tela ou a janela de cadastro de responsável. Nunca salva. */
   async function preencherResponsavel(r, pessoa, quem) {
@@ -559,7 +637,7 @@
     // Login: o CPF (só os números), como a secretaria faz.
     if (digits(pessoa.cpf)) await text(r, "Login", digits(pessoa.cpf), { nome: "Login (CPF)" });
     else r.no("Login: a ficha não tem o CPF; preencha à mão");
-    r.info(`Profissão: escolha na lista${pessoa.profissao ? ` (na ficha: "${pessoa.profissao}")` : ""}`);
+    await escolherProfissao(r, pessoa.profissao);
     if (quem === "financeiro" && (!pessoa.email || !pessoa.nascimento))
       r.no("Responsável financeiro sem e-mail ou nascimento: o contrato não sai.");
   }
@@ -574,7 +652,7 @@
       return r;
     }
     await preencherResponsavel(r, pessoa, quem);
-    r.info("Escolha a profissão, confira e salve você.");
+    r.info("Confira e salve você.");
     return r;
   }
 

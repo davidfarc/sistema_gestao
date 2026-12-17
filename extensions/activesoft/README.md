@@ -41,6 +41,10 @@ clica em "Confirmar" (fim da matrícula) e nunca em "Gerar contrato".
   ao aluno. Mesmo nome com CPF diferente: não cadastra, avisa para conferir.
   Se uma janela inesperada ficar aberta, a extensão para e pede para fechá-la
   (antes procurava o resto dos campos dentro dela).
+- Profissão (0.3.2): escolhe na lista do ActiveSoft a opção igual (ou a que
+  contém/está contida) à profissão da ficha; sem nenhuma, "Outros". A lista lida
+  fica guardada e a janela da extensão mostra "Copiar a lista de profissões",
+  para levar as mesmas opções à Ficha 1.
 - Contratos da turma (`/alunos/<id>/documentos/<n>/`, em Turmas → Relatórios →
   Contratos): até 30% de desconto, orienta "Gerar contrato" (modelo principal,
   sem escolha). Acima de 30%, só o de descontos especiais: abre "Gerar contrato
