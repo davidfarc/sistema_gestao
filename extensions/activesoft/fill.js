@@ -13,6 +13,10 @@
  *   Salvar/Gravar dos cadastros de aluno e responsável;
  * - contrato: com desconto acima de 30%, abre "Gerar contrato avulso/aditivo"
  *   e escolhe o modelo "(DESC. ESPECIAIS)"; nunca gera;
+ * - Novo aluno: pai, mãe ou responsável financeiro que não existe no
+ *   ActiveSoft é cadastrado pela janela "Cadastro de Responsável" (Login = CPF);
+ *   a secretaria escolhe a profissão e clica em Confirmar, e a extensão liga a
+ *   pessoa ao aluno;
  * - campo que não achar fica como está e entra no resumo;
  * - nunca preenche o e-mail do aluno.
  *
@@ -296,53 +300,142 @@
     return true;
   }
 
+  // ---------- Aviso na própria página ----------
+  // A janela da extensão fecha quando a secretaria clica no ActiveSoft; o que
+  // precisa dela (escolher a profissão e confirmar) aparece aqui.
+  function banner(msg) {
+    let box = document.getElementById("ecco-banner");
+    if (!msg) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "ecco-banner";
+      box.style.cssText =
+        "position:fixed;top:12px;right:12px;z-index:2147483647;max-width:380px;padding:12px 34px 12px 14px;" +
+        "background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;font:14px/1.4 system-ui,sans-serif;" +
+        "color:#78350f;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:pre-line";
+      const x = document.createElement("span");
+      x.textContent = "×";
+      x.title = "Fechar";
+      x.style.cssText = "position:absolute;top:4px;right:10px;cursor:pointer;font-size:20px";
+      x.addEventListener("click", () => box.remove());
+      box.appendChild(x);
+      box.appendChild(document.createElement("div"));
+      document.body.appendChild(box);
+    }
+    box.lastChild.textContent = "Eccoprime · " + msg;
+  }
+
   // ---------- Novo aluno ----------
-  async function filiacao(r, label, parentLabelIndex, p, nome) {
-    const inputs = [...document.querySelectorAll('input[id^="react-select"]')].filter(visible);
-    const el = inputs.find((i) => labelOf(i) === norm(label));
+  /** Procura a pessoa na lista do campo de filiação e escolhe. */
+  async function buscarPessoa(el, p) {
+    const set = setter(el);
+    el.focus();
+    set.call(el, p.nome);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    let opts = [];
+    for (let i = 0; i < 20; i++) {
+      await sleep(250);
+      opts = [...document.querySelectorAll('[class*="option"]')]
+        .map((o) => ({ o, t: o.textContent.trim() }))
+        .filter((x) => x.t && !/^criar\b/i.test(x.t) && !/carregando/i.test(x.t));
+      if (opts.length) break;
+    }
+    // A busca do ActiveSoft é pelo nome e mostra o CPF mascarado: confere os
+    // 3 primeiros e os 2 últimos dígitos.
+    const byCpf = p.cpfInicio
+      ? opts.filter((x) => new RegExp(`\\(${p.cpfInicio}\\.X{3}\\.X{3}-${p.cpfFim}\\)`).test(x.t))
+      : [];
+    const byName = opts.filter((x) => norm(x.t.replace(/\(.*\)$/, "")) === norm(p.nome));
+    const hit = byCpf.length === 1 ? byCpf[0] : !p.cpfInicio && byName.length === 1 ? byName[0] : null;
+    if (hit) {
+      hit.o.click();
+      await sleep(500);
+      return { ok: true, byCpf: byCpf.length > 0 };
+    }
+    set.call(el, "");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    closeMenu(el);
+    return { ok: false, sameName: byName.length > 0 };
+  }
+
+  /**
+   * Abre a janela "Cadastro de Responsável" (botão "Novo responsável"),
+   * preenche com a ficha (Login = CPF) e espera a secretaria escolher a
+   * profissão e confirmar. Nunca clica em "Confirmar".
+   */
+  async function criarResponsavel(r, pessoa, quem, nome) {
+    const b = findButton(document, "Novo responsável");
+    if (!b) {
+      r.no(`${nome}: botão "Novo responsável" não encontrado. Cadastre em Responsáveis → Novo responsável e use a extensão lá.`);
+      return false;
+    }
+    b.click(); // só abre a janela
+    let dlg = null;
+    for (let i = 0; i < 24 && !dlg; i++) {
+      await sleep(250);
+      const d = scopeRoot();
+      if (d !== document && norm(d.textContent).startsWith("cadastro de responsavel")) dlg = d;
+    }
+    if (!dlg) {
+      r.no(`${nome}: a janela "Cadastro de Responsável" não abriu.`);
+      return false;
+    }
+    const sub = report("");
+    await preencherResponsavel(sub, pessoa, quem);
+    for (const x of sub.preenchidos) r.ok(`${nome} (novo cadastro): ${x}`);
+    for (const x of sub.naoPreenchidos) r.no(`${nome} (novo cadastro): ${x}`);
+    banner(
+      `Novo cadastro de ${pessoa.nome} (${nome}) preenchido.\n` +
+        "Escolha a Profissão, confira e clique em Confirmar na janela. " +
+        "A extensão espera e depois liga a pessoa ao aluno.",
+    );
+    // Até 10 minutos para a secretaria confirmar (ou cancelar).
+    for (let i = 0; i < 1200; i++) {
+      await sleep(500);
+      if (!dlg.isConnected || !visible(dlg) || scopeRoot() !== dlg) {
+        banner(null);
+        await sleep(1500);
+        return true;
+      }
+    }
+    banner(null);
+    r.no(`${nome}: a janela do novo cadastro ficou aberta mais de 10 minutos; ligue a pessoa ao aluno à mão.`);
+    return false;
+  }
+
+  async function filiacao(r, label, parentLabelIndex, p, nome, quem) {
+    const inputs = () => [...document.querySelectorAll('input[id^="react-select"]')].filter(visible);
+    const el = inputs().find((i) => labelOf(i) === norm(label));
     if (!el) return r.no(`${nome}: campo não encontrado`);
     if (!p) return r.info(`${nome}: não informado na Ficha 1`);
     const cur = selectValue(el);
     if (cur && norm(cur).startsWith(norm(p.nome))) r.ok(`${nome}: ${cur} (já estava)`);
     else {
-      // A busca do ActiveSoft é pelo nome e mostra o CPF mascarado: confere os
-      // 3 primeiros e os 2 últimos dígitos.
-      const set = setter(el);
-      el.focus();
-      set.call(el, p.nome);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      let opts = [];
-      for (let i = 0; i < 20; i++) {
-        await sleep(250);
-        opts = [...document.querySelectorAll('[class*="option"]')]
-          .map((o) => ({ o, t: o.textContent.trim() }))
-          .filter((x) => x.t && !/^criar\b/i.test(x.t) && !/carregando/i.test(x.t));
-        if (opts.length) break;
-      }
-      const byCpf = p.cpfInicio
-        ? opts.filter((x) => new RegExp(`\\(${p.cpfInicio}\\.X{3}\\.X{3}-${p.cpfFim}\\)`).test(x.t))
-        : [];
-      const byName = opts.filter((x) => norm(x.t.replace(/\(.*\)$/, "")) === norm(p.nome));
-      const hit = byCpf.length === 1 ? byCpf[0] : !p.cpfInicio && byName.length === 1 ? byName[0] : null;
-      if (hit) {
-        hit.o.click();
-        await sleep(500);
-        el.closest('[class*="control"]').style.outline = MARK;
-        r.ok(`${nome}: ${selectValue(el)}${byCpf.length ? " (CPF confere)" : " (sem CPF para conferir)"}`);
-      } else {
-        set.call(el, "");
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        closeMenu(el);
-        r.no(
-          `${nome}: ${p.nome} não está cadastrado no ActiveSoft` +
-            (byName.length ? " com este CPF (há alguém com o mesmo nome: confira)" : "") +
-            '. Cadastre em Responsáveis → Novo responsável e use a extensão lá.',
-        );
+      let found = await buscarPessoa(el, p);
+      if (!found.ok && found.sameName) {
+        r.no(`${nome}: há alguém com o nome ${p.nome} no ActiveSoft, mas com outro CPF. Confira antes de cadastrar de novo.`);
         return;
       }
+      if (!found.ok) {
+        // Não existe: cadastra pela janela e procura de novo.
+        if (!(await criarResponsavel(r, p, quem, nome))) return;
+        const again = inputs().find((i) => labelOf(i) === norm(label)) || el;
+        const now = selectValue(again);
+        found =
+          now && norm(now).startsWith(norm(p.nome)) ? { ok: true, byCpf: false } : await buscarPessoa(again, p);
+        if (!found.ok) {
+          r.no(`${nome}: ${p.nome} ainda não aparece na busca. Se a janela foi cancelada, cadastre de novo.`);
+          return;
+        }
+      }
+      el.closest('[class*="control"]').style.outline = MARK;
+      r.ok(`${nome}: ${selectValue(el)}${found.byCpf ? " (CPF confere)" : ""}`);
     }
     // Parentesco ao lado (o n-ésimo "Parentesco" da seção).
-    const par = inputs.filter((i) => labelOf(i) === "parentesco")[parentLabelIndex];
+    const par = inputs().filter((i) => labelOf(i) === "parentesco")[parentLabelIndex];
     if (par && p.parentesco) {
       if (await choose(par, p.parentesco)) r.ok(`Parentesco (${nome}): ${p.parentesco}`);
       else r.no(`Parentesco (${nome}): opção "${p.parentesco}" não encontrada`);
@@ -361,9 +454,9 @@
     else r.info("CPF do aluno: ainda não informado (é pedido depois, para o Censo)");
     r.info("E-mail do aluno: deixado em branco de propósito (quebra o Agenda Edu)");
 
-    await filiacao(r, "Filiação 1", 0, p.filiacao1, "Filiação 1 (pai)");
-    await filiacao(r, "Filiação 2", 1, p.filiacao2, "Filiação 2 (mãe)");
-    await filiacao(r, "Responsável financeiro", 2, p.financeiro.pessoa, "Responsável financeiro");
+    await filiacao(r, "Filiação 1", 0, p.filiacao1, "Filiação 1 (pai)", "pai");
+    await filiacao(r, "Filiação 2", 1, p.filiacao2, "Filiação 2 (mãe)", "mae");
+    await filiacao(r, "Responsável financeiro", 2, p.financeiro.pessoa, "Responsável financeiro", "financeiro");
     r.info("Responsável pedagógico: escolha você, se precisar");
 
     if (await goSection("Endereço")) {
@@ -407,14 +500,13 @@
   }
 
   // ---------- Novo responsável ----------
-  async function novoResponsavel(p, quem) {
-    const pessoa =
-      quem === "pai" ? p.filiacao1 : quem === "mae" ? p.filiacao2 : p.financeiro.pessoa;
-    const nomes = { pai: "pai", mae: "mãe", financeiro: "responsável financeiro" };
-    const r = report(`Novo responsável (${nomes[quem] || quem})`);
-    if (!pessoa) {
-      r.no(`O ${nomes[quem]} não está na Ficha 1.`);
-      return r;
+  /** Preenche a tela ou a janela de cadastro de responsável. Nunca salva. */
+  async function preencherResponsavel(r, pessoa, quem) {
+    // Na janela, RG e afins ficam em "Mais".
+    const mais = scopeRoot() !== document && findButton(scopeRoot(), "Mais");
+    if (mais) {
+      mais.click();
+      await sleep(500);
     }
     await text(r, "Nome", pessoa.nome);
     await text(r, "CPF ou CNPJ", pessoa.cpf, { mask: true, nome: "CPF" });
@@ -430,11 +522,25 @@
     await text(r, "Telefone de trabalho", pessoa.telTrabalho, { mask: true });
     await text(r, "E-mail", pessoa.email);
     await text(r, "Celular", pessoa.celular, { mask: true });
-    if (pessoa.profissao) r.info(`Profissão: escolha na lista ("${pessoa.profissao}")`);
-    r.info("Login: preencha como a escola costuma (o ActiveSoft exige).");
+    // Login: o CPF (só os números), como a secretaria faz.
+    if (digits(pessoa.cpf)) await text(r, "Login", digits(pessoa.cpf), { nome: "Login (CPF)" });
+    else r.no("Login: a ficha não tem o CPF; preencha à mão");
+    r.info(`Profissão: escolha na lista${pessoa.profissao ? ` (na ficha: "${pessoa.profissao}")` : ""}`);
     if (quem === "financeiro" && (!pessoa.email || !pessoa.nascimento))
       r.no("Responsável financeiro sem e-mail ou nascimento: o contrato não sai.");
-    r.info("Confira e salve você.");
+  }
+
+  async function novoResponsavel(p, quem) {
+    const pessoa =
+      quem === "pai" ? p.filiacao1 : quem === "mae" ? p.filiacao2 : p.financeiro.pessoa;
+    const nomes = { pai: "pai", mae: "mãe", financeiro: "responsável financeiro" };
+    const r = report(`Novo responsável (${nomes[quem] || quem})`);
+    if (!pessoa) {
+      r.no(`O ${nomes[quem]} não está na Ficha 1.`);
+      return r;
+    }
+    await preencherResponsavel(r, pessoa, quem);
+    r.info("Escolha a profissão, confira e salve você.");
     return r;
   }
 
