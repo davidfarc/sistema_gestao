@@ -15,7 +15,7 @@ import {
   familyPhone,
   familyPhones,
 } from "./contact";
-import { type TaskMap } from "./process";
+import { contractCleared, type TaskMap } from "./process";
 import { patchTasks } from "./process-auto";
 
 /**
@@ -371,13 +371,9 @@ export async function autoLinkBooking(appointmentId: string): Promise<void> {
   }
 }
 
-/** A família pode agendar pelo link: com o contrato enviado (ou pago), ou antes se a equipe liberou. */
+/** A família pode agendar pelo link: contrato emitido, assinado e 1ª mensalidade paga, ou antes se a equipe liberou. */
 export const familyMayBook = (tasks: TaskMap) =>
-  Boolean(
-    tasks.contrato?.s === "feito" ||
-    tasks.pagamento?.s === "feito" ||
-    tasks.anamnese_liberada,
-  );
+  Boolean(contractCleared(tasks) || tasks.anamnese_liberada);
 
 /** Matrículas abertas sem anamnese (para o "Novo agendamento pela equipe"). */
 export async function openProcessesForBooking(

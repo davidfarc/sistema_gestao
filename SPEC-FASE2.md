@@ -986,6 +986,13 @@ atuando como agente; gateway próprio, com os dados no Supabase da Eccoprime.
 - Nova ferramenta `alocacao_vilas` (migration 0097, função `report_vila_allocation`): por turma, as pessoas alocadas (função, horário, dias, horas semanais) e as horas por função; por pessoa, as turmas e a `parcela` (fração das horas semanais da pessoa em cada turma), para o rateio da DRE gerencial; e quem está sem alocação. Sem salário e sem dado de aluno. Exige `salas:manage` ou `user:manage`.
 - O Worker `ecco-mcp` precisa ser republicado (`npx wrangler deploy` em `apps/mcp`) para a ferramenta aparecer.
 
+
+### Contrato só libera a anamnese com assinatura e pagamento (17/12)
+
+- Etapa Contrato: "Contrato assinado" e "1ª mensalidade paga" passam a segurar o card (antes `nonBlocking`). O card vai para Anamnese, e a família pode agendar pelo link, só com as três marcações ("não se aplica" conta como resolvido). A liberação da equipe antes do pagamento (`anamnese_liberada`) continua valendo.
+- `contractCleared`/`contractClearedAt` (process.ts) usados em `familyMayBook`, no passo da família, na mensagem "Anamnese liberada" (sai na última das três marcações) e na jornada do link.
+- A sugestão do modelo de WhatsApp "Anamnese liberada" mudou o texto; o modelo aprovado na Meta continua com o texto antigo até ser trocado lá.
+
 ### Banco
 
 | Migration | O que faz | Situação |

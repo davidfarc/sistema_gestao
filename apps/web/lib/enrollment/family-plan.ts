@@ -18,6 +18,8 @@ import { businessDaysBetween } from "@ecco/core";
 import type { Purpose } from "@/lib/meta/purposes";
 
 import {
+  contractCleared,
+  contractClearedAt,
   docResolved,
   fichasReleased,
   DOCS,
@@ -112,8 +114,7 @@ export function familyStep(p: PlanInput): Purpose | null {
   if (!fichasReleased(p.tasks, factsOfPlan(p))) return "matricula_inicio";
   if (!p.submitted.cadastro_matricula) return "ficha_cadastro";
   if (!p.submitted.ficha_estudante) return "ficha_estudante";
-  if (p.tasks.contrato?.s === "feito" && !p.appointmentId)
-    return "anamnese_liberada";
+  if (contractCleared(p.tasks) && !p.appointmentId) return "anamnese_liberada";
   if (p.devolutivaOpen && !p.devolutivaAppointmentId)
     return "devolutiva_liberada";
   return null;
@@ -171,11 +172,12 @@ export function planSteps(
       key: `${p.id}:prox:ficha_estudante`,
       dueAt: new Date(new Date(f1).getTime() + HOUR / 2),
     });
-  if (t.contrato?.s === "feito" && !p.appointmentId && after(t.contrato.at))
+  const clearedAt = contractClearedAt(t);
+  if (clearedAt && !p.appointmentId && after(clearedAt))
     out.push({
       purpose: "anamnese_liberada",
       key: `${p.id}:prox:anamnese_liberada`,
-      dueAt: new Date(t.contrato.at!),
+      dueAt: new Date(clearedAt),
     });
 
   if (p.devolutivaOpen && !p.devolutivaAppointmentId && after(t.sondagem?.at))

@@ -121,6 +121,9 @@ export default function StudentFormModal({
       left,
       ...(left && !student?.leftAt ? { leftAt: todayISO() } : {}),
     };
+    // Marcar/desmarcar aqui é decisão da gestão: a importação do ActiveSoft não desfaz.
+    if (left) payload.leftManual = true;
+    else delete payload.leftManual;
 
     const next = student
       ? students.map((s) => (sameId(s.id, student.id) ? payload : s))

@@ -113,19 +113,17 @@ export const STAGES: StageDef[] = [
       {
         key: "contrato",
         label: "Contrato emitido no ActiveSoft e enviado à família",
-        hint: "Conferir, confirmar as decisões (turma, plano e contrato), preencher o ActiveSoft pela extensão e gerar o contrato indicado (acima de 30% de desconto, só o de descontos especiais). Ao marcar, o agendamento da anamnese abre no link da família.",
+        hint: "Conferir, confirmar as decisões (turma, plano e contrato), preencher o ActiveSoft pela extensão e gerar o contrato indicado (acima de 30% de desconto, só o de descontos especiais).",
       },
       {
         key: "contrato_assinado",
         label: "Contrato assinado pela família",
-        nonBlocking: true,
-        hint: 'Não segura o card. Confira no ActiveSoft em "Situação das assinaturas".',
+        hint: 'Confira no ActiveSoft em "Situação das assinaturas". Com o contrato assinado e a 1ª mensalidade paga, o card vai para Anamnese e o agendamento abre no link da família.',
       },
       {
         key: "pagamento",
         label: "1ª mensalidade paga",
-        nonBlocking: true,
-        hint: 'Não segura o card: até ser marcada, o card mostra o selo "1ª mensalidade pendente".',
+        hint: 'Marcada pelo financeiro. Até lá, o card mostra o selo "1ª mensalidade pendente" e fica em Contrato.',
       },
     ],
   },
@@ -193,6 +191,30 @@ export function factsOf(
 }
 
 export const STAGE_IDS = STAGES.map((s) => s.id);
+
+const resolved = (t: TaskMap[string] | undefined) =>
+  t?.s === "feito" || t?.s === "na";
+
+/**
+ * Contrato concluído: emitido, assinado e com a 1ª mensalidade paga ("não se
+ * aplica" vale como resolvido). Só então o card vai para Anamnese e a família
+ * pode agendar pelo link.
+ */
+export const contractCleared = (tasks: TaskMap): boolean =>
+  tasks.contrato?.s === "feito" &&
+  resolved(tasks.contrato_assinado) &&
+  resolved(tasks.pagamento);
+
+/** Quando o contrato ficou concluído (a última das três marcações). */
+export function contractClearedAt(tasks: TaskMap): string | undefined {
+  if (!contractCleared(tasks)) return undefined;
+  const ats = [
+    tasks.contrato?.at,
+    tasks.contrato_assinado?.at,
+    tasks.pagamento?.at,
+  ].filter((x): x is string => Boolean(x));
+  return ats.sort().at(-1);
+}
 export const ALL_TASKS = STAGES.flatMap((s) => s.tasks);
 
 export type TaskMap = Record<

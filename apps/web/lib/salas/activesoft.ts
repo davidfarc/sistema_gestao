@@ -72,12 +72,19 @@ export function mergeStudent(current: Student, base: Student): Student {
   const hasSchedule =
     (current.schedule?.morning ?? []).length > 0 || (current.schedule?.afternoon ?? []).length > 0;
   const hasLunch = (current.lunchDays ?? []).length > 0;
-  return {
+  const merged: Student = {
     ...current,
     ...next,
     schedule: hasSchedule ? current.schedule : next.schedule,
     lunchDays: hasLunch ? current.lunchDays : next.lunchDays,
   };
+  // Saída marcada à mão (evasão) vale mais que o ActiveSoft ainda "ativo".
+  if (current.leftManual) {
+    merged.left = true;
+    merged.leftManual = true;
+    merged.leftAt = current.leftAt ?? todayISO();
+  }
+  return merged;
 }
 
 // Aplica o resultado do ActiveSoft em cima do estado atual (rooms/students),
@@ -123,7 +130,7 @@ export function applyActivesoftSync(
     const idx = students.findIndex((s) => sameId(s.id, src.id));
     if (idx >= 0) {
       const current = students[idx]!; // findIndex >= 0 garante o item
-      if (current.left && !base.left) countBack++;
+      if (current.left && !base.left && !current.leftManual) countBack++;
       students[idx] = mergeStudent(current, base);
       countUpdated++;
     } else {
