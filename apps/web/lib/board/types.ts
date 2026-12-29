@@ -37,6 +37,8 @@ export interface CardView {
   /** Ordem dentro da coluna (índice fracionário; empate desfeito pelo número). */
   position: number;
   assignee: Member | null;
+  /** Mostrar o NOME do responsável na face do card (pipeline de coordenação). */
+  showAssigneeName?: boolean;
   /** Quem pediu (nativo, ao lado do responsável). Preenchido na criação. */
   requester: Member | null;
   labels: Label[];
