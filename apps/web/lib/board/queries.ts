@@ -165,6 +165,16 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
     options: (f.config?.options ?? []) as ChipField["options"],
   }));
 
+  // Pipeline de coordenação (modelo "coordenacao"): o card mostra o nome do
+  // responsável. Reconhecido pelo nome ou pelos campos turma, segmento e
+  // prioridade na face do card (o modelo não fica gravado no pipeline).
+  const plain = (t: string) =>
+    t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  const faceNames = new Set(showFields.map((f) => plain(f.name)));
+  const isCoordination =
+    plain(board.name).includes("coordena") ||
+    ["turma", "segmento", "prioridade"].every((n) => faceNames.has(n));
+
   const labelsOf =
     board.system_kind === "matriculas" ? await enrollmentLabels(cardIds) : new Map<string, Label[]>();
 
@@ -260,6 +270,7 @@ export async function loadBoard(boardId?: string): Promise<BoardData | null> {
       stageId: c.stage_id,
       position: Number(c.position),
       assignee: uid ? memberView(uid, nameOf.get(uid) ?? "?") : null,
+      ...(isCoordination ? { showAssigneeName: true } : {}),
       requester: c.requester_id
         ? memberView(c.requester_id, nameOf.get(c.requester_id) ?? "?")
         : null,

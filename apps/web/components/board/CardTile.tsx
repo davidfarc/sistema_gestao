@@ -149,12 +149,28 @@ export function CardTile({ card }: { card: CardView }) {
             </span>
           )}
         </div>
-        {card.assignee && (
-          <Avatar
-            initials={card.assignee.initials}
-            colorClass={card.assignee.colorClass}
-            name={card.assignee.name}
-          />
+        {card.showAssigneeName ? (
+          // Pipeline de coordenação: o nome do responsável aparece no card.
+          card.assignee ? (
+            <span className="ml-2 inline-flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-xs font-medium text-neutral-700">{card.assignee.name}</span>
+              <Avatar
+                initials={card.assignee.initials}
+                colorClass={card.assignee.colorClass}
+                name={card.assignee.name}
+              />
+            </span>
+          ) : (
+            <span className="ml-2 shrink-0 text-xs text-neutral-400">Sem responsável</span>
+          )
+        ) : (
+          card.assignee && (
+            <Avatar
+              initials={card.assignee.initials}
+              colorClass={card.assignee.colorClass}
+              name={card.assignee.name}
+            />
+          )
         )}
       </div>
     </div>
